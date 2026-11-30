@@ -15,64 +15,17 @@
     <script type="text/javascript" charset="utf-8" src="js/materialize.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/apis_util.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/glass_engine.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_bomw.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_input.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_item.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_monomer.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_prop.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_ref.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_appr.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_colrsz.js"></script>
 
     <script>
-        // ── Composition 상세 데이터 (참조: Composition_Management_Tool_v3.html, 제품 SE9187) ──
-        // Composition Variant (lineage) — selectVariant()로 하단 BOM과 연동
-        var VARIANTS = [
-          {sel:true,  lineage:'BASE',           code:'COMP-500-INT-BV0', ver:'v1.1', status:'act', def:true,  bomVer:'v3.2', bomAlt:'Variant 0 (Alt 0)',   plant:'1200 (Leverkusen)', origin:'INTERNAL'},
-          {sel:false, lineage:'ALT_BOM_2',      code:'COMP-500-INT-BV2', ver:'v1.0', status:'act', def:false, bomVer:'v3.2', bomAlt:'Variant 2 (Alt BOM)', plant:'1200 (Leverkusen)', origin:'INTERNAL'},
-          {sel:false, lineage:'ALT_SUPPLIER_B', code:'COMP-500-SUP-B',   ver:'v1.0', status:'rev', def:false, bomVer:'v3.2', bomAlt:'Variant 0',           plant:'1200 (Leverkusen)', origin:'SUPPLIER B'}
-        ];
-
-        // BOM Explosion (procurement 뷰 · v12 형식) — 자재 계층(L0~L2) + ERP 자재유형(MTART) + 수량. 입력 없는 출력 전용.
-        // cat = MTART: FERT(완제품) / HALB(반제품) / ROH(원자재) / VERP(포장재)
-        var BOM_BY_LINEAGE = {
-          'BASE': [
-            {lv:0, mat:'10000425', name:'SE9187 – Silicone Sealant (FINISHED PRODUCT)', cat:'FERT', qty:100.00},
-            {lv:1, mat:'SB-200',   name:'Silicone Base Compound (semi-finished)',        cat:'HALB', qty:72.50},
-            {lv:2, mat:'10040012', name:'Silicone Polymer SiH-500',                      cat:'ROH',  qty:60.00},
-            {lv:2, mat:'10038901', name:'Fumed Silica R972',                             cat:'ROH',  qty:12.00},
-            {lv:2, mat:'10055120', name:'Process Aid PA-10',                             cat:'ROH',  qty:0.50},
-            {lv:1, mat:'CL-50',    name:'Crosslinker Pre-mix (semi-finished)',           cat:'HALB', qty:11.50},
-            {lv:2, mat:'10041033', name:'Vinyl Crosslinker VC-20',                       cat:'ROH',  qty:10.50},
-            {lv:2, mat:'10044501', name:'Pt Catalyst Solution',                          cat:'ROH',  qty:0.85},
-            {lv:2, mat:'10061077', name:'Cure Inhibitor IH-3',                           cat:'ROH',  qty:0.15},
-            {lv:1, mat:'10039240', name:'Calcium Carbonate PCC',                         cat:'ROH',  qty:11.00},
-            {lv:1, mat:'10071205', name:'Pigment Paste PW-2',                            cat:'ROH',  qty:3.00},
-            {lv:1, mat:'10038901', name:'Fumed Silica R972 (direct add)',                cat:'ROH',  qty:2.00},
-            {lv:1, mat:'10090300', name:'Cartridge 300 ml + Cap (packaging)',            cat:'VERP', qty:4.00}
-          ],
-          'ALT_BOM_2': [
-            {lv:0, mat:'10000425', name:'SE9187 – Silicone Sealant (FINISHED PRODUCT)', cat:'FERT', qty:100.00},
-            {lv:1, mat:'SB-200',   name:'Silicone Base Compound (semi-finished)',        cat:'HALB', qty:72.50},
-            {lv:2, mat:'10040012', name:'Silicone Polymer SiH-500',                      cat:'ROH',  qty:60.00},
-            {lv:2, mat:'10038901', name:'Fumed Silica R972',                             cat:'ROH',  qty:13.50},
-            {lv:2, mat:'10042277', name:'Adhesion Promoter AP-30',                       cat:'ROH',  qty:1.50},
-            {lv:1, mat:'CL-50',    name:'Crosslinker Pre-mix (semi-finished)',           cat:'HALB', qty:9.50},
-            {lv:2, mat:'10041033', name:'Vinyl Crosslinker VC-20',                       cat:'ROH',  qty:8.50},
-            {lv:2, mat:'10044501', name:'Pt Catalyst Solution',                          cat:'ROH',  qty:0.85},
-            {lv:2, mat:'10061077', name:'Cure Inhibitor IH-3',                           cat:'ROH',  qty:0.15},
-            {lv:1, mat:'10039240', name:'Calcium Carbonate PCC',                         cat:'ROH',  qty:11.00},
-            {lv:1, mat:'10071205', name:'Pigment Paste PW-2',                            cat:'ROH',  qty:3.00},
-            {lv:1, mat:'10090300', name:'Cartridge 300 ml + Cap (packaging)',            cat:'VERP', qty:4.00}
-          ],
-          'ALT_SUPPLIER_B': [
-            {lv:0, mat:'10000425', name:'SE9187 – Silicone Sealant (FINISHED PRODUCT)', cat:'FERT', qty:100.00},
-            {lv:1, mat:'SB-200B',  name:'Silicone Base Compound B (semi-finished)',      cat:'HALB', qty:72.00},
-            {lv:2, mat:'20040012', name:'Silicone Polymer SiH-500B (Supplier B)',        cat:'ROH',  qty:60.00},
-            {lv:2, mat:'20038901', name:'Fumed Silica HS-5 (Supplier B)',                cat:'ROH',  qty:12.00},
-            {lv:2, mat:'10055120', name:'Process Aid PA-10',                             cat:'ROH',  qty:0.50},
-            {lv:1, mat:'CL-50B',   name:'Crosslinker Pre-mix B (semi-finished)',         cat:'HALB', qty:11.50},
-            {lv:2, mat:'20041033', name:'Vinyl Crosslinker VC-20B (Supplier B)',         cat:'ROH',  qty:10.50},
-            {lv:2, mat:'20044501', name:'Pt Catalyst Sol-B (Supplier B)',                cat:'ROH',  qty:0.85},
-            {lv:2, mat:'10061077', name:'Cure Inhibitor IH-3',                           cat:'ROH',  qty:0.15},
-            {lv:1, mat:'20039240', name:'Calcium Carbonate PCC-B (Supplier B)',          cat:'ROH',  qty:11.00},
-            {lv:1, mat:'10071205', name:'Pigment Paste PW-2',                            cat:'ROH',  qty:3.00},
-            {lv:1, mat:'10090300', name:'Cartridge 300 ml + Cap (packaging)',            cat:'VERP', qty:4.00}
-          ]
-        };
-
+        // ── Composition 상세 데이터 (참조: Composition_Management_Tool_v3.html, 제품 E14P60K) ──
         // INPUT – Section A (투입 원료)
         // Section A 투입원료 — 각 물질의 출처 Material(BOM line · Material · sub-assembly) 포함 (v12)
         var RC_DATA = [
@@ -142,8 +95,6 @@
           $('#'+id).formSelect();
         }
         function renderRegimeSelect(){
-          fillRegimeSelect('pcRegime', PC_REGIME);
-          fillRegimeSelect('rfRegime', RF_REGIME);
           renderRgAreas();
         }
         // Regulatory Validity Areas — 지역 약어(EU/UK/US…) 체크박스, 중복 선택 가능
@@ -333,97 +284,10 @@
         var ROLE_OPT = ['','Constituent','Impurity','Additive','Byproduct','Residual']; // Sec A Role (빈값=Null 맨 앞, Sec A만)
         function roleOf(v){ return {CONSTITUENT:'Constituent',IMPURITY:'Impurity',ADDITIVE:'Additive',RESIDUAL:'Residual',BYPRODUCT:'Byproduct'}[v] || ''; }
 
-        // ── 카드 Sub-type 결재 (NPI Approval Status 패턴 재사용) ──
-        // status: draft(입력중) | inappr(결재 진행 중) | appr(승인 완료=Active) | none(미작성)
-        // line 행 st: drafted | pending(현재 차례) | approved | rejected | ''(미도달)
-        var APPR_TODAY = '2026-06-25';
-        var SUBTYPE_APPR = {
-          Input: { sub:'INPUT', status:'draft', line:[
-            {type:'Author (Drafter)',  name:'R. Wijnands', date:'2026-04-28', st:'drafted'},
-            {type:'Technology Leader', name:'Charles Kim', date:'-',          st:''},
-            {type:'EHS / Reg. Leader', name:'Jim Quan',    date:'-',          st:''}
-          ]},
-          Item: { sub:'ITEM', status:'inappr', line:[
-            {type:'Author (Drafter)',  name:'R. Wijnands', date:'2026-05-30', st:'drafted'},
-            {type:'Technology Leader', name:'Charles Kim', date:'2026-06-02', st:'approved'},
-            {type:'EHS / Reg. Leader', name:'Jim Quan',    date:'-',          st:'pending'}
-          ]},
-          Legal: { sub:'LEGAL', status:'none', line:[] }
-        };
-        // 카드 상태 배지 (제목 옆 + Card1 Sub-type 동기화)
-        var APPR_ST = { draft:['bdOrange','Draft'], inappr:['bdBlue','In Approval'], appr:['bdGreen','Active'], none:['bdGray','Not Started'] };
-        // 결재선 행 상태 배지
+        // 결재선 행 상태 배지 (통합 Approval 카드 — js/composition_pop_appr.js)
         function apprRowBadge(st){
           var m = {drafted:['bdBlue','Drafted'], pending:['bdOrange','Pending'], approved:['bdGreen','Approved'], rejected:['bdRed','Rejected']}[st];
           return m ? '<span class="roundBox '+m[0]+'">'+m[1]+'</span>' : '<span class="font13">—</span>';
-        }
-        // 상태별 액션 버튼 (자동 분기)
-        function apprBtns(status, key){
-          function b(act, cls, icon, label){
-            return '<a href="javascript:;" class="waves-effect waves-light hBtn '+cls+' hSmall jsApprAct ml10" data-act="'+act+'" data-key="'+key+'"><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+label+'</span></a>';
-          }
-          // Save는 좌측 메뉴 하단 전역 버튼으로 이동 — 여기선 결재 워크플로 버튼만 노출
-          if(status==='draft')  return b('submit','hViva','send','Submit for Approval');
-          if(status==='inappr') return b('approve','hGreen','check','Approve') + b('reject','hGrey','close','Reject') + b('recall','hGrey','undo','Recall');
-          if(status==='appr')   return '';   // 승인 완료 — 카드 액션 없음
-          return b('start','hViva','edit_note','Start Drafting'); // none(미작성)
-        }
-        // 한 카드 렌더(상태 배지 + 버튼 + 결재선 + Card1 배지 동기화)
-        function renderAppr(key){
-          var c = SUBTYPE_APPR[key], stm = APPR_ST[c.status];
-          $('#st'+key).html('<span class="roundBox '+stm[0]+' ml5">'+stm[1]+'</span>');
-          $('#bar'+key).html(apprBtns(c.status, key));
-          if(c.status === 'none'){
-            $('#wrap'+key).hide(); $('#note'+key).show();
-          } else {
-            $('#note'+key).hide(); $('#wrap'+key).show();
-            var html = '';
-            c.line.forEach(function(r){
-              html += '<tr'+(r.st==='pending'?' class="active"':'')+'>'
-                   +    '<td class="al">'+r.type+'</td>'
-                   +    '<td class="al">'+r.name+'</td>'
-                   +    '<td class="ac">'+r.date+'</td>'
-                   +    '<td class="ac">'+apprRowBadge(r.st)+'</td>'
-                   +  '</tr>';
-            });
-            $('#line'+key).html(html);
-          }
-          $('#sub'+key).attr('class','roundBox '+stm[0]+' mr5').text(c.sub+' · '+stm[1]);
-        }
-        // 결재 전이 헬퍼
-        function apprMarkNextPending(c){ for(var i=0;i<c.line.length;i++){ if(c.line[i].st===''){ c.line[i].st='pending'; return; } } }
-        function apprClearPending(c){ c.line.forEach(function(r){ if(r.st==='pending') r.st=''; }); }
-        function apprFreshLine(){ return [
-          {type:'Author (Drafter)',  name:'R. Wijnands', date:APPR_TODAY, st:'drafted'},
-          {type:'Technology Leader', name:'Charles Kim', date:'-', st:''},
-          {type:'EHS / Reg. Leader', name:'Jim Quan',    date:'-', st:''}
-        ]; }
-        function doApprAct(key, act){
-          var c = SUBTYPE_APPR[key];
-          if(act==='save'){ tlToast({html:c.sub+' saved'}); return; }
-          if(act==='submit'){            // Draft → In Approval (상신)
-            c.line.forEach(function(r,i){ if(i>0){ r.st=''; r.date='-'; } });
-            c.line[0].st='drafted';
-            c.status='inappr'; apprMarkNextPending(c);
-            tlToast({html:c.sub+' submitted for approval'});
-          } else if(act==='approve'){    // 현재 차례 승인 → 다음 차례 / 마지막이면 Active
-            for(var i=0;i<c.line.length;i++){ if(c.line[i].st==='pending'){ c.line[i].st='approved'; c.line[i].date=APPR_TODAY; break; } }
-            var hasNext=false;
-            for(var j=0;j<c.line.length;j++){ if(c.line[j].st===''){ c.line[j].st='pending'; hasNext=true; break; } }
-            if(!hasNext){ c.status='appr'; tlToast({html:c.sub+' fully approved · Active'}); }
-            else tlToast({html:c.sub+' step approved'});
-          } else if(act==='reject'){     // 반려 → Draft
-            for(var k=0;k<c.line.length;k++){ if(c.line[k].st==='pending'){ c.line[k].st='rejected'; c.line[k].date=APPR_TODAY; break; } }
-            c.status='draft';
-            tlToast({html:c.sub+' rejected — returned to Draft'});
-          } else if(act==='recall'){     // 회수 → Draft
-            apprClearPending(c); c.status='draft';
-            tlToast({html:c.sub+' recalled — returned to Draft'});
-          } else if(act==='start'){      // 미작성 → Draft (작성 시작)
-            c.line = apprFreshLine(); c.status='draft';
-            tlToast({html:c.sub+' drafting started'});
-          }
-          renderAppr(key);
         }
 
         // 글래스 토스트 — MAPIS 공통 glassToast(js/glass_engine.js) 사용. o={html, type}
@@ -443,6 +307,12 @@
                 return false;
               }
             });
+            // 맨 아래까지 내렸으면 마지막 카드(Approval) — 카드가 짧아 위 조건으로는 선택되지 않음
+            //   ($(window).height() 는 이 페이지에서 문서 높이를 돌려줘서 window.innerHeight 사용)
+            if($(window).scrollTop() + window.innerHeight >= $(document).height() - 2){
+              $('.menu-item').removeClass('active');
+              $('.menu-item[data-target="' + $('.cardBox[id]:visible').last().attr('id') + '"]').addClass('active');
+            }
           });
           $('.menu-item').on('click', function() {
             const targetId = $(this).data('target');
@@ -459,59 +329,9 @@
           $('select').formSelect();
 
           // Edit Reaction Conditions · Composition Compare 모달 (npdi 패턴 — modalBlur 배경)
-          $('#rxnEditModal, #cmpModal').modal({
+          $('#inRxModal, #refBomModal, #refMocModal, #bwAskModal, #bwAddModal, #inExModal, #itAddModal, #mnAddModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
-          });
-
-          // Composition Compare — 선택기(Item 퀵서치·Variant/Ver·Sub-type) 초기화 + 렌더 + 복사/추가 핸들러
-          initCmpItemSearch();
-          setCmpItem('ref', CMP_SEL.ref.item);       // Ref: 입력창 표기 + 셀렉트 + 표 렌더
-          fillCmpSelectors('tgt');
-          renderCmpTgt();
-          // Variant/Ver/Sub-type 변경 → 해당 패널 재렌더 (Variant 변경 시 Ver은 최신으로 보정)
-          $('#cmpModal').on('change', '.jsCmpSel', function(){
-            var side = $(this).data('side'), part = $(this).data('part');
-            CMP_SEL[side][part] = $(this).val();
-            if(part === 'variant'){
-              var it = cmpItemOf(CMP_SEL[side].item);
-              var v = it.variants.find(function(x){ return x.code === CMP_SEL[side].variant; }) || it.variants[0];
-              CMP_SEL[side].ver = v.vers[0];
-            }
-            fillCmpSelectors(side);
-            if(side === 'ref') renderCmpRef(); else renderCmpTgt();
-          });
-          // 유사 Item 추천 칩 클릭 → Reference 교체
-          $('#cmpSimChips').on('click', '.cmpSimChip', function(){
-            var id = $(this).data('id');
-            setCmpItem('ref', id);
-            tlToast({html:'Reference switched — '+id, type:'info'});
-          });
-          $('#cmpRefTbody').on('click', '.jsCmpCopy', function(){
-            var i = $(this).data('i');
-            cmpCopy(i);
-            tlToast({html: CMP_REF_ROWS[i].name+' copied to Target', type:'success'});
-          });
-          $('#cmpCopyAll').on('click', function(){
-            CMP_REF_ROWS.forEach(function(r, i){ cmpCopy(i); });
-            tlToast({html: CMP_REF_ROWS.length+' substances copied to Target', type:'success'});
-          });
-          $('#cmpAddSub').on('click', cmpAddSubstance);
-
-          // Variant 행 클릭 → 하단 BOM 연동 + BOM Explorer 카드 최상단으로 스크롤(좌측 메뉴 클릭과 동일)
-          $('#variantTbody').on('click', 'tr', function(){
-            selectVariant($(this).data('lineage'));
-            var $card = $('#pjContCard_2');
-            var scrollTop = $card.offset().top - parseFloat($(".contArea").css("margin-top"));
-            $('html, body').animate({ scrollTop: scrollTop }, { queue:false, duration:500, complete:function(){
-              $('.menu-item').removeClass('active');
-              $('.menu-item[data-target="pjContCard_2"]').addClass('active');
-            }});
-          });
-
-          // BOM Tree ↔ Summarized 스위치 → 현재 lineage로 뷰 재렌더
-          $('#bomSumToggle').on('change', function(){
-            renderBOM((VARIANTS.find(function(v){ return v.sel; }) || VARIANTS[0]).lineage);
           });
 
           // 리스트 서머리 카드에서 진입(?card=pjContCard_N) → 해당 카드로 자동 스크롤 + 좌측 메뉴 활성
@@ -542,28 +362,12 @@
             recalcTableTotal($t);
           });
 
-          // BOM 트리 fold 토글 (NPI npdi-fold 패턴) — 부모(level-1) 클릭 시 자식(level-2) 부드럽게 접기/펼치기
           // 원료명 클릭 → Raw Material Hub 상세 팝업 (item 리스트 동일 패턴)
           $(document).on('click', '.matLink', function(){
             window.open('apis_item_pop.html', '', 'width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes');
           });
-          $('#bomTbody').on('click', '.npdi-fold:not(.npdi-fold-disabled)', function(){
-            var $f = $(this), g = $f.data('fold');
-            var expanded = $f.text().indexOf('▼') > -1;
-            $f.text(expanded ? '▶' : '▼');
-            bomFoldSlide($('#bomTbody tr[data-child="'+g+'"]'), !expanded);
-          });
-
-          var initLineage = (VARIANTS.find(function(v){ return v.sel; }) || VARIANTS[0]).lineage;
-          selectVariant(initLineage);   // renderVariants + renderBOM(초기 lineage)
-          renderRC();
-          renderRxnCond();
-          renderRxnProd();
           renderRegimeSelect();
-          renderPC();
-          renderRM();
           renderRF();
-          renderProps();
           // 물성 Property/Value 입력 → 데이터 반영 (삭제 후 재렌더 시 입력값 유지용)
           $(document).on('input', '.jsPropName, .jsPropVal', function(){
             var i = $(this).closest('tr').data('i');
@@ -576,13 +380,6 @@
           });
           renderRG();
 
-          // 카드 Sub-type 결재 렌더 + 액션 버튼(상태별 분기) 위임
-          renderAppr('Input');
-          renderAppr('Item');
-          renderAppr('Legal');
-          $(document).on('click', '.jsApprAct', function(){
-            doApprAct($(this).data('key'), $(this).data('act'));
-          });
           // 좌측 메뉴 하단 전역 Save (다른 팝업과 동일 위치)
           $('#cmpSaveBtn').on('click', function(){ tlToast({html:'Composition saved'}); });
           // Section B 적용 관할 변경 → Threshold/→PC/SDS Vis. 재계산 + 바뀐 셀 flip 강조 + 토스트 요약
@@ -615,126 +412,9 @@
           });
         });
 
-        // Card 2-A : Composition Variant (행 클릭 → 하단 BOM 연동)
-        function renderVariants(){
-          var html = '';
-          VARIANTS.forEach(function(v){
-            var m = v.sel ? ' fontM' : '';   // 선택 행: 각 td에 직접 Medium(상속 의존 X) / 배지는 active 제외규칙으로 Regular
-            html += '<tr data-lineage="'+v.lineage+'"'+(v.sel?' class="active"':'')+'>'
-                 +    '<td class="al'+m+'"><label><input class="with-gap" name="variantSel" type="radio"'+(v.sel?' checked':'')+'/><span class="rdoLbl'+(v.sel?' black-text':'')+'">'+v.lineage+(v.def?'<span class="roundBox bdOrange ml5">Default</span>':'')+'</span></label></td>'
-                 +    '<td class="al'+m+'">'+v.code+'</td>'
-                 +    '<td class="al'+m+'">'+v.ver+'</td>'
-                 +    '<td class="al'+m+'">'+stBadge(v.status)+'</td>'
-                 +    '<td class="al'+m+'">'+v.bomVer+'</td>'
-                 +    '<td class="al'+m+'">'+v.bomAlt+'</td>'
-                 +    '<td class="al'+m+'">'+v.plant.split(' ')[0]+'</td>'
-                 +    '<td class="al'+m+'">'+v.origin+'</td>'
-                 +  '</tr>';
-          });
-          $('#variantTbody').html(html);
-        }
-
-        // Variant 선택 → 상단 라디오 + 하단 BOM 트리/서브타이틀 갱신
-        function selectVariant(lineage){
-          VARIANTS.forEach(function(v){ v.sel = (v.lineage === lineage); });
-          renderVariants();
-          renderBOM(lineage);
-          var v = VARIANTS.find(function(x){ return x.lineage === lineage; }) || VARIANTS[0];
-          $('#bomSubTit').text('BOM Explosion Tree — '+v.lineage+' · MERP '+v.bomVer+' · Plant '+v.plant);
-        }
-
-        // Card 2-B : BOM Explosion Tree / Summarized (출력 전용 · v12) — 스위치로 뷰 전환
-        var BOM_COLS_TREE = '<col style="width:40%;"><col style="width:16%;"><col style="width:14%;"><col style="width:12%;"><col style="width:8%;"><col style="width:10%;">';
-        var BOM_HEAD_TREE = '<th class="al font13 nowrap">Material / Component</th><th class="ac font13 nowrap">MERP Mat.No</th>'
-                          + '<th class="ac font13 nowrap">Material Type (MTART)</th><th class="ar font13 nowrap">Qty (kg/100kg)</th>'
-                          + '<th class="ac font13 nowrap">UoM</th><th class="ar font13 nowrap">%</th>';
-        var BOM_COLS_SUM  = '<col style="width:22%;"><col style="width:11%;"><col style="width:10%;"><col style="width:9%;"><col style="width:6%;"><col style="width:7%;"><col style="width:35%;">';
-        var BOM_HEAD_SUM  = '<th class="al font13 nowrap">Material (lowest level)</th><th class="ac font13 nowrap">MERP Mat.No</th>'
-                          + '<th class="ac font13 nowrap">Material Type (MTART)</th><th class="ar font13 nowrap">Total Qty (kg/100kg)</th>'
-                          + '<th class="ac font13 nowrap">UoM</th><th class="ar font13 nowrap">%</th><th class="al font13 nowrap">Used in (where-used)</th>';
-        // 투입 % — 배치 기준 100kg이라 kg 수치 = 중량%. VERP(PC 단위 포장재)는 중량% 미적용 → '—'
-        function bomPct(qty, cat){ return cat === 'VERP' ? '—' : qty.toFixed(2)+'%'; }
-
-        function renderBOM(lineage){
-          var data = BOM_BY_LINEAGE[lineage] || BOM_BY_LINEAGE['BASE'];
-          if($('#bomSumToggle').is(':checked')) renderBOMSum(data);
-          else renderBOMTree(data);
-        }
-
         // 원료(HALB·ROH)만 Raw Material Hub 상세 링크 — 완제품(FERT)·포장재(VERP)·화학물질은 제외
         function matLink(name, cat){
           return (cat==='HALB' || cat==='ROH') ? '<span class="matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+name+'</span>' : name;
-        }
-
-        // Tree 뷰 — 자재 계층(L0~L2) + MTART + Qty (fold·flip 유지)
-        function renderBOMTree(data){
-          $('#bomCols').html(BOM_COLS_TREE);
-          $('#bomHead').html(BOM_HEAD_TREE);
-          var html = '';
-          var gi = 0, curG = '';        // level-1 그룹 id (자식 level-2 연결용)
-          data.forEach(function(r, idx){
-            var first, trAttr = '', rowCls = '';
-            if(r.lv === 0){
-              first = r.name;
-              rowCls = ' active';   // 트리 루트(완제품) 행 = 선택 효과 톤(tr.active #F1E9DF)
-            } else if(r.lv === 1){
-              gi++; curG = 'g'+gi;
-              var hasChild = data[idx+1] && data[idx+1].lv === 2;
-              first = (hasChild
-                        ? '<span class="npdi-fold" data-fold="'+curG+'">▼</span>'
-                        : '<span class="npdi-fold npdi-fold-disabled"></span>') + '<span class="fontM">'+matLink(r.name, r.cat)+'</span>';
-            } else {                      // level-2 (자식)
-              trAttr = ' data-child="'+curG+'"';
-              first = '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ ' + matLink(r.name, r.cat);
-            }
-            // 행 단위 flip 등장: 인덱스별 stagger(최대 0.6s에서 cap)
-            var dly = Math.min(idx * 0.04, 0.6);
-            var cf = (r.lv === 0) ? ' fontM' : ' font13';   // 루트=14px Medium / 그 외=13px
-            html += '<tr'+trAttr+' class="animate__animated animate__flipInX animate__faster'+rowCls+'" style="animation-delay:'+dly.toFixed(2)+'s">'
-                 +    '<td class="al nowrap'+cf+'">'+first+'</td>'
-                 +    '<td class="ac nowrap'+cf+'">'+r.mat+'</td>'
-                 +    '<td class="ac nowrap'+cf+'">'+r.cat+'</td>'
-                 +    '<td class="ar nowrap'+cf+'">'+r.qty.toFixed(2)+'</td>'
-                 +    '<td class="ac nowrap'+cf+'">'+(r.cat==='VERP'?'PC':'KG')+'</td>'
-                 +    '<td class="ar nowrap'+cf+'">'+bomPct(r.qty, r.cat)+'</td>'
-                 +  '</tr>';
-          });
-          $('#bomTbody').html(html);   // 행마다 flipInX stagger 순차 등장
-        }
-
-        // Summarized 뷰 — 최저 레벨 자재(ROH/VERP)를 matId로 합산 + where-used(여러 곳이면 ▲ N places)
-        function renderBOMSum(data){
-          $('#bomCols').html(BOM_COLS_SUM);
-          $('#bomHead').html(BOM_HEAD_SUM);
-          var agg = {}, order = [], curHalb = null;
-          data.forEach(function(r){
-            if(r.lv === 0) return;
-            if(r.lv === 1 && r.cat === 'HALB'){ curHalb = r.name.trim(); return; }
-            if(r.cat !== 'ROH' && r.cat !== 'VERP') return;
-            var place = (r.lv === 2) ? (curHalb || '(sub)') : '(direct)';
-            var k = r.mat;
-            if(!agg[k]){ agg[k] = {name:r.name, mid:r.mat, cat:r.cat, qty:0, places:[]}; order.push(k); }
-            agg[k].qty += r.qty;
-            agg[k].places.push(place + ': ' + r.qty.toFixed(2) + 'kg');
-          });
-          var html = '';
-          order.forEach(function(k, idx){
-            var a = agg[k];
-            var used = a.places.length > 1
-              ? '<span class="fontM">▲ '+a.places.length+' places</span> <span class="font13">· '+a.places.join(' + ')+'</span>'
-              : '<span class="font13">'+a.places[0].split(':')[0].trim()+'</span>';
-            var dly = Math.min(idx * 0.04, 0.6);
-            html += '<tr class="animate__animated animate__flipInX animate__faster" style="animation-delay:'+dly.toFixed(2)+'s">'
-                 +    '<td class="al font13 nowrap"><span class="fontM">'+matLink(a.name, a.cat)+'</span></td>'
-                 +    '<td class="ac font13 nowrap">'+a.mid+'</td>'
-                 +    '<td class="ac font13 nowrap">'+a.cat+'</td>'
-                 +    '<td class="ar font13 nowrap">'+a.qty.toFixed(2)+'</td>'
-                 +    '<td class="ac font13 nowrap">'+(a.cat==='VERP'?'PC':'KG')+'</td>'
-                 +    '<td class="ar font13 nowrap">'+bomPct(a.qty, a.cat)+'</td>'
-                 +    '<td class="al font13 nowrap">'+used+'</td>'
-                 +  '</tr>';
-          });
-          $('#bomTbody').html(html);
         }
 
         // BOM 자식행 부드럽게 접기/펼치기 — tr은 slide가 안 먹어서 td 내용을 .bomFold div로 감싸 slideUp/Down
@@ -1095,46 +775,46 @@
         var CMP_CT = ['Constituent','Impurity','Additive','Byproduct','Residual','Rxn Product'];
         var CMP_SUBCLS = {INPUT:'bdBlue', ITEM:'bdGreen', LEGAL:'bdOrange'};   // Sub-type 식별 배지색
 
-        // 비교 가능 Item 마스터 — sim=현재 Item(SE9187) 대비 유사도(추천 정렬·표시용, null=자기 자신)
+        // 비교 가능 Item 마스터 — sim=현재 Item(E14P60K) 대비 유사도(추천 정렬·표시용, null=자기 자신)
         var CMP_ITEMS = [
-          {merp:'10000425', id:'SE9187', name:'SE9187 – Silicone Sealant',     sim:null,
+          {merp:'087962', id:'E14P60K', name:'ELEMENT14 PDMS 60K (Polydimethylsiloxane 60,000 cSt)', sim:null,
            variants:[{code:'BASE', vers:['v1.1','v1.0']},{code:'ALT_BOM_2', vers:['v1.0']},{code:'ALT_SUPPLIER_B', vers:['v1.0']}]},
-          {merp:'10000311', id:'SE9100', name:'SE9100 – Silicone Elastomer B', sim:82,
+          {merp:'092232', id:'E14P30KP', name:'ELEMENT14 PDMS 30K-P', sim:82,
            variants:[{code:'BASE', vers:['v2.0','v1.2']}]},
-          {merp:'10000512', id:'SE9200', name:'SE9200 – Silicone Sealant HP',  sim:78,
+          {merp:'087953', id:'E14P125K', name:'ELEMENT14 PDMS 12.5K', sim:78,
            variants:[{code:'BASE', vers:['v1.0']},{code:'ALT_BOM_1', vers:['v1.0']}]},
-          {merp:'10000840', id:'SE6200', name:'SE6200 – Dielectric Gel',       sim:64,
+          {merp:'086702', id:'E14P5A', name:'ELEMENT14 PDMS 5-A', sim:64,
            variants:[{code:'BASE', vers:['v1.3','v1.2']}]}
         ];
         function cmpItemOf(id){ return CMP_ITEMS.find(function(x){ return x.id===id; }) || CMP_ITEMS[0]; }
 
         // 타 Item의 Sub-type 공통 기준 조성(목업)
         var CMP_BASE = {
-          'SE9100': [
+          'E14P30KP': [
             {name:'Polydimethylsiloxane (PDMS)',          cas:'9016-00-6',   ct:'Constituent', conc:65.00},
             {name:'Trimethylsiloxy-terminated PDMS',      cas:'63148-62-9',  ct:'Constituent', conc:12.00},
             {name:'Precipitated silica',                  cas:'112926-00-8', ct:'Constituent', conc:18.00},
             {name:'Methyltriacetoxysilane crosslinker',   cas:'4253-34-3',   ct:'Additive',    conc:3.50},
             {name:'Dibutyltin diacetate catalyst',        cas:'1067-33-0',   ct:'Impurity',    conc:0.50}
           ],
-          'SE9200': [
+          'E14P125K': [
             {name:'Polymethylhydrosiloxane',              cas:'63148-57-2',  ct:'Constituent', conc:55.20},
             {name:'Fumed silica, dimethylsilyl-treated',  cas:'68611-44-9',  ct:'Constituent', conc:14.00},
             {name:'Vinyltrimethoxysilane',                cas:'2768-02-7',   ct:'Additive',    conc:8.30},
             {name:'Adhesion Promoter AP-30',              cas:'919-30-2',    ct:'Additive',    conc:1.50},
             {name:'Calcium carbonate',                    cas:'471-34-1',    ct:'Constituent', conc:9.00}
           ],
-          'SE6200': [
+          'E14P5A': [
             {name:'Polydimethylsiloxane (PDMS)',          cas:'9016-00-6',   ct:'Constituent', conc:78.00},
             {name:'Fumed silica, dimethylsilyl-treated',  cas:'68611-44-9',  ct:'Constituent', conc:8.00},
             {name:'Pt-divinyltetramethyldisiloxane complex', cas:'68478-92-2', ct:'Additive',  conc:0.05},
             {name:'Dimethylsiloxane cyclic oligomers (D4/D5)', cas:'541-02-6', ct:'Impurity',  conc:1.20}
           ]
         };
-        // Sub-type별 기준 조성 — 현재 Item(SE9187)은 카드 데이터(INPUT=Section B / ITEM / LEGAL) 재사용
+        // Sub-type별 기준 조성 — 현재 Item(E14P60K)은 카드 데이터(INPUT=Section B / ITEM / LEGAL) 재사용
         function ctByCas(cas){ var p = PC_DATA.find(function(x){ return x.cas===cas; }); return p ? ctOf(p.ct) : 'Constituent'; }
         function cmpBaseRows(itemId, sub){
-          if(itemId === 'SE9187'){
+          if(itemId === 'E14P60K'){
             if(sub === 'ITEM')  return RF_DATA.map(function(r){ return {name:r.name, cas:r.cas, ct:ctByCas(r.cas), conc:r.conc}; });
             if(sub === 'LEGAL') return RG_DATA.map(function(r){ return {name:r.name, cas:r.cas, ct:ctByCas(r.cas), conc:r.conc}; });
             return PC_DATA.map(function(r){ return {name:r.name, cas:r.cas, ct:ctOf(r.ct), conc:r.conc}; });
@@ -1159,8 +839,8 @@
 
         // 비교 선택 상태 — Target은 현재 열람 중인 Item 고정(자기 버전/Variant/Sub-type은 변경 가능)
         var CMP_SEL = {
-          ref: {item:'SE9100', variant:'BASE', ver:'v2.0', sub:'ITEM'},
-          tgt: {item:'SE9187', variant:'BASE', ver:'v1.1', sub:'ITEM'}
+          ref: {item:'E14P30KP', variant:'BASE', ver:'v2.0', sub:'ITEM'},
+          tgt: {item:'E14P60K', variant:'BASE', ver:'v1.1', sub:'ITEM'}
         };
         function cmpEl(side, part){ return $('#cmp'+(side==='ref'?'Ref':'Tgt')+part); }
         // Variant/Ver 셀렉트 채우기 — Item 선택에 종속. 유효하지 않은 조합은 첫 옵션으로 보정
@@ -1177,10 +857,10 @@
           }).join(''));
           cmpEl(side,'Sub').val(s.sub);
         }
-        // 패널 타이틀 식별 정보 — [MERP] Item · Variant Ver · Sub-type 배지 (+Ref: 유사도·Read Only)
+        // 패널 타이틀 식별 정보 — [Item Code] · Variant Ver · Sub-type 배지 (+Ref: 유사도·Read Only)
         function cmpIdentHtml(sel){
           var it = cmpItemOf(sel.item);
-          return '['+it.merp+'] '+it.id+' · '+sel.variant+' '+sel.ver
+          return '['+it.id+'] '+sel.variant+' '+sel.ver
                + ' <span class="roundBox '+CMP_SUBCLS[sel.sub]+' ml5">'+sel.sub+'</span>';
         }
         function renderCmpHeads(){
@@ -1201,7 +881,7 @@
         function setCmpItem(side, id){
           var s = CMP_SEL[side], it = cmpItemOf(id);
           s.item = it.id; s.variant = it.variants[0].code; s.ver = it.variants[0].vers[0];
-          if(side === 'ref') $('#cmpRefItem').val('['+it.merp+'] '+it.name);
+          if(side === 'ref') $('#cmpRefItem').val('['+it.id+'] '+it.name);
           fillCmpSelectors(side);
           if(side === 'ref') renderCmpRef(); else renderCmpTgt();
           renderCmpSimChips();
@@ -1214,7 +894,7 @@
             source: function(req, res){
               var t = (req.term || '').toLowerCase();
               res(CMP_ITEMS.filter(function(x){ return (x.merp+' '+x.id+' '+x.name).toLowerCase().indexOf(t) > -1; })
-                .map(function(x){ return {label:'['+x.merp+'] '+x.name+(x.sim ? ' — Similarity '+x.sim+'%' : ''), item:x}; }));
+                .map(function(x){ return {label:'['+x.id+'] '+x.name+(x.sim ? ' — Similarity '+x.sim+'%' : ''), item:x}; }));
             },
             focus: function(e){ e.preventDefault(); },
             select: function(e, ui){ e.preventDefault(); setCmpItem('ref', ui.item.item.id); return false; },
@@ -1285,8 +965,10 @@
 	<header class="z-depth-1">
 		<section class="titArea">
 			<div><img src="img/MAPISLogo-25.png"></div>
-			<div class="tit">[10000425] SE9187 – Silicone Sealant</div>
-			<div class="roundBox bdGreen ml10">Active</div>
+			<div class="statusTit">
+				<div class="tit">[E14P60K] ELEMENT14 PDMS 60K (Polydimethylsiloxane 60,000 cSt)</div>
+				<div class="roundBox bdGreen" id="apHdrSt">Completed</div>
+			</div>
 		</section>
 	</header>
 
@@ -1296,25 +978,33 @@
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor active" data-target="pjContCard_1">
 					<i class="material-symbols-outlined left">inventory_2</i><span>Basic Data</span>
 				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_2">
+					<i class="material-symbols-outlined left">account_tree</i><span>BOM Workspace</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_3">
+					<i class="material-symbols-outlined left">science</i><span>Input &amp; Transformation</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_4">
+					<i class="material-symbols-outlined left">widgets</i><span>Item Composition</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_5">
+					<i class="material-symbols-outlined left">hub</i><span>Monomer Composition</span>
+				</li>
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_prop">
 					<i class="material-symbols-outlined left">thermostat</i><span>Properties</span>
 				</li>
-				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_2">
-					<i class="material-symbols-outlined left">account_tree</i><span>BOM Explorer</span>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_appr">
+					<i class="material-symbols-outlined left">local_library</i><span>Approval</span>
 				</li>
-				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_3">
-					<i class="material-symbols-outlined left">science</i><span>INPUT</span>
-				</li>
-				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_4">
-					<i class="material-symbols-outlined left">widgets</i><span>ITEM</span>
-				</li>
-				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_5">
-					<i class="material-symbols-outlined left">gavel</i><span>Regulatory</span>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_hist">
+					<i class="material-symbols-outlined left">history</i><span>Version History</span>
 				</li>
 			</ul>
 		</section>
 		<section class="btnArea">
-			<div class="mb10"><a href="#cmpModal" class="waves-effect waves-light hBtn hViva modal-trigger"><i class="material-symbols-outlined left">compare_arrows</i><span class="label">Ref. Compare</span></a></div>
+			<div class="mb10"><a href="javascript:;" class="waves-effect waves-light hBtn sdsBtn jsSdsMenu" data-tip="SDS Request — TBD · separate SDS Request workstream, not in this baseline"><i class="material-symbols-outlined left">description</i><span class="label">SDS Request</span></a></div>
+			<div class="mb10"><a href="javascript:;" id="refBomBtn" class="waves-effect waves-light hBtn" data-tip="Standard Manufacturing BOM"><i class="material-symbols-outlined left">factory</i><span class="label">Standard BOM</span></a></div>
+			<div class="mb10"><a href="javascript:;" id="refMocBtn" class="waves-effect waves-light hBtn"><i class="material-symbols-outlined left">notifications</i><span class="label">Change / MOC</span></a></div>
 			<div><a href="javascript:;" id="cmpSaveBtn" class="waves-effect waves-light hBtn hBlue"><i class="material-symbols-outlined left">save</i><span class="label">Save</span></a></div>
 		</section>
 	</aside>
@@ -1329,11 +1019,11 @@
 					<div class="inputArea">
 						<div class="row">
 							<div class="col s2 ar pl0">Composition ID · Rev</div>
-							<div class="col s10 val">COMP-500-INT-BV0 · Rev.04</div>
+							<div class="col s10 val">COMP-500-INT-BV0 · <span id="apRev">Rev.04</span></div>
 						</div>
 						<div class="row">
 							<div class="col s2 ar pl0">Item Code / ID</div>
-							<div class="col s10 val">SE9187 · ITM-000425</div>
+							<div class="col s10 val">E14P60K · E14P60K-ITM-087962</div>
 						</div>
 						<div class="row">
 							<div class="col s2 ar pl0">Process · BU</div>
@@ -1364,490 +1054,524 @@
 							<div class="col s10 val">R.Wijnands 2026-03-12 / 04-28</div>
 						</div>
 						<div class="row">
-							<div class="col s2 ar pl0">Sub-types</div>
-							<div class="col s10 val">
-								<span class="roundBox bdOrange mr5" id="subInput">INPUT · Draft</span>
-								<span class="roundBox bdBlue mr5" id="subItem">ITEM · In Approval</span>
-								<span class="roundBox bdGray mr5" id="subLegal">LEGAL · Not Started</span>
-							</div>
+							<div class="col s2 ar pl0">Status</div>
+							<div class="col s10 val"><div class="fLine vCenter"><span class="roundBox bdGreen" id="apSub">Active</span></div></div>
 						</div>
 					</div>
 				</div>
 			</section>
 
-			<!-- ── Card 1-B : Product Properties (Physico-chemical · SDS §9 · item_id 기준 제품 레벨 1세트) ── -->
-			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_prop">
-				<div class="cardTit2 type2">
-					<div><i class="material-symbols-outlined left">thermostat</i>Product Properties (Physico-chemical)</div>
-					<div class="font13 grey-text">Last modified 2026-05-20 · R. Wijnands</div>
-				</div>
-
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Physico-chemical Properties — ITEM_PROPERTY</div>
-					<div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" onclick="addPropRow()"><i class="material-symbols-outlined left">add</i>Add Row</a></div>
-				</div>
-
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-					<table>
-						<colgroup>
-							<col style="width:17%;"><col style="width:16%;"><col style="width:6%;"><col style="width:11%;">
-							<col style="width:11%;"><col style="width:11%;"><col style="width:16%;"><col style="width:9%;"><col style="width:3%;">
-						</colgroup>
-						<thead>
-							<tr>
-								<th class="al">Property</th><th class="al">Value</th><th class="ac">Unit</th><th class="ac">Basis</th>
-								<th class="al">Test Method</th><th class="al">Source</th><th class="ac">Used in</th><th class="ac">Valid From</th><th class="ac"></th>
-							</tr>
-						</thead>
-						<tbody id="propTbody"></tbody>
-					</table>
-				</div>
-			</section>
-
-			<!-- ── Card 2 : BOM Explorer (Composition Variant + 선택 BOM) ── -->
+			<!-- ── Card 2 : BOM Workspace (참조 v265 — Display Selection + 플랜트별 BOM 비교 표) ── -->
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_2">
 				<div class="cardTit2 type2">
-					<div><i class="material-symbols-outlined left">account_tree</i>BOM Explorer</div>
-					<div class="font13 grey-text">Last modified 2026-04-28 · MERP Sync</div>
-				</div>
-
-				<div class="cardSubTit mt30">Composition Variant</div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-					<table>
-						<colgroup>
-							<col style="width:19%;"><col style="width:16%;"><col style="width:6%;"><col style="width:12%;">
-							<col style="width:8%;"><col style="width:18%;"><col style="width:8%;"><col style="width:13%;">
-						</colgroup>
-						<thead>
-							<tr>
-								<th class="al">Composition Variant</th><th class="al">Comp. Code</th><th class="al">Ver</th><th class="al">Status</th>
-								<th class="al">BOM Ver</th><th class="al">BOM Variant (Alt)</th><th class="al">Plant</th><th class="al">Origin</th>
-							</tr>
-						</thead>
-						<tbody id="variantTbody"></tbody>
-					</table>
+					<div><i class="material-symbols-outlined left">account_tree</i>BOM Workspace</div>
 				</div>
 
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit" id="bomSubTit">BOM Explosion Tree</div>
-					<div class="switch">
-						<label><input type="checkbox" id="bomSumToggle"><span class="lever"></span><span class="fontM black-text">Σ Summarized</span></label>
-					</div>
+					<div class="cardSubTit">Display Selection <i class="material-icons helpTooltip" data-tip="Choose which BOMs / plants are shown — it only changes visibility and never creates, revises or activates. An open Working Draft CBOM is always shown. Each column is a Plant + Material context. Primary Source = the plant’s Standard Manufacturing BOM.">help</i></div>
 				</div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
-						<colgroup id="bomCols"></colgroup>
-						<thead>
-							<tr id="bomHead"></tr>
-						</thead>
-						<tbody id="bomTbody"></tbody>
+						<colgroup><col style="width:28%;"><col style="width:24%;"><col style="width:24%;"><col style="width:24%;"></colgroup>
+						<thead><tr id="bwSelHead"></tr></thead>
+						<tbody id="bwSelBody"></tbody>
 					</table>
 				</div>
+
+				<div class="mt20 mr10" id="bwAddRow"><div class="fLine flexEnd">
+					<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="bwAddBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Ingredient</span></a>
+				</div></div>
+				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
+					<table id="bwMx"><thead></thead><tbody></tbody></table>
+				</div>
+
 			</section>
 
 			<!-- ── Card 3 : INPUT (Section A → 반응 → Section B) ── -->
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_3">
 				<div class="cardTit2 type2">
-					<div><i class="material-symbols-outlined left">science</i>INPUT Composition (Mfg / Input)</div>
-					<div class="font13 grey-text">Last modified 2026-04-28 · R. Wijnands</div>
+					<div><i class="material-symbols-outlined left">science</i>Input &amp; Transformation</div>
 				</div>
 
+				<!-- ① Input Composition (참조 v265 Starting-material substances) — CBOM 원료 × 성분 구성, Plants × States 넓은 표 -->
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">SECTION A — Input / Starting Material Substances</div>
-					<div class="fLine vCenter">
-						<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" onclick="addRCRow()"><i class="material-symbols-outlined left">add</i>Add Row</a>
-					</div>
+					<div class="cardSubTit">Input Composition <i class="material-icons helpTooltip" data-tip="Starting-material substances — pre-filled from the Composition BOM and each source material composition. Behavior is initialized from the CBOM Ingredient Type: Blend → Remains 100%, Process Aid / Clean-up / Filter Aid → Excluded 0% (locked), Alt Ingredient / Recycle → not included. Reagent and Separates need Technology confirmation (the reaction role is only a suggestion).">help</i></div>
 				</div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+				<!-- 보기 고르기(플랜트 | 상태) 왼쪽 · 추가 버튼 오른쪽 한 줄 -->
+				<div class="fLine vCenter mt10 ml10 mr10" id="inSelRow">
+					<div class="fLine vCenter" id="inSel"></div>
+					<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="inExBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance Exception</span></a>
+				</div>
+				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
+					<table id="inMx"><thead></thead><tbody></tbody></table>
+				</div>
+
+				<!-- ② Reagents (참조 v265) — Input 편집 플랜트 Update 중 Behavior = Reacts, 읽기 전용 -->
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Reagents <i class="material-icons helpTooltip" data-tip="Auto-derived from Input Composition (Behavior = Reacts) · read-only. Residual % = Input % × Residual / 100 (retained in the final product).">help</i></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
-						<colgroup>
-							<col style="width:20%;"><col style="width:23%;"><col style="width:11%;"><col style="width:8%;"><col style="width:7%;"><col style="width:4%;"><col style="width:10%;"><col style="width:14%;"><col style="width:3%;">
-						</colgroup>
-						<thead>
-							<tr>
-								<th class="al nowrap">Material / BOM line / Code</th><th class="al nowrap">Substance / CAS / EC</th><th class="ac nowrap">Role</th><th class="ac nowrap">Behavior</th>
-								<th class="ar nowrap">Conc.</th><th class="ac nowrap">UoM</th><th class="al nowrap">Conc. Range</th><th class="al nowrap">SVHC / Flag</th><th class="al nowrap"></th>
-							</tr>
-						</thead>
-						<tbody id="rcTbody"></tbody>
-						<tfoot>
-							<tr><th class="ar" colspan="4"><b>TOTAL</b></th><th class="ar"><b id="rcTotal" class="jsTotal">—</b></th><th colspan="4"></th></tr>
-						</tfoot>
+						<colgroup><col style="width:auto;"><col style="width:16%;"><col style="width:16%;"><col style="width:16%;"></colgroup>
+						<thead><tr><th class="al">Substance / CAS</th><th class="al">Behavior</th><th class="ar">Input %</th><th class="ar">Residual %</th></tr></thead>
+						<tbody id="inRgTbody"></tbody>
 					</table>
 				</div>
 
+				<!-- ③ Reaction Scheme (참조 v265 inReactionSummaryCard) — Applied Reaction 요약 · 반응 역할 vs Input Behavior · 기대 생성물. 상세는 Reaction Details 모달 -->
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Reaction Conditions — Hydrosilylation (Partial)</div>
-					<div><a href="#rxnEditModal" class="waves-effect waves-light hBtn hSmall modal-trigger"><i class="material-symbols-outlined left">edit</i>Edit Conditions</a></div>
+					<div class="cardSubTit">Reaction Scheme <i class="material-icons helpTooltip" data-tip="Reference / reusable reaction knowledge. Input Behavior stays the governed source for substance fate; the reaction role only validates or suggests — it does not set the Input Behavior.">help</i></div>
+					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="inRxOpen"><i class="material-symbols-outlined left">science</i><span class="label">Reaction Details</span></a></div>
 				</div>
-				<div class="borderBox mg10">
-					<div class="inputArea">
-						<div class="row">
-							<div class="col s2 ar pl0">Reaction</div>
-							<div class="col s10 val">Si–H (Silicone polymer) + CH₂=CH– (Vinyl crosslinker) ⟶ –Si–CH₂–CH₂– (Crosslinked network) + Pt residue (trace)</div>
+				<div class="inputArea mt10" id="inArInfo"></div>
+				<div class="row mg0">
+					<div class="col s7 pl0">
+						<div class="fixedTable hBorderTable vMiddle mg10">
+							<table><thead><tr><th class="al">Substance</th><th class="al">Role</th><th class="al">Input Behavior</th><th class="al">Status</th></tr></thead><tbody id="inArRoleTbody"></tbody></table>
 						</div>
-						<div class="row">
-							<div class="col s2 ar pl0">Conditions</div>
-							<div class="col s10 val">Catalyst: Pt/ethanol complex (Type D – extracted) · Conversion ~85% · Temperature 120–150°C · Reaction time 15–25 min</div>
+					</div>
+					<div class="col s5 pr0">
+						<div class="fixedTable hBorderTable vMiddle mg10">
+							<table><thead><tr><th class="al">Product</th><th class="al">Role</th><th class="ar nowrap">Applied Reaction Yield</th></tr></thead><tbody id="inArProdTbody"></tbody></table>
 						</div>
 					</div>
 				</div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+
+				<!-- ④ Reaction Products (참조 v265 RXNP) — Technology 작성 · Applied Reaction 은 제안만. Current / Update, 제안과 다르게 바꾸면 사유 필수(OVR) -->
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Reaction Products <i class="material-icons helpTooltip" data-tip="Technology-authored (stoichiometry &amp; mass balance). The Applied Reaction proposes values from the reacted mass × yield; Technology reviews and amends the Update. Conc is a batch-basis concentration (not the yield). Retained = Conc × Residual, the rest goes to Removed Components.">help</i></div>
+					<div class="fLine vCenter mr10" id="inRpBar"></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
-						<colgroup>
-							<col style="width:20%;"><col style="width:28%;"><col style="width:12%;"><col style="width:10%;"><col style="width:30%;">
-						</colgroup>
-						<thead>
-							<tr>
-								<th class="al">Material / BOM line / Code</th><th class="al">Substance / CAS / EC</th>
-								<th class="ac">Process Action</th><th class="ar">Input %</th><th class="al">Residual in Product?</th>
-							</tr>
-						</thead>
-						<tbody id="rxnCondTbody"></tbody>
+						<thead><tr><th class="al">Substance / CAS</th><th class="al">REACH Type</th><th class="al">Origin</th><th class="al">Component Type</th><th class="ar">Residual %</th><th class="ar nowrap" data-tip="Committed Current value (read-only)">Current %</th><th class="ar nowrap">Conc. %</th><th class="al">Source</th><th class="ac"></th></tr></thead>
+						<tbody id="inRpTbody"></tbody>
+					</table>
+				</div>
+				<div class="font13 grey-text ml10" id="inRpNote"></div>
+
+				<!-- ⑤ Removed Components (참조 v265) — Behavior Removed / Excluded (+ 반응 생성물 잔류 손실은 Reaction Products 단계에서), 읽기 전용 -->
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Removed Components <i class="material-icons helpTooltip" data-tip="Auto-derived · read-only. Removed = Input % × (1 − Residual / 100). Excluded (process aid / clean-up / filter aid) is fully removed. Reaction Products with Residual below 100% add their lost portion.">help</i></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:14%;"><col style="width:30%;"><col style="width:14%;"></colgroup>
+						<thead><tr><th class="al">Substance / CAS</th><th class="al">Source</th><th class="al">Origin</th><th class="ar">Removed %</th></tr></thead>
+						<tbody id="inRmTbody"></tbody>
 					</table>
 				</div>
 
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">SECTION B — Output Substances Present in Final Product</div>
-				</div>
-				<div class="inputArea">
-					<div class="row">
-						<div class="col s2 ar pl0">Com. Regime</div>
-						<div class="col s4 val">
-							<select id="pcRegime"></select>
-						</div>
-						<div class="col s6">
-							<div class="fLine flexEnd vCenter">
-								<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" onclick="addPCRow()"><i class="material-symbols-outlined left">add</i>Add Row</a>
-							</div>
-						</div>
-					</div>
-				</div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-					<table>
-						<colgroup>
-							<col style="width:37%;"><col style="width:12%;"><col style="width:8%;"><col style="width:4%;"><col style="width:11%;"><col style="width:9%;"><col style="width:8%;"><col style="width:8%;"><col style="width:3%;">
-						</colgroup>
-						<thead>
-							<tr>
-								<th class="al">Substance / CAS / EC</th><th class="ac">Origin</th><th class="ar">Conc.</th><th class="ac">UoM</th>
-								<th class="ac">Comp. Type</th><th class="ac">Threshold</th><th class="ac">→ PC</th><th class="ac">SDS Vis.</th><th class="ac"></th>
-							</tr>
-						</thead>
-						<tbody id="pcTbody"></tbody>
-						<tfoot>
-							<tr><th class="ar" colspan="2"><b>TOTAL</b></th><th class="ar"><b id="pcTotal" class="jsTotal">—</b></th><th colspan="6"></th></tr>
-						</tfoot>
-					</table>
-				</div>
-
-				<!-- Removed / Extracted — Section A 투입분 중 최종 산출물에 없는 물질 (질량수지: Section B 90% + Removed 10% = 100%) -->
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Removed / Extracted — Not in Final Product</div>
-				</div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-					<table>
-						<colgroup>
-							<!-- Section B(37/12/8/…)와 동일 폭 — Input %가 위 표 Conc. 컬럼과 같은 라인에 정렬 -->
-							<col style="width:37%;"><col style="width:12%;"><col style="width:8%;"><col style="width:43%;">
-						</colgroup>
-						<thead>
-							<tr>
-								<th class="al">Substance</th><th class="al">CAS</th><th class="ar">Input %</th><th class="al">Reason</th>
-							</tr>
-						</thead>
-						<tbody id="rmTbody"></tbody>
-						<tfoot>
-							<tr><th class="ar" colspan="2"><b>TOTAL</b></th><th class="ar"><b id="rmTotal" class="vivaText">—</b></th><th></th></tr>
-						</tfoot>
-					</table>
-				</div>
-
-					<!-- Approval (INPUT) · NPI Approval Status 패턴 · 상태별 액션바 + 결재선 -->
-					<div class="cardSubTitArea mt30">
-						<div class="cardSubTit">Approval <span id="stInput"></span></div>
-						<div class="fLine vCenter" id="barInput"></div>
-					</div>
-					<div class="borderBox mg10 ac font13" id="noteInput" style="display:none;padding:18px;">Approval line not configured. Click <b>Start Drafting</b> to begin.</div>
-					<div class="fixedTable hBorderTable hScroll vMiddle mg10" id="wrapInput">
-						<table>
-							<colgroup><col style="width:auto;"><col style="width:30%;"><col style="width:140px;"><col style="width:130px;"></colgroup>
-							<thead><tr><th class="al">Approval Type</th><th class="al">Name</th><th class="ac">Date</th><th class="ac">Status</th></tr></thead>
-							<tbody id="lineInput"></tbody>
-						</table>
-					</div>
 				</section>
 
-			<!-- ── Card 4 : ITEM (Product Composition · SDS/Label) ── -->
+			<!-- ── Card 4 : Item Composition (참조 v265 Wide Table · 가이드 22장) — js/composition_pop_item.js ── -->
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_4">
 				<div class="cardTit2 type2">
-					<div><i class="material-symbols-outlined left">widgets</i>ITEM (Product Composition · SDS/Label)</div>
-					<div class="font13 grey-text">Last modified 2026-06-02 · Charles Kim</div>
+					<div><i class="material-symbols-outlined left">widgets</i>Item Composition</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">SDS / Label Reportable Components</div>
-					<div class="font13 grey-text">▶ Click a substance to expand detail</div>
+					<div class="cardSubTit">Item Composition <i class="material-icons helpTooltip" data-tip="Final technical product composition per plant. Current = committed snapshot. Simulated = calculated live from this plant’s Input &amp; Transformation (Remains + residual reactants + retained Reaction Products, Removed / Excluded taken out), identical substances combined and normalized to the retained final mass. Update = editable proposal — start from Current, Simulated, another plant or Manual. Master = worst-case Upper across plants with Conc normalized to 100% (prototype rule — the Master derivation is TBD with the client). CT / TS are shared by all plants and Master.">help</i></div>
 				</div>
-				<div class="inputArea">
-					<div class="row">
-						<div class="col s2 ar pl0">Com. Regime</div>
-						<div class="col s4 val">
-							<select id="rfRegime"></select>
-						</div>
-						<div class="col s6">
-							<div class="fLine flexEnd vCenter">
-								<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" onclick="addRFRow()"><i class="material-symbols-outlined left">add</i>Add Row</a>
-							</div>
-						</div>
-					</div>
+				<!-- 보기 고르기(플랜트 · Master | 상태) 왼쪽 · Start Update / Add Substance · Discard 오른쪽 -->
+				<div class="fLine vCenter mt10 ml10 mr10 itSelRow">
+					<div class="fLine vCenter" id="itSel"></div>
+					<div class="fLine vCenter" id="itBar"></div>
 				</div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-					<table>
-						<colgroup>
-							<col style="width:34%;"><col style="width:11%;"><col style="width:4%;"><col style="width:10%;"><col style="width:10%;"><col style="width:19%;"><col style="width:9%;"><col style="width:3%;">
-						</colgroup>
-						<thead>
-							<tr>
-								<th class="al">Substance / CAS / EC</th><th class="ar">Conc. (typical)</th><th class="ac">UoM</th><th class="ar">Range Low %</th>
-								<th class="ar">Range High %</th><th class="al">GHS Reporting</th><th class="ac">Threshold</th><th class="ac"></th>
-							</tr>
-						</thead>
-						<tbody id="rfTbody"></tbody>
-					</table>
+				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
+					<table id="itMx"><thead></thead><tbody></tbody></table>
 				</div>
-			
-					<!-- Approval (ITEM) · NPI Approval Status 패턴 · 상태별 액션바 + 결재선 -->
-					<div class="cardSubTitArea mt30">
-						<div class="cardSubTit">Approval <span id="stItem"></span></div>
-						<div class="fLine vCenter" id="barItem"></div>
-					</div>
-					<div class="borderBox mg10 ac font13" id="noteItem" style="display:none;padding:18px;">Approval line not configured. Click <b>Start Drafting</b> to begin.</div>
-					<div class="fixedTable hBorderTable hScroll vMiddle mg10" id="wrapItem">
-						<table>
-							<colgroup><col style="width:auto;"><col style="width:30%;"><col style="width:140px;"><col style="width:130px;"></colgroup>
-							<thead><tr><th class="al">Approval Type</th><th class="al">Name</th><th class="ac">Date</th><th class="ac">Status</th></tr></thead>
-							<tbody id="lineItem"></tbody>
-						</table>
-					</div>
-				</section>
 
-			<!-- ── Card 5 : Regulatory (LEGAL · REACH/SVT) ── -->
+				<!-- Technical Composition Assessment — SiH · PCAA (참조 v265 · 가이드 24장, Item 다음 · Monomer 전) -->
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Technical Composition Assessment <i class="material-icons helpTooltip" data-tip="Technology confirmation after Item Composition and before Monomer. SiH: is SiH present, its band and the maximum test value. PCAA: needed when D4 is between 250 ppm and 3% — can the Partition Coefficient Analogy be followed, and which category. These are technical attributes, not Legal / REACH decisions.">help</i></div>
+				</div>
+				<div class="inputArea mt10" id="itTa"></div>
+			</section>
+
+			<!-- ── Card 5 : Monomer Composition (참조 v265 · 가이드 25장 · 그림 18) — js/composition_pop_monomer.js. 국가별 Legal/REACH 작성은 MERP 쪽(COMPASS 단계 아님) ── -->
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_5">
 				<div class="cardTit2 type2">
-					<div><i class="material-symbols-outlined left">gavel</i>Regulatory (LEGAL · Regulatory Composition)</div>
-					<div class="font13 grey-text">Last modified 2026-05-12 · Jim Quan</div>
+					<div><i class="material-symbols-outlined left">hub</i>Monomer Composition</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">REACH / SVT Registration</div>
-				</div>
-				<div class="inputArea">
-					<div class="row">
-						<div class="col s2 ar pl0">Validity Areas</div>
-						<div class="col s7 val" id="rgAreaChks"></div>
-						<div class="col s3">
-							<div class="fLine flexEnd vCenter">
-								<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" onclick="addRGRow()"><i class="material-symbols-outlined left">add</i>Add Row</a>
-							</div>
-						</div>
-					</div>
+					<div class="cardSubTit">Downstream Legal Compositions <i class="material-icons helpTooltip" data-tip="Country Legal / REACH compositions are generated and owned in MERP (Product Stewardship / HazCom). Shown here read-only — the Monomer Composition below is the Technology input to them.">help</i></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table>
-						<colgroup>
-							<col style="width:24%;"><col style="width:12%;"><col style="width:10%;"><col style="width:12%;">
-							<col style="width:15%;"><col style="width:10%;"><col style="width:14%;"><col style="width:3%;">
-						</colgroup>
-						<thead>
-							<tr>
-								<th class="al nowrap">Substance / CAS / EC</th><th class="al nowrap">Legal Conc. % <span class="font13">(Abs)</span></th>
-								<th class="ac nowrap">Threshold <span id="rgThrArea" class="font13"></span></th><th class="ac nowrap">Reportable?</th>
-								<th class="ac nowrap">REACH Registration</th><th class="ac nowrap">SVT Appl.</th><th class="ar nowrap">SVT Basis (worst-case)</th><th class="ac nowrap"></th>
-							</tr>
-						</thead>
-						<tbody id="rgTbody"></tbody>
+						<colgroup><col style="width:15%;"><col style="width:25%;"><col style="width:auto;"><col style="width:180px;"></colgroup>
+						<thead><tr><th class="al">Jurisdiction</th><th class="al">Regulation</th><th class="al">Owner</th><th class="ac">Status</th></tr></thead>
+						<tbody id="mnLegal"></tbody>
 					</table>
 				</div>
-			
-					<!-- Approval (LEGAL) · NPI Approval Status 패턴 · 상태별 액션바 + 결재선 -->
-					<div class="cardSubTitArea mt30">
-						<div class="cardSubTit">Approval <span id="stLegal"></span></div>
-						<div class="fLine vCenter" id="barLegal"></div>
-					</div>
-					<div class="borderBox mg10 ac font13" id="noteLegal" style="display:none;padding:18px;">Approval line not configured. Click <b>Start Drafting</b> to begin.</div>
-					<div class="fixedTable hBorderTable hScroll vMiddle mg10" id="wrapLegal">
-						<table>
-							<colgroup><col style="width:auto;"><col style="width:30%;"><col style="width:140px;"><col style="width:130px;"></colgroup>
-							<thead><tr><th class="al">Approval Type</th><th class="al">Name</th><th class="ac">Date</th><th class="ac">Status</th></tr></thead>
-							<tbody id="lineLegal"></tbody>
-						</table>
-					</div>
-				</section>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Monomer Composition / Polymer Breakdown <i class="material-icons helpTooltip" data-tip="Technology authoring in COMPASS — Precursor and Monomer / REACH Composition, Current / Simulated / Update. The Precursor Update total must be ≥ 100%; the Monomer Update total may be any value ≥ 0. The simulation method and the REACH Component Type master are TBD with the client.">help</i></div>
+				</div>
+				<div class="fLine vCenter mt10 ml10 mr10 mnSelRow">
+					<div class="fLine vCenter"><span class="grey-text mr10">Source Composition BOM</span><span class="fontM" id="mnSrc"></span></div>
+					<div class="fLine vCenter" id="mnBar"></div>
+				</div>
+				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+					<table id="mnMx"><thead></thead><tbody></tbody></table>
+				</div>
+			</section>
+
+			<!-- ── Card : Properties (참조 v265 pane-PROP · 가이드 26~28장) — js/composition_pop_prop.js. Compliance Item 소유(조성 버전마다가 아님) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_prop">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">thermostat</i>Properties</div>
+				</div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Physico-chemical Properties <i class="material-icons helpTooltip" data-tip="ITEM_PROPERTY — owned by the Compliance Item (not by each composition version; MERP is the system of record). Template-driven: the 10 standard types must be addressed with a value, N/A or Pending — no blanks. Extra properties are OTHER with a label. Key ★ = the applied value, auto-selected MEASURED &gt; CALCULATED &gt; ESTIMATED. A new measured value supersedes the current one and keeps it in the history.">help</i><span id="prCompl"></span></div>
+					<div class="fLine vCenter mr10" id="prBarA"></div>
+				</div>
+				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+					<table>
+						<thead><tr><th class="ac">Key</th><th class="al">Required</th><th class="al">Property Type</th><th class="al">Value</th><th class="al">Unit</th><th class="al">Basis</th><th class="al">Condition</th><th class="al">Method</th><th class="al">Source Ref</th><th class="al">Batch</th><th class="al">Status</th><th class="ac"></th></tr></thead>
+						<tbody id="prTbody"></tbody>
+					</table>
+				</div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Product / Mixture Test Studies <i class="material-icons helpTooltip" data-tip="ITEM_STUDY_ENDPOINT — record-driven, add study endpoints as needed (toxicology / eco-toxicology).">help</i></div>
+					<div class="fLine vCenter mr10" id="prBarB"></div>
+				</div>
+				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+					<table>
+						<thead><tr><th class="al">Domain</th><th class="al">Endpoint</th><th class="al">Effect Type</th><th class="al">Value</th><th class="al">Guideline</th><th class="al">Reliability</th><th class="al">Batch</th><th class="ac">Study Date</th><th class="al">Reference</th><th class="ac"></th></tr></thead>
+						<tbody id="prStTbody"></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- ── Card : Approval — 통합 결재. BOM · Input · Item 의 열린 변경을 한 요청(Update Request)으로 (js/composition_pop_appr.js) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_appr">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">local_library</i>Approval</div>
+				</div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Update Request <i class="material-icons helpTooltip" data-tip="All open changes of this Composition go through one approval. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed → Properties committed. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
+					<div class="fLine vCenter mr10" id="apBar"></div>
+				</div>
+				<div class="font13 mt10 ml10" id="apNote"></div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Approval Status</div>
+				</div>
+				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:30%;"><col style="width:140px;"><col style="width:130px;"></colgroup>
+						<thead><tr><th class="al">Approval Type</th><th class="al">Name</th><th class="ac">Date</th><th class="ac">Status</th></tr></thead>
+						<tbody id="apLine"></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- ── Card : Version History (참조 v265 그림 23) — 객체별 버전 계보, 승인된 Update Request 가 쌓임 (js/composition_pop_ref.js) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_hist">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">history</i>Version History</div>
+				</div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Composition Revisions <i class="material-icons helpTooltip" data-tip="One row per approved Update Request — each Composition Rev lists the card changes that were approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is shown on top. History is append-only; the previous Rev becomes Superseded.">help</i></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:90px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
+						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Plant</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
+						<tbody id="refVhTbody"></tbody>
+					</table>
+				</div>
+			</section>
 
 		</article>
 	</div>
 
-	<!-- ── Edit Reaction Conditions Modal (Materialize · npdi 패턴) ── -->
-	<article id="rxnEditModal" class="modal" style="width:920px;max-width:94%;">
+	<!-- ── Add Substance Exception (참조 secaExModal) — 기존 원료 아래 성분 추가, 사유 필수 ── -->
+	<article id="inExModal" class="modal" style="width:720px;max-width:94%;">
 		<div class="modal-header mochaBg">
-			<h5>Edit Reaction Conditions</h5>
+			<h5 class="fLine vCenter">Add Substance Exception — Input<span class="ml5" id="inExPlant"></span><i class="material-icons helpTooltip ml10" data-tip="A substance-level exception / addition under an existing Leaf Material — it does not create a new Material. Materials are added only in the Composition BOM.">help</i></h5>
 			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
 		</div>
-		<div class="modal-content">
+		<div class="modal-content hScroll mFit">
 			<div class="inputArea">
 				<div class="row">
-					<div class="col s2 ar pl0">Reaction Type</div>
-					<div class="col s4 val">
-						<select class="browser-default">
-							<option selected>WITH_REACTION (Hydrosilylation)</option>
-							<option>WITH_REACTION</option>
-							<option>No Reaction (Blend)</option>
-							<option>Separation</option>
-						</select>
-					</div>
-					<div class="col s2 ar pl0">Conversion Rate %</div>
-					<div class="col s4 val"><div class="aniInput"><input type="text" class="browser-default ar" value="85"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0"><span class="essential">*</span>Leaf Material</div><div class="col s10"><select class="browser-default ht25" id="inExMat"></select></div>
 				</div>
 				<div class="row">
-					<div class="col s2 ar pl0">Temperature Range</div>
-					<div class="col s4 val"><div class="aniInput"><input type="text" class="browser-default" value="120 – 150 °C"><span class="focus-border"></span></div></div>
-					<div class="col s2 ar pl0">Reaction Time</div>
-					<div class="col s4 val"><div class="aniInput"><input type="text" class="browser-default" value="15 – 25 min"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0"><span class="essential">*</span>Substance</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="inExSub" placeholder="e.g., Residual monomer"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Behavior</div><div class="col s4"><select class="browser-default ht25" id="inExBeh"><option>Remains</option><option>Reacts</option><option>Removed</option></select></div>
+					<div class="col s2 ar pl0">Concentration %</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default ar" id="inExConc" placeholder="0.00"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">CAS</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="inExCas"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0">EC</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="inExEc"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0"><span class="essential">*</span>Reason</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="inExReason" placeholder="e.g., Technical correction / analytical finding"><span class="focus-border"></span></div></div>
 				</div>
 			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="inExOk"><i class="material-symbols-outlined left">add</i><span class="label">Add Exception</span></a></div>
+		</div>
+	</article>
 
-			<div class="cardSubTitArea mt30">
-				<div class="cardSubTit">Reaction Products Formed</div>
-				<div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" onclick="addRxnProdRow()"><i class="material-symbols-outlined left">add</i>Add Row</a></div>
-			</div>
-			<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+	<!-- ── Add Ingredient — Material Search (참조 matSearchModal) ── -->
+	<article id="bwAddModal" class="modal" style="width:860px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5>Add Ingredient — Material Search</h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="aniInput"><input type="text" class="browser-default" id="bwAddQ" placeholder="Material ID / Description"><span class="focus-border"></span></div>
+			<div class="fixedTable hBorderTable vMiddle mt10">
 				<table>
-					<colgroup><col style="width:40%;"><col style="width:18%;"><col style="width:14%;"><col style="width:25%;"><col style="width:3%;"></colgroup>
-					<thead>
-						<tr><th class="al">Reaction Product</th><th class="al">CAS</th><th class="ar">Yield %</th><th class="al">Notes</th><th class="ac"></th></tr>
-					</thead>
-					<tbody id="rxnProdTbody"></tbody>
+					<colgroup><col style="width:50px;"><col style="width:13%;"><col style="width:auto;"><col style="width:9%;"><col style="width:13%;"><col style="width:13%;"><col style="width:13%;"></colgroup>
+					<thead><tr><th class="ac"></th><th class="al">Material ID</th><th class="al">Description</th><th class="ac">Type</th><th class="al">Source</th><th class="al">Linked CI</th><th class="ac">Child CB</th></tr></thead>
+					<tbody id="bwAddTbody"></tbody>
 				</table>
 			</div>
-
-			<div class="btnArea">
-				<a href="javascript:;" class="waves-effect waves-light hBtn hBlue modal-close"><i class="material-symbols-outlined left">save</i><span class="label">Save Conditions</span></a>
+			<div id="bwAddForm" style="display:none;">
+				<div class="inputArea mt20">
+					<div class="row">
+						<div class="col s3 ar pl0">Selected Material</div><div class="col s9 val fontM" id="bwAddSel"></div>
+					</div>
+					<div class="row">
+						<div class="col s3 ar pl0">Target Draft</div><div class="col s9"><select class="browser-default ht25" id="bwAddTarget"></select></div>
+					</div>
+					<div class="row">
+						<div class="col s3 ar pl0">Proposed Ingredient Type</div><div class="col s3"><select class="browser-default ht25" id="bwAddType"></select></div>
+						<div class="col s3 ar pl0">Proposed CB %</div><div class="col s3"><div class="aniInput"><input type="text" class="browser-default ar" id="bwAddPct"><span class="focus-border"></span></div></div>
+					</div>
+					<div class="row">
+						<div class="col s3 ar pl0"><span class="essential">*</span>Add Reason</div><div class="col s9"><div class="aniInput"><input type="text" class="browser-default" id="bwAddReason" placeholder="Reason for addition"><span class="focus-border"></span></div></div>
+					</div>
+				</div>
+				<div class="btnArea">
+					<a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="bwAddOk"><i class="material-symbols-outlined left">add</i><span class="label">Add to Composition BOM</span></a>
+				</div>
 			</div>
+		</div>
+	</article>
+
+	<!-- ── BOM Workspace 코멘트 모달 (Submit 요약 · Return 사유 — 필수) ── -->
+	<!-- Item Update — Add Substance (참조 itcAddSubstance) -->
+	<article id="itAddModal" class="modal" style="width:640px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5 class="fLine vCenter">Add Substance — Item Update<span class="ml5" id="itAddPlant"></span></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row">
+					<div class="col s2 ar pl0"><span class="essential">*</span>Substance</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="itAddSub" placeholder="e.g., Residual catalyst"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">CAS</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="itAddCas"><span class="focus-border"></span></div></div>
+				</div>
+			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="itAddOk"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance</span></a></div>
+		</div>
+	</article>
+
+	<!-- Monomer Update — Add Substance (참조 monomerAddSub) -->
+	<article id="mnAddModal" class="modal" style="width:640px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5>Add Substance — Monomer Composition Update</h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row">
+					<div class="col s2 ar pl0"><span class="essential">*</span>Substance</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="mnAddSub" placeholder="e.g., Hexamethylcyclotrisiloxane (D3)"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">CAS</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="mnAddCas"><span class="focus-border"></span></div></div>
+				</div>
+			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="mnAddOk"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance</span></a></div>
+		</div>
+	</article>
+
+	<!-- Properties — New Measured Value (참조 propSupModal) -->
+	<article id="prSupModal" class="modal" style="width:720px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5>New Measured Value — <span id="prSupTit"></span></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row"><div class="col s2 ar pl0">Current</div><div class="col s10 val"><div class="fLine vCenter" id="prSupCur"></div></div></div>
+				<div class="row">
+					<div class="col s2 ar pl0"><span class="essential">*</span>Value</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSupVal"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0">Unit</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSupUnit"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Data Basis</div><div class="col s4"><select class="browser-default ht25" id="prSupBasis"><option>MEASURED</option><option>CALCULATED</option><option>ESTIMATED</option></select></div>
+					<div class="col s2 ar pl0">Test Method</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSupMethod"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Source Ref</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSupSrc"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0">Batch</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSupBatch"><span class="focus-border"></span></div></div>
+				</div>
+			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="prSupOk"><i class="material-symbols-outlined left">history</i><span class="label">Save (Supersede)</span></a></div>
+		</div>
+	</article>
+
+	<!-- Properties — Add Other Property (참조 ipropAddOther) -->
+	<article id="prOtherModal" class="modal" style="width:640px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5>Add Other Property</h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row"><div class="col s2 ar pl0"><span class="essential">*</span>Property Label</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="prOtherLbl" placeholder="e.g., Refractive index"><span class="focus-border"></span></div></div></div>
+			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="prOtherOk"><i class="material-symbols-outlined left">add</i><span class="label">Add Property</span></a></div>
+		</div>
+	</article>
+
+	<!-- Properties — Copy from Existing Compliance Item (참조 physCopyModal · 그림 21) -->
+	<article id="prCopyModal" class="modal" style="width:720px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5 class="fLine vCenter">Copy Physical Data from Existing Compliance Item<i class="material-icons helpTooltip" data-tip="Copies the property set as a point-in-time snapshot into this Draft — not a live link. Source CI, property version, copied-by and copied-at are recorded.">help</i></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row"><div class="col s2 ar pl0"><span class="essential">*</span>Source CI</div><div class="col s6"><select class="browser-default ht25" id="prCopySrc"></select></div><div class="col s4 val grey-text" id="prCopyVer"></div></div>
+			</div>
+			<div class="fixedTable hBorderTable vMiddle mt10">
+				<table><colgroup><col style="width:40%;"><col style="width:auto;"></colgroup>
+					<thead><tr><th class="al">Property Type</th><th class="al">Value to copy</th></tr></thead>
+					<tbody id="prCopyPrev"></tbody>
+				</table>
+			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="prCopyOk"><i class="material-symbols-outlined left">content_copy</i><span class="label">Copy Properties</span></a></div>
+		</div>
+	</article>
+
+	<!-- Properties — Study Endpoint (참조 istudyModal) -->
+	<article id="prStModal" class="modal" style="width:720px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5 id="prStTit">Add Study Endpoint</h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row">
+					<div class="col s2 ar pl0"><span class="essential">*</span>Domain</div><div class="col s4"><select class="browser-default ht25" id="prSt_domain"><option>TOX</option><option>ECO_TOX</option></select></div>
+					<div class="col s2 ar pl0"><span class="essential">*</span>Endpoint</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_endpoint" placeholder="e.g., Skin Irritation"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Effect Type</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_effect" placeholder="e.g., LC50"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0">Value</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_value" placeholder="e.g., >100 mg/L"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Guideline</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_guide" placeholder="e.g., OECD 439"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0">Reliability</div><div class="col s4"><select class="browser-default ht25" id="prSt_reliab"><option>Klimisch 1</option><option>Klimisch 2</option><option>Klimisch 3</option><option>Klimisch 4</option></select></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Batch</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_batch" placeholder="e.g., B2401"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0">Study Date</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_date" placeholder="2026-07-02"><span class="focus-border"></span></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Reference</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_ref" placeholder="e.g., DMS-2026-118"><span class="focus-border"></span></div></div>
+				</div>
+			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="prStOk"><i class="material-symbols-outlined left">save</i><span class="label">Save Endpoint</span></a></div>
+		</div>
+	</article>
+
+	<!-- Reference — Standard Manufacturing BOM (참조 그림 11 · 읽기 전용) -->
+	<article id="refBomModal" class="modal" style="width:960px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5 class="fLine vCenter">Standard Manufacturing BOM<i class="material-icons helpTooltip" data-tip="Read-only reference — the ERP (MERP) manufacturing BOM is the source for the Composition BOM. Inclusion and amounts are decided in BOM Workspace.">help</i></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row">
+					<div class="col s2 ar pl0">Material</div><div class="col s4 val">087962 · ELEMENT14 PDMS 60K</div>
+					<div class="col s2 ar pl0">Plant</div><div class="col s4"><select class="browser-default ht25" id="refBomPlant"></select></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">BOM Version</div><div class="col s10 val"><div class="fLine vCenter" id="refBomVer"></div></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Linked CBOM</div><div class="col s10 val"><div class="fLine vCenter" id="refBomCb"></div></div>
+				</div>
+			</div>
+			<div class="cardSubTitArea mt20"><div class="cardSubTit">Direct BOM Components</div></div>
+			<div class="fixedTable hBorderTable vMiddle mt10">
+				<table><colgroup><col style="width:auto;"><col style="width:22%;"><col style="width:18%;"></colgroup>
+					<thead><tr><th class="al">Component</th><th class="al">Ingredient Type</th><th class="ar">BOM %</th></tr></thead>
+					<tbody id="refBomTbody"></tbody>
+				</table>
+			</div>
+		</div>
+	</article>
+
+	<!-- Reference — Change / MOC (참조 그림 25 · 영향 검토) -->
+	<article id="refMocModal" class="modal" style="width:1080px;max-width:96%;">
+		<div class="modal-header mochaBg">
+			<h5 class="fLine vCenter">Change / MOC — Change Impact Assessment<i class="material-icons helpTooltip" data-tip="Traceable impact review when a manufacturing change can affect the composition. MOC is not a shortcut to edit composition data — revisions are made in BOM Workspace.">help</i></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="fixedTable hBorderTable vMiddle">
+				<table>
+					<thead><tr><th class="al">Changed Manufacturing Context</th><th class="al">Resolved Composition BOM</th><th class="al">Scope</th><th class="al">Change Classification</th><th class="ac">Impact Decision</th><th class="ac"></th></tr></thead>
+					<tbody id="refMocTbody"></tbody>
+				</table>
+			</div>
+		</div>
+	</article>
+
+	<article id="bwAskModal" class="modal" style="width:640px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5 id="bwAskTit"></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row">
+					<div class="col s3 ar pl0" id="bwAskLbl"></div>
+					<div class="col s9"><div class="aniInput"><textarea class="materialize-textarea" id="bwAskTxt"></textarea><span class="focus-border"></span></div></div>
+				</div>
+			</div>
+			<div class="btnArea">
+				<a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="bwAskOk"><i class="material-symbols-outlined left">check</i><span class="label">OK</span></a>
+			</div>
+		</div>
+	</article>
+
+	<!-- ── Reaction Details (참조 v265 pane-RXN, 그림 14) — Reaction Conditions · Process Action(Input Substance Fate) ── -->
+	<article id="inRxModal" class="modal" style="width:1080px;max-width:96%;">
+		<div class="modal-header mochaBg">
+			<h5>Reaction Details — <span id="inRxId"></span></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="cardSubTitArea">
+				<div class="cardSubTit">Reaction Conditions <span class="font13 grey-text ml10" id="inRxTpl"></span></div>
+				<div class="fLine vCenter mr10" id="inRxEditBar"></div>
+			</div>
+			<div class="inputArea mt10" id="inRxCond"></div>
+			<div class="cardSubTitArea mt30"><div class="cardSubTit">Process Action — Input Substance Fate</div></div>
+			<div class="fixedTable hBorderTable vMiddle mg10">
+				<table><thead><tr><th class="al nowrap">Material / BOM line / Code</th><th class="al nowrap">Substance / CAS / EC</th><th class="al nowrap">What happens?</th><th class="ar nowrap">Input %</th><th class="al nowrap">Residual</th></tr></thead><tbody id="inRxFateTbody"></tbody></table>
+			</div>
+			<div class="font13 ml10" id="inRxSum"></div>
 		</div>
 	</article>
 
 	<!-- ── Composition Compare Modal (Materialize · npdi 패턴) — Reference(Read Only) vs Target(작성) ──
 	     비교 대상 3종: ①같은 Item의 이전 Ver/다른 Variant ②Sub-type 간(INPUT/ITEM/LEGAL) ③다른 Item(유사 추천+수동 조회).
 	     양쪽 각각 Item → Variant/Ver → Sub-type 3단 선택, 패널 타이틀에 식별 정보 표시 -->
-	<article id="cmpModal" class="modal cmpModal">
-		<div class="modal-header mochaBg">
-			<h5>Composition Compare</h5>
-			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
-		</div>
-		<div class="modal-content hScroll">
-			<div class="row mb0">
-				<!-- Reference 선택 — Item 퀵서치(유사 추천 칩) + Variant/Ver + Sub-type -->
-				<div class="col s6">
-					<div class="cmpSelBox">
-						<div class="inputArea">
-							<div class="row">
-								<div class="col s3 ar pl0">Item</div>
-								<div class="col s9 val">
-									<div class="aniInput"><input type="text" id="cmpRefItem" class="browser-default al" placeholder="Search item — MERP code · name" autocomplete="off"><span class="focus-border"></span></div>
-									<div class="cmpSimChips"><span class="cmpSimLbl">Similar</span><span id="cmpSimChips"></span></div>
-								</div>
-							</div>
-							<div class="row">
-								<div class="col s3 ar pl0">Variant / Ver</div>
-								<div class="col s5 val"><select class="browser-default ht25 jsCmpSel" id="cmpRefVariant" data-side="ref" data-part="variant"></select></div>
-								<div class="col s4 val"><select class="browser-default ht25 jsCmpSel" id="cmpRefVer" data-side="ref" data-part="ver"></select></div>
-							</div>
-							<div class="row">
-								<div class="col s3 ar pl0">Sub-type</div>
-								<div class="col s9 val">
-									<select class="browser-default ht25 jsCmpSel" id="cmpRefSub" data-side="ref" data-part="sub">
-										<option>INPUT</option><option selected>ITEM</option><option>LEGAL</option>
-									</select>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-				<!-- Target 선택 — 현재 열람 Item 고정, 자기 Variant/Ver·Sub-type 선택 가능(이전 버전·Sub-type 간 비교) -->
-				<div class="col s6">
-					<div class="cmpSelBox">
-						<div class="inputArea">
-							<div class="row">
-								<div class="col s3 ar pl0">Item</div>
-								<div class="col s9 val">[10000425] SE9187 – Silicone Sealant <span class="roundBox bdGray ml5">Current</span></div>
-							</div>
-							<div class="row">
-								<div class="col s3 ar pl0">Variant / Ver</div>
-								<div class="col s5 val"><select class="browser-default ht25 jsCmpSel" id="cmpTgtVariant" data-side="tgt" data-part="variant"></select></div>
-								<div class="col s4 val"><select class="browser-default ht25 jsCmpSel" id="cmpTgtVer" data-side="tgt" data-part="ver"></select></div>
-							</div>
-							<div class="row">
-								<div class="col s3 ar pl0">Sub-type</div>
-								<div class="col s9 val">
-									<select class="browser-default ht25 jsCmpSel" id="cmpTgtSub" data-side="tgt" data-part="sub">
-										<option>INPUT</option><option selected>ITEM</option><option>LEGAL</option>
-									</select>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-			</div>
 
-			<div class="row">
-				<!-- Reference 패널 (Read Only) -->
-				<div class="col s6">
-					<div class="cardSubTitArea mt10">
-						<div class="cardSubTit" id="cmpRefIdent">Reference</div>
-						<div><a href="javascript:;" id="cmpCopyAll" class="waves-effect waves-light hBtn hSmall"><i class="material-symbols-outlined left">east</i>Copy All</a></div>
-					</div>
-					<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-						<table>
-							<colgroup>
-								<col style="width:48%;"><col style="width:16%;"><col style="width:18%;"><col style="width:18%;">
-							</colgroup>
-							<thead>
-								<tr><th class="al">Substance / CAS</th><th class="ac">Comp. Type</th><th class="ar">Conc. % / Threshold</th><th class="ac">Action</th></tr>
-							</thead>
-							<tbody id="cmpRefTbody"></tbody>
-							<tfoot>
-								<tr><th class="ar" colspan="2"><b>TOTAL</b></th><th class="ar"><b id="cmpRefTotal">—</b></th><th></th></tr>
-							</tfoot>
-						</table>
-					</div>
-				</div>
-
-				<!-- Target 패널 (작성) -->
-				<div class="col s6">
-					<div class="cardSubTitArea mt10">
-						<div class="cardSubTit" id="cmpTgtIdent">Target</div>
-						<div><a href="javascript:;" id="cmpAddSub" class="waves-effect waves-light hBtn hSmall"><i class="material-symbols-outlined left">add</i>Add Substance</a></div>
-					</div>
-					<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-						<table>
-							<colgroup>
-								<col style="width:56%;"><col style="width:20%;"><col style="width:14%;"><col style="width:10%;">
-							</colgroup>
-							<thead>
-								<tr><th class="al">Substance / CAS</th><th class="ac">Comp. Type</th><th class="ar">Conc. %</th><th class="ac"></th></tr>
-							</thead>
-							<tbody id="cmpTgtTbody"></tbody>
-							<tfoot>
-								<tr><th class="ar" colspan="2"><b>TOTAL</b></th><th class="ar"><b class="jsTotal">—</b></th><th></th></tr>
-							</tfoot>
-						</table>
-					</div>
-				</div>
-			</div>
-
-			<div class="btnArea">
-				<a href="javascript:;" class="waves-effect waves-light hBtn hBlue modal-close"><i class="material-symbols-outlined left">save</i><span class="label">Save Target</span></a>
-			</div>
-		</div>
-	</article>
 </body>
 </html>

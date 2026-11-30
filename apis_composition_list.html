@@ -13,99 +13,145 @@
     <script type="text/javascript" charset="utf-8" src="js/jquery-3.3.1.min.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/materialize.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/glass_engine.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/saved_search.js"></script>
     <script>
-        // ── Composition 목록 데이터 (원본 목업 PRODUCTS 기반) ──
-        // status/rc/pc/rg = 전체/INPUT/ITEM/LEGAL 상태 코드
+        // ── Composition 목록 (참조 v265 Overview — MATERIALS 를 Compliance Item 으로 묶음) ──
+        //   화면 구조는 mapis 리스트(왼쪽 목록 + 오른쪽 서머리) 그대로, 항목은 참조 Overview · Product Context 기준 (hoo 2026-11-30)
+        //   목록 행 = Plant(s) · Current Step · Business Unit · Updated  /  상태 = 어느 플랜트든 진행 중(Draft · In Review)인 단계가 하나라도 있으면 On Going (참조는 Item Draft 만 봄 — hoo 결정)
+        //   단계 = Composition BOM → Input → Item → Monomer (참조의 Regulatory 단계 = 우리 Monomer Composition 카드)
         var COMPOSITIONS = [
-          {id:'SE9187', merp:'10000425', name:'SE9187 – Silicone Sealant',      type:'WITH_REACTION', bu:'Adv. Sealants', plant:'1200 (Leverkusen)',     owner:'R. Wijnands', rev:'Rev.04', status:'act', rc:'act',  pc:'dra',  rg:'pend'},
-          {id:'LSR2725',merp:'10000511', name:'LSR 2725/40B – Liquid Silicone', type:'WITH_REACTION', bu:'HPE',           plant:'1100 (Waterford)',      owner:'M. Becker',   rev:'Rev.02', status:'act', rc:'act',  pc:'act',  rg:'act'},
-          {id:'TC5026', merp:'10000622', name:'TC5026 – Thermal Compound',      type:'Blend',         bu:'Specialty',     plant:'2100 (Bergen op Zoom)', owner:'J. Park',     rev:'Rev.01', status:'act', rc:'dra',  pc:'pend', rg:''},
-          {id:'RTV615', merp:'10000310', name:'RTV 615 – Encapsulant',          type:'WITH_REACTION', bu:'Consumer',      plant:'1200 (Leverkusen)',     owner:'A. Mueller',  rev:'Rev.03', status:'rev', rc:'act',  pc:'rev',  rg:'pend'},
-          {id:'SE6200', merp:'10000840', name:'SE6200 – Dielectric Gel',        type:'Blend',         bu:'Specialty',     plant:'1100 (Waterford)',      owner:'R. Wijnands', rev:'Rev.05', status:'act', rc:'act',  pc:'act',  rg:'act'},
-          {id:'SL5101', merp:'10001200', name:'SL5101 – Adhesive Sealant',      type:'WITH_REACTION', bu:'Adv. Sealants', plant:'1200 (Leverkusen)',     owner:'S. Kim',      rev:'Rev.01', status:'dra', rc:'dra',  pc:'',     rg:''},
-          {id:'HV496',  merp:'10000912', name:'HV496 – High Volt Insul.',       type:'Blend',         bu:'HPE',           plant:'2100 (Bergen op Zoom)', owner:'M. Becker',   rev:'Rev.02', status:'act', rc:'act',  pc:'act',  rg:'pend'},
-          {id:'SE1952', merp:'10001104', name:'SE1952 – Silicone Foam',         type:'WITH_REACTION', bu:'Consumer',      plant:'1200 (Leverkusen)',     owner:'A. Mueller',  rev:'Rev.04', status:'act', rc:'act',  pc:'act',  rg:'act'},
-          {id:'SF7788', merp:'10000733', name:'SF7788 – Structural Foam',       type:'WITH_REACTION', bu:'Adv. Sealants', plant:'1200 (Leverkusen)',     owner:'S. Kim',      rev:'Rev.02', status:'act', rc:'act',  pc:'',     rg:'act'},
-          {id:'OC3120', merp:'10000418', name:'OC3120 – Optical Coating',       type:'Blend',         bu:'Specialty',     plant:'1100 (Waterford)',      owner:'J. Park',     rev:'Rev.01', status:'dra', rc:'dra',  pc:'',     rg:''},
-          {id:'AD4055', merp:'10000961', name:'AD4055 – Anti-vibration Damper', type:'WITH_REACTION', bu:'HPE',           plant:'2100 (Bergen op Zoom)', owner:'M. Becker',   rev:'Rev.06', status:'act', rc:'act',  pc:'act',  rg:'act'},
-          {id:'MR9902', merp:'10001077', name:'MR9902 – Mold Release Agent',    type:'Blend',         bu:'Consumer',      plant:'1200 (Leverkusen)',     owner:'A. Mueller',  rev:'Rev.03', status:'act', rc:'act',  pc:'pend', rg:'dra'},
-          {id:'TB6300', merp:'10000502', name:'TB6300 – Thermal Barrier',       type:'WITH_REACTION', bu:'Specialty',     plant:'1100 (Waterford)',      owner:'R. Wijnands', rev:'Rev.02', status:'rev', rc:'rev',  pc:'dra',  rg:''},
-          {id:'CG2200', merp:'10000845', name:'CG2200 – Conductive Grease',     type:'Blend',         bu:'HPE',           plant:'2100 (Bergen op Zoom)', owner:'M. Becker',   rev:'Rev.04', status:'act', rc:'act',  pc:'act',  rg:'pend'},
-          {id:'EL8890', merp:'10001233', name:'EL8890 – Elastomer LSR',         type:'WITH_REACTION', bu:'Adv. Sealants', plant:'1200 (Leverkusen)',     owner:'S. Kim',      rev:'Rev.01', status:'dra', rc:'pend', pc:'',     rg:''},
-          {id:'PU1150', merp:'10000687', name:'PU1150 – Potting Compound',      type:'WITH_REACTION', bu:'Consumer',      plant:'1100 (Waterford)',      owner:'A. Mueller',  rev:'Rev.03', status:'rev', rc:'act',  pc:'rev',  rg:'appr'},
-          {id:'BC7040', merp:'10000559', name:'BC7040 – Bonding Compound',      type:'Blend',         bu:'HPE',           plant:'1100 (Waterford)',      owner:'M. Becker',   rev:'Rev.02', status:'act', rc:'',     pc:'act',  rg:'pend'}
+          {id:'E14P60K',  name:'ELEMENT14 PDMS 60K (Polydimethylsiloxane 60,000 cSt)', type:'WITH_REACTION', bu:'Silicone Fluids', mats:['087962'], rev:'Rev.04',
+           sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'087962', bom:'00078827 · PV0001', cb:'CB-E14P60K-LV01-001 v4', sec:{bom:['SYNCED','2026-06-18','A. Mueller'], input:['ACTIVE','2026-06-14','A. Mueller'], item:['DRAFT','2026-06-16','L. Schmidt'], mono:['IN_REVIEW','2026-06-17','R. Wijnands']}},
+                  {p:'WTFD · Momentive Waterford',    mat:'087962', bom:'00079676 · PV1',    cb:'CB-E14P60K-WTFD-001 v3', sec:{bom:['SYNCED','2026-05-30','J. Park'], input:['ACTIVE','2026-05-31','J. Park'], item:['ACTIVE','2026-06-02','J. Park'], mono:['APPROVED','2026-06-03','R. Wijnands']}},
+                  {p:'TG01 · Momentive Thailand',     mat:'087962', bom:'00077409 · PV0001', cb:'CB-E14P60K-TG01-001 v2', sec:{bom:['SYNCED','2026-05-20','W. Chai'], input:['ACTIVE','2026-05-22','W. Chai'], item:['ACTIVE','2026-05-24','W. Chai'], mono:['APPROVED','2026-05-26','R. Wijnands']}}]},
+          {id:'E14P125K', name:'ELEMENT14 PDMS 12.5K', type:'WITH_REACTION', bu:'HPE', mats:['087953'], rev:'Rev.03',
+           sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'087953', bom:'v2.1 · Var0', cb:'CB-E14P125K-LV01-001 v3', sec:{bom:['SYNCED','2026-06-10','K. Lee'], input:['ACTIVE','2026-06-11','K. Lee'], item:['ACTIVE','2026-06-12','K. Lee'], mono:['APPROVED','2026-06-13','R. Wijnands']}}]},
+          {id:'AF1270',   name:'Silicone Antifoam S-1270', type:'Blend', bu:'Specialty', mats:['053371'], rev:'Rev.01',
+           sites:[{p:'BZ01 · Boz Factory-NL', mat:'053371', bom:'v1.4 · Var0', cb:'CB-AF1270-BZ01-001 v1', sec:{bom:['SYNCED','2026-04-20','S. Kim'], input:['ACTIVE','2026-04-22','S. Kim'], item:['ACTIVE','2026-04-25','S. Kim'], mono:['APPROVED','2026-04-27','R. Wijnands']}}]},
+          {id:'RTV133',   name:'RTV133 Cartridge', type:'WITH_REACTION', bu:'Consumer', mats:['009353','10000311'], rev:'Rev.02',
+           sites:[{p:'WTFD · Momentive Waterford', mat:'009353', bom:'v2.7 · Var0', cb:'CB-RTV133-WTFD-001 v2', sec:{bom:['SYNCED','2026-06-01','M. Diaz'], input:['DRAFT','2026-06-05','M. Diaz'], item:['DRAFT','2026-06-06','M. Diaz'], mono:['DRAFT','2026-06-07','R. Wijnands']}}]},
+          {id:'E14P5A',   name:'ELEMENT14 PDMS 5-A', type:'Blend', bu:'Specialty', mats:['086702'], rev:'Rev.05',
+           sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'086702', bom:'v5.0 · Var0', cb:'CB-E14P5A-LV01-001 v5', sec:{bom:['SYNCED','2026-03-10','A. Mueller'], input:['ACTIVE','2026-03-12','A. Mueller'], item:['ACTIVE','2026-03-15','A. Mueller'], mono:['APPROVED','2026-03-18','R. Wijnands']}}]},
+          {id:'E14P30KP', name:'ELEMENT14 PDMS 30K-P', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['092232'], rev:'Rev.01',
+           sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'092232', bom:'v1.0 · Var0', cb:'CB-E14P30KP-LV01-001 v1', sec:{bom:['SYNCED','2026-06-08','L. Schmidt'], input:['DRAFT','2026-06-09','L. Schmidt'], item:null, mono:null}}]},
+          {id:'SILAXLC',  name:'SILSOFT AX LC Fluid', type:'Blend', bu:'HPE', mats:['164488'], rev:'Rev.06',
+           sites:[{p:'CH01 · Momentive India', mat:'164488', bom:'v6.1 · Var0', cb:'CB-SILAXLC-CH01-001 v6', sec:{bom:['SYNCED','2026-02-14','R. Nair'], input:['ACTIVE','2026-02-16','R. Nair'], item:['ACTIVE','2026-02-18','R. Nair'], mono:['IN_REVIEW','2026-02-20','R. Wijnands']}}]},
+          {id:'E14P10K',  name:'ELEMENT14 PDMS 10K', type:'WITH_REACTION', bu:'Consumer', mats:['092244'], rev:'Rev.03',
+           sites:[{p:'WTFD · Momentive Waterford', mat:'092244', bom:'v3.0 · Var0', cb:'CB-E14P10K-WTFD-001 v3', sec:{bom:['SYNCED','2026-05-02','M. Diaz'], input:['ACTIVE','2026-05-04','M. Diaz'], item:['ACTIVE','2026-05-06','M. Diaz'], mono:['APPROVED','2026-05-08','R. Wijnands']}}]},
+          {id:'E14P10A',  name:'ELEMENT14 PDMS 10A', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['086704'], rev:'Rev.02',
+           sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'086704', bom:'v2.2 · Var0', cb:'CB-E14P10A-LV01-001 v2', sec:{bom:['SYNCED','2026-06-15','A. Mueller'], input:['DRAFT','2026-06-16','A. Mueller'], item:['DRAFT','2026-06-17','A. Mueller'], mono:null}}]},
+          {id:'SIL034',   name:'SILSOFT 034 Fluid', type:'Blend', bu:'Specialty', mats:['050467'], rev:'Rev.03',
+           sites:[{p:'BZ01 · Boz Factory-NL', mat:'050467', bom:'v3.1 · Var0', cb:'CB-SIL034-BZ01-001 v3', sec:{bom:['SYNCED','2026-01-20','S. Kim'], input:['ACTIVE','2026-01-22','S. Kim'], item:['ACTIVE','2026-01-25','S. Kim'], mono:['APPROVED','2026-01-28','R. Wijnands']}}]}
         ];
-
-        // 상태 코드 → 라벨 (sub-type 배지·서머리 세부용)
-        var ST_LABEL = {act:'Active', appr:'Approved', dra:'Draft', pend:'Pending', rev:'Under Review', '':'—'};
-        // 상태 코드 → statusBox 클래스 (type2=완료/녹, type1=진행/주황)
-        function stBoxClass(st){ return (st==='act'||st==='appr') ? 'type2' : 'type1'; }
-        // statusBox 라벨 = 표준 리스트(npdi/custom/npt) 용어 통일: 확정=Completed, 진행=On Going
-        function stBoxLabel(st){ return (st==='act'||st==='appr') ? 'Completed' : 'On Going'; }
-
-        // 섹션별 등록/동기 일자(목업) — BOM=ERP 동기일, INPUT/ITEM/LEGAL=각 작성·결재 등록일(미등록은 null)
-        var CSUM = {
-          SE9187:  {erp:'2026-06-18', input:'2026-06-14', item:'2026-06-16', legal:'2026-06-17'},
-          LSR2725: {erp:'2026-06-15', input:'2026-05-28', item:'2026-06-02', legal:'2026-06-05'},
-          TC5026:  {erp:'2026-06-10', input:'2026-06-08', item:'2026-06-09', legal:null},
-          RTV615:  {erp:'2026-06-12', input:'2026-06-05', item:'2026-06-10', legal:'2026-06-11'},
-          SE6200:  {erp:'2026-06-17', input:'2026-06-02', item:'2026-06-06', legal:'2026-06-09'},
-          SL5101:  {erp:'2026-06-08', input:'2026-06-07', item:null,         legal:null},
-          HV496:   {erp:'2026-06-14', input:'2026-06-03', item:'2026-06-07', legal:'2026-06-10'},
-          SE1952:  {erp:'2026-06-16', input:'2026-06-01', item:'2026-06-06', legal:'2026-06-11'},
-          SF7788:  {erp:'2026-06-11', input:'2026-06-13', item:null,         legal:'2026-06-09'},
-          OC3120:  {erp:'2026-06-05', input:'2026-06-06', item:null,         legal:null},
-          AD4055:  {erp:'2026-06-20', input:'2026-05-22', item:'2026-05-28', legal:'2026-06-02'},
-          MR9902:  {erp:'2026-06-13', input:'2026-06-04', item:'2026-06-15', legal:'2026-06-09'},
-          TB6300:  {erp:'2026-06-09', input:'2026-06-14', item:'2026-06-10', legal:null},
-          CG2200:  {erp:'2026-06-16', input:'2026-05-30', item:'2026-06-03', legal:'2026-06-12'},
-          EL8890:  {erp:'2026-06-07', input:'2026-06-08', item:null,         legal:null},
-          PU1150:  {erp:'2026-06-10', input:'2026-06-01', item:'2026-06-13', legal:'2026-06-05'},
-          BC7040:  {erp:'2026-06-09', input:null,         item:'2026-06-11', legal:'2026-06-14'}
-        };
-
-        // 조성별 규제·성분 메타(목업) — 서머리 Relabel/INCI 표기용. 나머지 필드는 기존 데이터에서 파생
+        // 참조 MATERIALS 대표 행 값 — 서머리용
         var CMETA = {
-          SE9187:  {relabel:'Silseal 9187',      inci:'Dimethicone · Silica · Vinyl Crosspolymer'},
-          LSR2725: {relabel:'LiquidSil 2725',    inci:'Dimethicone · Silica · Platinum Catalyst'},
-          TC5026:  {relabel:'ThermPaste 5026',   inci:'Dimethicone · Alumina · Zinc Oxide'},
-          RTV615:  {relabel:'Encap 615',         inci:'Dimethicone · Silica · Vinyl Dimethicone'},
-          SE6200:  {relabel:'DiGel 6200',        inci:'Dimethicone · Silica'},
-          SL5101:  {relabel:'AdheSeal 5101',     inci:'Dimethicone · Silica · Aminosilane'},
-          HV496:   {relabel:'HV Insulator 496',  inci:'Dimethicone · Silica'},
-          SE1952:  {relabel:'SiliFoam 1952',     inci:'Dimethicone · Silica · Hydrogen Siloxane'},
-          SF7788:  {relabel:'StructFoam 7788',   inci:'Dimethicone · Silica · Blowing Agent'},
-          OC3120:  {relabel:'OptiCoat 3120',     inci:'Dimethicone · Silsesquioxane'},
-          AD4055:  {relabel:'DampGuard 4055',    inci:'Dimethicone · Silica · Vinyl Crosspolymer'},
-          MR9902:  {relabel:'ReleasePro 9902',   inci:'Dimethicone · Cyclopentasiloxane'},
-          TB6300:  {relabel:'ThermBar 6300',     inci:'Dimethicone · Alumina · Silica'},
-          CG2200:  {relabel:'ConduGrease 2200',  inci:'Dimethicone · Silver Flake · Silica'},
-          EL8890:  {relabel:'ElastoSil 8890',    inci:'Dimethicone · Silica · Platinum Catalyst'},
-          PU1150:  {relabel:'PotSeal 1150',      inci:'Dimethicone · Silica · Vinyl Dimethicone'},
-          BC7040:  {relabel:'BondFlex 7040',     inci:'Dimethicone · Silica · Aminosilane'}
+          E14P60K: {ciId:'E14P60K-ITM-087962', pg:'Silicone Fluids', sector:'Industrial / Personal Care', comm:'Y · SDS', relabel:'ELEMENT14* PDMS 60K/SDR', inci:'Dimethicone (Polydimethylsiloxane)'},
+          E14P125K: {ciId:'E14P125K-ITM-0000511', pg:'Elastomers', sector:'Electronics encapsulation', comm:'Y · SDS', relabel:'—', inci:'Vinyl-PDMS · SiH crosslinker · Pt'},
+          AF1270: {ciId:'AF1270-ITM-0000622', pg:'Thermal Materials', sector:'Electronics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Aluminium Oxide · Zinc Oxide'},
+          RTV133: {ciId:'RTV133-ITM-0000310', pg:'Encapsulants', sector:'Electronics encapsulation', comm:'Y · SDS', relabel:'RTV133 A/B', inci:'Vinyl-PDMS resin · SiH · Pt'},
+          E14P5A: {ciId:'E14P5A-ITM-0000840', pg:'Gels', sector:'Electronics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Siloxane'},
+          E14P30KP: {ciId:'E14P30KP-ITM-0001200', pg:'Sealant Materials', sector:'Construction', comm:'Y · SDS', relabel:'—', inci:'Dimethicone · D5 cyclics'},
+          SILAXLC: {ciId:'SILAXLC-ITM-0000912', pg:'Insulation', sector:'Power / Grid', comm:'Y · SDS', relabel:'—', inci:'PDMS · ATH'},
+          E14P10K: {ciId:'E14P10K-ITM-0001104', pg:'Foams', sector:'Consumer goods', comm:'Y · SDS', relabel:'—', inci:'PDMS · H2-donor · Pt'},
+          E14P10A: {ciId:'E14P10A-ITM-0000733', pg:'Foams', sector:'Construction', comm:'Y · SDS', relabel:'—', inci:'PDMS · Blowing agent'},
+          SIL034: {ciId:'SIL034-ITM-0004418', pg:'Coatings', sector:'Optics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Fluoropolymer'}
         };
-        // BU → Product Group / Sector of Use 매핑(목업)
-        var PGROUP = {'Adv. Sealants':'Sealant Materials','HPE':'High Voltage Materials','Specialty':'Specialty Compounds','Consumer':'Consumer Materials'};
-        var SECTOR = {'Adv. Sealants':'Construction sealing','HPE':'Electrical insulation','Specialty':'Thermal management','Consumer':'Consumer goods'};
-        function plantCode(p){ var m=(p||'').match(/\d+/); return m?m[0]:'—'; }
-        // 섹션별 승인자(목업) — id·섹션 인덱스로 풀에서 결정론적 선택(BOM=0/INPUT=1/ITEM=2/LEGAL=3)
-        var APPR_POOL = ['R. Wijnands','M. Becker','J. Park','A. Mueller','S. Kim','L. Schmidt'];
-        function apprFor(id, secIdx){
-          var h = 0; for(var i=0;i<id.length;i++){ h += id.charCodeAt(i); }
-          return APPR_POOL[(h + secIdx) % APPR_POOL.length];
+        var STAGES = [['bom','Composition BOM'], ['input','Input'], ['item','Item'], ['mono','Monomer']];
+        function pcode(p){ return p.split(' · ')[0]; }
+        // 플랜트의 진행 단계 (참조 matStep) — Draft · In Review 인 첫 단계, 없으면 —
+        function siteStep(s){ for(var i = 0; i < STAGES.length; i++){ var v = (s.sec[STAGES[i][0]] || [])[0] || ''; if(/DRAFT|IN_REVIEW/.test(v)) return STAGES[i][1]; } return '—'; }
+        // Compliance Item 상태 (참조 ciStatus 기준) — 단계 = 가장 앞에 걸린 플랜트 단계, 상태 = 진행 중인 단계가 하나라도 있으면 On Going
+        function ciStatus(c){
+          var order = STAGES.map(function(x){ return x[1]; }), worst = 99, step = 'Item', pend = 0, busy = 0, last = '';
+          c.sites.forEach(function(s){
+            var it = (s.sec.item || [])[0]; if(it === 'DRAFT') pend++;
+            var st = siteStep(s), oi = order.indexOf(st); if(oi >= 0){ busy++; if(oi < worst){ worst = oi; step = st; } }
+            var d = (s.sec.item || [])[1]; if(d && d > last) last = d;
+          });
+          if(worst === 99) step = pend ? 'Item' : 'Complete';
+          return {step:step, pend:pend, total:c.sites.length, done:busy === 0 && pend === 0, last:last || '—'};
         }
 
-        // 제품 행의 Sub-type 상태 배지 — NPI 스테이지 아이콘 체계 (색=상태, 아이콘 앞쪽)
-        //  완료=녹 check_circle (Active) / 진행중=주황 play_circle (Draft·Pending·Review) / 미진행=회색 circle(빈 원)
-        function subBadge(type, code, label){
-          var state, ico;
-          if(!code){ state=''; ico='circle'; }
-          else if(code==='act' || code==='appr'){ state='done'; ico='check_circle'; }
-          else { state='ing'; ico='play_circle'; }
-          var stTxt = code ? ST_LABEL[code] : 'Not registered';
-          return '<span class="roundBox cmpSub'+(state?' '+state:'')+'" title="'+label+' '+stTxt+'">'
-               +    '<i class="material-symbols-outlined cmpIco">'+ico+'</i>'+label
-               + '</span>';
+        // ── 검색 조건 (S-NPI Search Filters 모달 양식) — Search By: Product / Composition · Where-used(성분) ──
+        //   Where-used = 참조 v265 Where-used 탭을 검색 조건으로(hoo 2026-11-30): 성분 · CAS · 원료 코드로 그 성분이 든 제품 · 플랜트 · 단계(농도)를 거꾸로 찾음
+        //   E14P60K 값은 상세 팝업(BOM · Input · Item) 숫자와 같음, 나머지 제품은 예시값
+        var WU = [];
+        function wu(ci, plants, sub, cas, mat, stages){ plants.forEach(function(p){ Object.keys(stages).forEach(function(st){ WU.push({ci:ci, plant:p, sub:sub, cas:cas, mat:mat, stage:st, conc:stages[st]}); }); }); }
+        wu('E14P60K', ['LV01','WTFD','TG01'], 'Octamethylcyclotetrasiloxane (D4)', '556-67-2', '005786', {'Composition BOM':'60.00', 'Input':'56.40', 'Item':'1.97'});
+        wu('E14P60K', ['LV01','WTFD','TG01'], 'Decamethylcyclopentasiloxane (D5)', '541-02-6', 'SUB-D5', {'Composition BOM':'10.50', 'Input':'3.00–10.50', 'Item':'6.12'});
+        wu('E14P60K', ['LV01','WTFD','TG01'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Composition BOM':'0.15', 'Input':'0.15', 'Item':'73.19'});
+        wu('E14P60K', ['LV01','WTFD','TG01'], 'Potassium hydroxide', '1310-58-3', '079840', {'Composition BOM':'14.00', 'Input':'14.00'});
+        wu('E14P60K', ['LV01','WTFD','TG01'], 'Polydimethylsiloxane, silanol', '9006-65-9', '091650', {'Composition BOM':'11.00', 'Input':'11.00', 'Item':'12.79'});
+        wu('E14P125K', ['LV01'], 'Octamethylcyclotetrasiloxane (D4)', '556-67-2', '005786', {'Input':'48.50', 'Item':'1.20'});
+        wu('E14P125K', ['LV01'], 'Decamethylcyclopentasiloxane (D5)', '541-02-6', 'SUB-D5', {'Item':'3.10'});
+        wu('E14P125K', ['LV01'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Item':'71.20'});
+        wu('E14P30KP', ['LV01'], 'Octamethylcyclotetrasiloxane (D4)', '556-67-2', '005786', {'Composition BOM':'62.00', 'Input':'58.30'});
+        wu('E14P30KP', ['LV01'], 'Decamethylcyclopentasiloxane (D5)', '541-02-6', 'SUB-D5', {'Input':'2.80'});
+        wu('E14P10K', ['WTFD'], 'Octamethylcyclotetrasiloxane (D4)', '556-67-2', '005786', {'Input':'52.10', 'Item':'0.85'});
+        wu('E14P10K', ['WTFD'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Item':'76.40'});
+        wu('E14P10A', ['LV01'], 'Octamethylcyclotetrasiloxane (D4)', '556-67-2', '005786', {'Input':'50.20', 'Item':'1.40'});
+        wu('E14P10A', ['LV01'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Item':'74.10'});
+        wu('E14P5A', ['LV01'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Input':'95.00', 'Item':'95.00'});
+        wu('E14P5A', ['LV01'], 'Octamethylcyclotetrasiloxane (D4)', '556-67-2', '005786', {'Item':'0.05'});
+        wu('AF1270', ['BZ01'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Input':'62.00', 'Item':'62.00'});
+        wu('SILAXLC', ['CH01'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Input':'40.00', 'Item':'40.00'});
+        wu('SIL034', ['BZ01'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Input':'88.00', 'Item':'88.00'});
+        wu('SIL034', ['BZ01'], 'Decamethylcyclopentasiloxane (D5)', '541-02-6', 'SUB-D5', {'Item':'0.08'});
+        wu('RTV133', ['WTFD'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Input':'55.00', 'Item':'55.00'});
+        var WU_STAGE_KEY = {'Composition BOM':'bom', 'Input':'input', 'Item':'item'};
+
+        var FL = {by:'product', kw:'', st:'All', plant:'All', bu:'All'};   // 적용된 검색 조건
+        function flActive(){ return !!($.trim(FL.kw) || FL.st !== 'All' || FL.plant !== 'All' || FL.bu !== 'All'); }
+        // Where-used 결과 — 이 제품에서 키워드에 걸린 성분 줄들 (플랜트 조건 반영)
+        function wuHits(c){
+          var q = $.trim(FL.kw).toLowerCase(); if(!q) return [];
+          return WU.filter(function(r){ return r.ci === c.id && (FL.plant === 'All' || r.plant === FL.plant) && (r.sub+' '+r.cas+' '+r.mat).toLowerCase().indexOf(q) > -1; });
+        }
+        // 성분마다 한 줄 — 단계 값이 같은 플랜트는 묶음. 진행 중(Draft · In Review) 단계 값은 파랑
+        function wuLines(c, hits){
+          var bySub = {}, order = [];
+          hits.forEach(function(r){ if(!bySub[r.sub]){ bySub[r.sub] = {}; order.push(r.sub); } (bySub[r.sub][r.plant] = bySub[r.sub][r.plant] || []).push(r); });
+          var all = [];
+          order.forEach(function(sub){
+            var groups = {}, gOrder = [];
+            Object.keys(bySub[sub]).forEach(function(p){
+              var site = c.sites.find(function(s){ return pcode(s.p) === p; });
+              var txt = bySub[sub][p].map(function(r){
+                var v = site && site.sec[WU_STAGE_KEY[r.stage]], busy = v && /DRAFT|IN_REVIEW/.test(v[0]);
+                return '<span class="'+(busy ? 'blue-text' : '')+'"'+(busy ? ' data-tip="'+r.stage+' '+secLabel(v)+'"' : '')+'>'+r.stage+' '+r.conc+'%</span>';
+              }).join(' · ');
+              if(!groups[txt]){ groups[txt] = []; gOrder.push(txt); } groups[txt].push(p);
+            });
+            gOrder.forEach(function(t){ all.push('<div class="wuLine"><i class="material-symbols-outlined">travel_explore</i><span class="fontM">'+sub+'</span><span class="grey-text ml5">'+groups[t].join(' · ')+'</span><span class="ml10">'+t+'</span></div>'); });
+          });
+          // 한 제품에 최대 3줄 — 넓은 검색어(예: siloxane)에서 행이 길어지지 않게, 나머지는 개수만
+          return all.slice(0, 3).join('') + (all.length > 3 ? '<div class="wuLine grey-text">+ '+(all.length - 3)+' more — narrow the keyword to see them</div>' : '');
+        }
+        // 제품이 조건에 맞는지 (+ Where-used 줄)
+        function flMatch(c){
+          var cs = ciStatus(c), m = CMETA[c.id] || {};
+          if(FL.st !== 'All' && (cs.done ? 'Completed' : 'On Going') !== FL.st) return null;
+          if(FL.bu !== 'All' && c.bu !== FL.bu) return null;
+          if(FL.by === 'wu'){
+            if(!$.trim(FL.kw)) return FL.plant === 'All' || c.sites.some(function(s){ return pcode(s.p) === FL.plant; }) ? {lines:''} : null;
+            var h = wuHits(c); return h.length ? {lines:wuLines(c, h), hits:h} : null;
+          }
+          if(FL.plant !== 'All' && !c.sites.some(function(s){ return pcode(s.p) === FL.plant; })) return null;
+          var q = $.trim(FL.kw).toLowerCase();
+          if(q && (c.id+' '+c.name+' '+(m.ciId || '')+' '+c.mats.join(' ')).toLowerCase().indexOf(q) < 0) return null;
+          return {lines:''};
+        }
+        // 제목 옆 적용 조건 칩 (× = 조건 지우기)
+        function flChip(n, hits){
+          if(!flActive()){ $('#srchChip').html('').hide(); return; }
+          $('#srchChip').show();
+          var parts = [];
+          if($.trim(FL.kw)) parts.push((FL.by === 'wu' ? 'Where-used · ' : '')+$('<div>').text(FL.kw).html());
+          else if(FL.by === 'wu') parts.push('Where-used');
+          if(FL.st !== 'All') parts.push(FL.st); if(FL.plant !== 'All') parts.push(FL.plant); if(FL.bu !== 'All') parts.push(FL.bu);
+          var plants = {}; (hits || []).forEach(function(r){ plants[r.plant] = 1; });
+          var cnt = FL.by === 'wu' && $.trim(FL.kw) ? n+' product'+(n === 1 ? '' : 's')+' · '+Object.keys(plants).length+' plant'+(Object.keys(plants).length === 1 ? '' : 's') : n+' item'+(n === 1 ? '' : 's');
+          $('#srchChip').html('<span class="roundBox bdBlue cmpSrchChip">'+parts.join(' · ')+'<span class="ml10 fontM">'+cnt+'</span><i class="material-icons jsSrchClear" data-tip="Clear filters">close</i></span>');
         }
 
         $(document).ready(function(){
@@ -129,14 +175,14 @@
           });
 
           // 목록 행 선택 → 우측 서머리 갱신
-          $(document).on("click", ".mainList li", function(){
+          $(document).on("click", ".mainList li[data-id]", function(){
             $(".mainList li").removeClass("on");
             $(this).addClass("on");
             fnSetSummary($(this).attr("data-id"));
           });
 
-          // 서머리 섹션 카드 클릭 → 팝업 열고 해당 카드로 자동 스크롤(?card=)
-          $(document).on("click", ".cmpCard", function(){
+          // 서머리 카드 · 플랜트 줄 클릭 → 팝업 열고 해당 카드로 자동 스크롤(?card=)
+          $(document).on("click", ".cmpCard, .jsSite", function(){
             var card = $(this).attr("data-card");
             window.open("apis_composition_pop.html" + (card ? "?card="+card : ""), "", "width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes");
           });
@@ -156,35 +202,62 @@
             $(".contArea").removeClass("blur");
           });
 
+          // 검색 조건 모달 (S-NPI pjSrchModal 양식) — Search By 를 바꾸면 Keyword 안내 문구도
+          $('#cmpSrchModal').modal();
+          $('#cmpSrchModal select').formSelect({ dropdownOptions: { container: document.body } });
+          function csCrit(){ return {by:$('#csBy').val(), kw:$('#csKw').val(), st:$('#csSt').val(), plant:$('#csPlant').val(), bu:$('#csBu').val()}; }
+          function csApply(c){
+            $('#csBy').val(c.by || 'product'); $('#csKw').val(c.kw || ''); $('#csSt').val(c.st || 'All'); $('#csPlant').val(c.plant || 'All'); $('#csBu').val(c.bu || 'All');
+            $('#cmpSrchModal select').formSelect({ dropdownOptions: { container: document.body } }); csHint();
+          }
+          function csHint(){ $('#csKw').attr('placeholder', $('#csBy').val() === 'wu' ? 'Substance, CAS or raw material code — e.g. D4, 556-67-2' : 'Product, Compliance Item or Material'); }
+          $('#csBy').on('change', csHint);
+          $(document).on('click', '#csSearch', function(){
+            FL = csCrit(); fnRenderList();
+            M.Modal.getInstance(document.getElementById('cmpSrchModal')).close();
+            if(window.glassToast) glassToast('Filters applied', 'ok');
+          });
+          $('#csKw').on('keydown', function(e){ if(e.which === 13) $('#csSearch').click(); });
+          $(document).on('click', '#csReset', function(){ csApply({}); });
+          $(document).on('click', '.jsSrchClear', function(){ FL = {by:'product', kw:'', st:'All', plant:'All', bu:'All'}; csApply({}); fnRenderList(); });
+          initSavedSearch({ key:'savedSearch_composition', area:'#csSaveArea', collect:csCrit, apply:csApply });
+
           fnRenderList();
-          // 첫 행 자동 선택
-          var first = $(".mainList li").first();
-          first.addClass("on");
-          fnSetSummary(first.attr("data-id"));
         });
 
-        // 좌측 목록 렌더
+        // 좌측 목록 — 참조 Overview 열: Plant(s) · Current Step · Status · Updated (+ Business Unit)
         function fnRenderList(){
-          var html = '';
+          var html = '', n = 0, hits = [];
           COMPOSITIONS.forEach(function(c){
+            var hit = flMatch(c); if(!hit) return;
+            n++; hits = hits.concat(hit.hits || []);
+            var cs = ciStatus(c);
+            // 플랜트를 다 깔고, 진행 중인 플랜트만 진행 마크 + 단계 (요청이 플랜트 단위 — hoo). 완료는 따로 표시 안 함(왼쪽 상태 박스로 충분)
+            var sites = c.sites.map(function(s){
+              var st = siteStep(s);
+              return st !== '—'
+                ? '<span class="roundBox cmpSub ing" data-tip="'+s.p+' — '+st+' in progress"><i class="material-symbols-outlined cmpIco">play_circle</i>'+pcode(s.p)+' · '+st+'</span>'
+                : '<div class="roundBox contVal1" data-tip="'+s.p+'">'+pcode(s.p)+'</div>';
+            }).join('');
             html += '<li class="waves-effect waves-hColor animate__animated" data-id="'+c.id+'">'
-                 +    '<section class="statusBox '+stBoxClass(c.status)+'">'+stBoxLabel(c.status)+'</section>'
+                 +    '<section class="statusBox '+(cs.done ? 'type2' : 'type1')+'">'+(cs.done ? 'Completed' : 'On Going')+'</section>'
                  +    '<section class="wd100p">'
-                 +      '<div class="pjTit">['+c.merp+'] '+c.name+'</div>'
+                 +      '<div class="pjTit">['+c.id+'] '+c.name+'</div>'
                  +      '<div class="subInfo"><div class="cmpMeta">'
-                 +        subBadge('input', c.rc, 'INPUT')
-                 +        subBadge('item',  c.pc, 'ITEM')
-                 +        subBadge('legal', c.rg, 'LEGAL')
+                 +        sites
                  +        '<span class="cmpDiv"></span>'
-                 +        '<div class="roundBox contVal1">'+c.type+'</div>'
                  +        '<div class="roundBox contVal2">'+c.bu+'</div>'
-                 +        '<div class="roundBox contVal3">'+c.rev+'</div>'
-                 +      '</div></div>'
+                 +        '<div class="roundBox contVal3" data-tip="Updated">'+cs.last+'</div>'
+                 +      '</div></div>'+(hit.lines ? '<div class="wuLines">'+hit.lines+'</div>' : '')
                  +    '</section>'
                  +  '</li>';
           });
-          $(".mainList ul").html(html);
+          $(".mainList ul").html(html || '<li class="cmpEmpty"><section class="wd100p ac grey-text">No compositions match the search conditions</section></li>');
+          flChip(n, hits);
           fnSetPrjList();
+          // 첫 행 자동 선택 (걸러진 목록 기준)
+          var first = $(".mainList li[data-id]").first();
+          if(first.length){ first.addClass("on"); fnSetSummary(first.attr("data-id")); }
         }
 
         // 행 진입 애니메이션 (SNPI 패턴)
@@ -198,62 +271,56 @@
         // 서머리 메타 행(label:value) 헬퍼
         function infoRow(lbl, val){ return '<div class="col s6">'+lbl+'</div><div class="col s6 val">'+val+'</div>'; }
 
-        // 우측 서머리 — 규제/시험 배지 + 컴플라이언스 메타(식별 항목 포함) + 조성 Sub-type 섹션 카드
+        // 우측 서머리 — 참조 Product Context: 식별/제조 맥락 · 플랜트별 상태 · 단계 카드 (제품 태그 배지는 참조 흔적 화면 출신이라 뺌 — hoo 2026-11-30)
         function fnSetSummary(id){
           var c = COMPOSITIONS.find(function(x){ return x.id===id; });
           if(!c) return;
-          $("#dtTit").text('['+c.merp+'] '+c.name);
-          var m = CMETA[id] || {};
-          var itemCode = 'SE-'+c.id;
-          var commercial = (c.status==='act'||c.status==='appr') ? 'Y' : 'N';
-          // 컴플라이언스 메타 — 식별 항목(Item/Comp/BOM/Variant)을 맨 위에 일반 label:value로
+          var m = CMETA[id] || {}, rep = c.sites[0], cs = ciStatus(c);
+          $("#dtTit").text('['+c.id+'] '+c.name);
           $("#smInfo").html(
-              infoRow('Item',                 itemCode)
-            + infoRow('Comp',                 'COMP-'+c.merp.slice(5)+'-INT-BV0-v1.2')
-            + infoRow('BOM',                  'v3.2 · Var0')
-            + infoRow('Variant',              'BASE(Default)')
-            + infoRow('Compliance Item',      itemCode+' · ITM-'+c.merp.slice(1))
-            + infoRow('Item Name',            c.name)
-            + infoRow('MERP Code',            c.merp)
-            + infoRow('Business Unit',        c.bu)
-            + infoRow('Product Group',        PGROUP[c.bu] || '—')
-            + infoRow('Sector of Use',        SECTOR[c.bu] || '—')
-            + infoRow('Commercial · Trigger', commercial+' · SDS')
-            + infoRow('Relabel names',        m.relabel || '—')
-            + infoRow('INCI (component-based)', m.inci || '—')
-            + infoRow('Related MERP Materials', c.merp+' · '+(Number(c.merp)+1))
+              infoRow('Compliance Item',         m.ciId || '—')
+            + infoRow('Material',                c.mats.join(' · '))
+            + infoRow('Manufacturing Sites',     c.sites.map(function(s){ return pcode(s.p); }).join(' · '))
+            + infoRow('Process',                 c.type === 'Blend' ? 'Blend only' : 'Reaction involved')
+            + infoRow('Composition / Variant',   'CMP-'+rep.mat+' / BASE · '+c.rev)
+            + infoRow('Business Unit',           c.bu)
+            + infoRow('Product Group',           m.pg || '—')
+            + infoRow('Sector of Use',           m.sector || '—')
+            + infoRow('Commercial · Trigger',    m.comm || '—')
+            + infoRow('Relabel names',           m.relabel || '—')
+            + infoRow('INCI (component-based)',  m.inci || '—')
+            + infoRow('Last updated',            cs.last)
           );
-          // 섹션 = 각각 독립 진행(연결 프로세스 아님) → 2×2 상태색 유리판 카드.
-          //   BOM(ERP 베이스) + INPUT/ITEM/LEGAL(각 작성·결재). 카드 색으로 진행 상태 구분.
-          var s = CSUM[id] || {};
+          // 플랜트별 제조 맥락 (참조 Plant ▾ 빠른 보기) — 플랜트마다 자기 Composition BOM · Input
+          $("#smSites").html(c.sites.map(function(s){
+            // 상태 = 진행 중인 단계 + 그 단계 상태(단계 카드와 같은 말: Draft / In Review), 없으면 Completed — "Pending · Ready" 는 우리 용어 아님(hoo)
+            var st = siteStep(s), k = st === '—' ? null : STAGES.find(function(x){ return x[1] === st; })[0];
+            var chip = k ? '<span class="roundBox bdBlue">'+st+' · '+secLabel(s.sec[k])+'</span>' : '<span class="roundBox bdGreen">Completed</span>';
+            return '<tr class="cPointer jsSite" data-card="pjContCard_2"><td class="al nowrap"><span class="fontM">'+pcode(s.p)+'</span><div class="font13 grey-text">'+s.p.split(' · ')[1]+'</div></td>'
+                 + '<td class="al nowrap">'+s.bom+'<div class="font13 grey-text">'+s.cb+'</div></td>'
+                 + '<td class="ac nowrap">'+chip+'</td></tr>';
+          }).join(''));
+          // 단계 카드 — 대표 플랜트 기준 (BOM · INPUT · ITEM · MONOMER)
+          var sec = rep.sec;
           $("#smSecs").html('<div class="cmpGrid">'
-            + secCard('BOM',   'done', 'Synced',    s.erp,   'pjContCard_2', apprFor(id,0))
-            + secCard('INPUT', st4(c.rc), lbl4(c.rc), s.input, 'pjContCard_3', apprFor(id,1))
-            + secCard('ITEM',  st4(c.pc), lbl4(c.pc), s.item,  'pjContCard_4', apprFor(id,2))
-            + secCard('LEGAL', st4(c.rg), lbl4(c.rg), s.legal, 'pjContCard_5', apprFor(id,3))
+            + secCard('BOM',     sec.bom,   'pjContCard_2')
+            + secCard('INPUT',   sec.input, 'pjContCard_3')
+            + secCard('ITEM',    sec.item,  'pjContCard_4')
+            + secCard('MONOMER', sec.mono,  'pjContCard_5')
             + '</div>');
+          $("#smSecPlant").text(c.sites.length > 1 ? pcode(rep.p) : '');
         }
-        // 상태 코드 → 카드 상태 클래스 / 상태 라벨
-        function st4(code){ return !code ? 'none' : ((code==='act'||code==='appr') ? 'done' : 'ing'); }
-        function lbl4(code){
-          if(!code) return 'Not started';
-          if(code==='act' || code==='appr') return 'Approved';
-          if(code==='dra') return 'Draft';
-          if(code==='rev') return 'In Review';
-          return 'Submitted';   // pend
-        }
-        // 유리판 카드 한 장 — 이름 + 상태 pill + 날짜(or 미등록). data-card=팝업 스크롤 대상 카드
-        function secCard(name, state, stLabel, date, cardId, appr){
-          var dateEl = date
-            ? '<span class="cmpCardDate"><i class="material-symbols-outlined cmpCardCal">event</i>'+date+'</span>'
-            : '<span class="cmpCardDate">Not registered</span>';
-          // 승인자는 등록(날짜 있음)된 섹션에만 표시 — 날짜 우측
-          var byEl = (date && appr)
-            ? '<span class="cmpCardBy">'+appr+'</span>'
-            : '';
+        // 단계 상태 → 카드 상태 / 라벨
+        function secState(v){ return !v ? 'none' : (/SYNCED|ACTIVE|APPROVED/.test(v[0]) ? 'done' : 'ing'); }
+        function secLabel(v){ return !v ? 'Not started' : ({SYNCED:'Synced', ACTIVE:'Active', APPROVED:'Approved', DRAFT:'Draft', IN_REVIEW:'In Review'})[v[0]] || v[0]; }
+        // 유리판 카드 한 장 — 이름 + 상태 pill + 날짜 · 담당(or 미등록). data-card=팝업 스크롤 대상 카드
+        function secCard(name, v, cardId){
+          var state = secState(v);
+          var when = v ? '<span class="cmpCardDate"><i class="material-symbols-outlined cmpCardCal">event</i>'+v[1]+'</span><span class="cmpCardBy">'+v[2]+'</span>'
+                       : '<span class="cmpCardDate">Not registered</span>';
           return '<div class="cmpCard '+state+'" data-card="'+cardId+'">'
-               +   '<div class="cmpCardTop"><span class="cmpCardName">'+name+'</span><span class="cmpCardSt">'+stLabel+'</span></div>'
-               +   '<div class="cmpCardWhen">'+dateEl+byEl+'</div>'
+               +   '<div class="cmpCardTop"><span class="cmpCardName">'+name+'</span><span class="cmpCardSt">'+secLabel(v)+'</span></div>'
+               +   '<div class="cmpCardWhen">'+when+'</div>'
                + '</div>';
         }
   </script>
@@ -340,29 +407,89 @@
               <div class="tabBg" style="left: 0px;"></div>
             </ul>
           </div>
-          <div><a href="javascript:;" class="waves-effect waves-light hBtn viva wd160px"><i class="material-icons left">search</i><span class="label">Search</span></a></div>
+          <div><a href="#cmpSrchModal" id="cmpSearchBtn" class="waves-effect waves-light hBtn viva wd160px modal-trigger"><i class="material-icons left">search</i><span class="label">Search</span></a></div>
         </div>
       </section>
 
       <section class="mainList cardBox">
+        <div class="cmpSrchBar" id="srchChip"></div>
         <ul class="hScroll"></ul>
       </section>
     </div>
     <div class="rightSection">
       <div class="cardBox">
         <div class="cardTit"><span class="link" id="dtTit">—</span></div>
-        <div class="cmpBadges">
-          <span class="cmpBadge bio"><i class="material-symbols-outlined">warning</i>Biocompatibility Tested</span>
-          <span class="cmpBadge agri"><i class="material-symbols-outlined">potted_plant</i>Agriculture Registered</span>
-          <span class="cmpBadge retest"><i class="material-symbols-outlined">autorenew</i>Retest Required</span>
-        </div>
         <div class="row subPjInfo" id="smInfo"></div>
-        <div class="subTit mt20 ml10">Composition Sections</div>
+        <!-- 플랜트별 제조 맥락 (참조 Overview Plant ▾ 빠른 보기) -->
+        <div class="subTit mt20 ml10">Manufacturing Sites</div>
+        <div class="fixedTable hBorderTable vMiddle mg10">
+          <table>
+            <colgroup><col style="width:34%;"><col style="width:auto;"><col style="width:130px;"></colgroup>
+            <thead><tr><th class="al">Plant</th><th class="al">Standard BOM · Composition BOM</th><th class="ac">Status</th></tr></thead>
+            <tbody id="smSites"></tbody>
+          </table>
+        </div>
+        <div class="subTit mt20 ml10">Composition Sections <span class="font13 grey-text ml5" id="smSecPlant"></span></div>
         <div class="ml10" id="smSecs"></div>
       </div>
     </div>
   </article>
 
+  <!-- 검색 조건 (S-NPI Search Filters 양식) — Search By 에 Where-used(성분) -->
+  <article id="cmpSrchModal" class="modal dashSrchModal">
+    <div class="modal-header mochaBg">
+      <h5><i class="material-icons left">search</i>Search Filters</h5>
+      <div class="closeBtns modal-close"><i class="material-icons">close</i></div>
+    </div>
+    <div class="modal-content">
+      <div class="row mb0">
+        <div class="input-field col s6">
+          <select id="csBy">
+            <option value="product" selected>Product / Composition</option>
+            <option value="wu">Where-used (Substance)</option>
+          </select>
+          <label>Search By</label>
+        </div>
+        <div class="input-field col s6">
+          <div class="aniInput">
+            <input type="text" id="csKw" class="browser-default" placeholder="Product, Compliance Item or Material">
+            <span class="focus-border"></span>
+          </div>
+          <label class="active">Keyword</label>
+        </div>
+      </div>
+      <div class="row mb0">
+        <div class="input-field col s6">
+          <select id="csSt">
+            <option value="All" selected>All</option>
+            <option>On Going</option><option>Completed</option>
+          </select>
+          <label>Status</label>
+        </div>
+        <div class="input-field col s6">
+          <select id="csPlant">
+            <option value="All" selected>All</option>
+            <option>LV01</option><option>WTFD</option><option>TG01</option><option>BZ01</option><option>CH01</option>
+          </select>
+          <label>Plant</label>
+        </div>
+      </div>
+      <div class="row mb0">
+        <div class="input-field col s6">
+          <select id="csBu">
+            <option value="All" selected>All</option>
+            <option>Silicone Fluids</option><option>HPE</option><option>Specialty</option><option>Consumer</option><option>Adv. Sealants</option>
+          </select>
+          <label>Business Unit</label>
+        </div>
+      </div>
+      <div class="dashSaveArea" id="csSaveArea"></div>
+      <div class="btnArea">
+        <a href="javascript:;" id="csReset" class="waves-effect hBtn hGrey"><i class="material-icons left">restart_alt</i><span class="label">Reset</span></a>
+        <a href="javascript:;" id="csSearch" class="waves-effect waves-light hBtn hBlue ml10"><i class="material-icons left">search</i><span class="label">Search</span></a>
+      </div>
+    </div>
+  </article>
   <article class="bgLayer"></article>
 </body>
 </html>
