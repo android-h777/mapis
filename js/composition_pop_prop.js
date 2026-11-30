@@ -170,8 +170,8 @@ function prRender(){
   $('#prCompl').html('<span class="roundBox ml10 '+(miss.length ? 'bdOrange' : 'bdGreen')+'" data-tip="'+(miss.length ? 'Unresolved: '+miss.join(', ')+' — set a value, N/A or Pending' : 'All required properties are addressed')+'">'+(std - miss.length)+' / '+std+' Addressed</span>'
     + (d.copy ? '<span class="roundBox bdBlue ml5" data-tip="Snapshot copy — '+d.copy.ci+' · '+prEsc(d.copy.name)+' · property version '+d.copy.ver+' · copied by '+d.copy.by+' · '+d.copy.at+'. Not a live link.">Copied from '+d.copy.ci+' '+d.copy.ver+'</span>' : ''));
   $('#prBarA').html(lock ? '' : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="prCopyBtn"><i class="material-symbols-outlined left">content_copy</i><span class="label">Copy from Existing CI</span></a>'
-                             + '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5" id="prOtherBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Other Property</span></a>');
-  $('#prBarB').html(lock ? '' : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="prStAddBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Endpoint</span></a>');
+                             + '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5" id="prOtherBtn" data-tip="Technology Specialist / Data Steward only"><i class="material-symbols-outlined left">add</i><span class="label">Add Other Property</span></a>');
+  $('#prBarB').html(lock ? '' : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="prStAddBtn" data-tip="Technology Specialist / Data Steward only"><i class="material-symbols-outlined left">add</i><span class="label">Add Endpoint</span></a>');
   // Card A 표
   function bl(r, f){ var o = prCurRow(r.id); return PR.upd && (!o || String(o[f]) !== String(r[f])); }
   function inp(r, f, cls, ph){ return lock ? '<span class="'+(bl(r, f) ? 'blue-text fontM' : '')+'">'+prEsc(r[f] || '')+'</span>'
@@ -182,7 +182,7 @@ function prRender(){
     var key = r.key ? '<span class="prKey on" data-tip="Applied value (Key)">★</span>'
             : (lock || r.state !== 'Complete' ? '<span class="prKey">☆</span>' : '<a href="javascript:;" class="prKey jsPrKey" data-tip="Set as applied value (Key)">☆</a>');
     var hist = r.hist && r.hist.length ? '<span class="roundBox bdGray ml5" data-tip="'+prEsc(r.hist.map(function(h){ return h.val+' · '+h.basis+' · '+h.at; }).join(' / '))+'">'+r.hist.length+' superseded</span>' : '';
-    var act = lock ? '' : '<a href="javascript:;" class="jsPrSup" data-tip="New measured value — the current value is superseded"><i class="material-symbols-outlined tiny">history</i></a>'
+    var act = lock ? '' : '<a href="javascript:;" class="jsPrSup" data-tip="New measured value — the current value is superseded (Technology Specialist / Data Steward)"><i class="material-symbols-outlined tiny">history</i></a>'
                        + (r.std ? '' : '<a href="javascript:;" class="jsPrDel ml5" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a>');
     return '<tr data-id="'+r.id+'"><td class="ac">'+key+'</td>'
          + '<td class="al">'+(r.std ? '<span class="roundBox bdBlue">Required</span>' : '<span class="grey-text">Optional</span>')+'</td>'

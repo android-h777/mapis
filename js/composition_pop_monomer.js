@@ -91,7 +91,6 @@ function mnRenderBar(){
     }
   }
   $('#mnBar').html(bar);
-  $('#mnSrc').text(mnSrc());
   var t = document.getElementById('mnStartBtn');
   if(t && window.M && M.Dropdown){ try { M.Dropdown.init(t, {constrainWidth:false, coverTrigger:false, alignment:'right'}); } catch(e){} }
 }

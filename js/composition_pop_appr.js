@@ -49,7 +49,8 @@ function apRender(){
   // 검사 결과 = 머리 칩 하나 (Ready / N issues — 툴팁에 카드별 문제). 표는 없앰(hoo 2026-11-30)
   var iss = []; items.forEach(function(it){ it.issues.forEach(function(x){ iss.push(it.cardLbl.replace('&amp;', '&')+' — '+x); }); });
   var chk = !open || apLocked() ? '' : (iss.length ? '<span class="roundBox bdRed ml10" data-tip="'+apEsc(iss.join(' / '))+'">'+iss.length+' issue'+(iss.length > 1 ? 's' : '')+'</span>' : '<span class="roundBox bdGreen ml10" data-tip="All checks passed">Ready</span>');
-  $('#apSt').html('<span class="roundBox '+m[0]+' ml5">'+m[1]+'</span><span class="font13 grey-text ml10">'+rev+'</span>'+chk+save);
+  // 상태 칩 하나만 (Rev · 검사 · 저장 표시는 뺌 — Rev 는 Basic Data, 검사는 Submit 때 토스트) (hoo)
+  $('#apSt').html('<span class="roundBox '+m[0]+' ml5">'+m[1]+'</span>');
 
   function b(act, cls, icon, label){ return '<a href="javascript:;" class="waves-effect waves-light hBtn '+cls+' hSmall jsApAct ml10" data-act="'+act+'"><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+label+'</span></a>'; }
   $('#apBar').html(!open ? '' : apLocked()
@@ -134,6 +135,8 @@ function apSync(){
 
 $(function(){
   apRender();
+  // 저장 안 한 변경이 있으면 창을 닫거나 새로고침할 때 브라우저 확인 (결재 중 · 저장됨이면 안 물음)
+  window.addEventListener('beforeunload', function(e){ if(AP.status !== 'NONE' && AP.dirty && !apLocked()){ e.preventDefault(); e.returnValue = ''; } });
   $('#apBar').on('click', '.jsApAct', function(){ apAct($(this).data('act')); });
   $('#cmpSaveBtn').on('click', apSave);
 });

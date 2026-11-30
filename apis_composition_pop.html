@@ -25,264 +25,8 @@
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_colrsz.js"></script>
 
     <script>
-        // ── Composition 상세 데이터 (참조: Composition_Management_Tool_v3.html, 제품 E14P60K) ──
-        // INPUT – Section A (투입 원료)
-        // Section A 투입원료 — 각 물질의 출처 Material(BOM line · Material · sub-assembly) 포함 (v12)
-        var RC_DATA = [
-          {srcId:'BL-021', src:'10040012 Silicone Polymer SiH-500 · SB-200', name:'Polymethylhydrosiloxane',                cas:'63148-57-2', ec:'264-056-8', role:'CONSTITUENT', pa:'Reagent', conc:56.40, lo:52,   hi:60,  svhc:false, flag:''},
-          {srcId:'BL-021', src:'10040012 Silicone Polymer SiH-500 · SB-200', name:'Dimethylsiloxane cyclic oligomers (D4/D5)',cas:'541-02-6',  ec:'208-762-8', role:'IMPURITY',    pa:'Blend',   conc:3.00,  lo:2,    hi:5,   svhc:true,  flag:'SVHC'},
-          {srcId:'BL-021', src:'10040012 Silicone Polymer SiH-500 · SB-200', name:'Hydroxyl-terminated polydimethylsiloxane',cas:'70131-67-8', ec:'274-408-4', role:'CONSTITUENT', pa:'Blend',   conc:0.60,  lo:0.3,  hi:1,   svhc:false, flag:'Polymer-bound'},
-          {srcId:'BL-024', src:'10038901 Fumed Silica R972 · SB-200',        name:'Fumed silica, dimethylsilyl-treated',     cas:'68611-44-9', ec:'271-893-4', role:'ADDITIVE',    pa:'Blend',   conc:12.00, lo:10,   hi:15,  svhc:false, flag:''},
-          {srcId:'BL-025', src:'10055120 Process Aid PA-10 · SB-200',        name:'Hexamethyldisilazane',                    cas:'999-97-3',   ec:'213-668-5', role:'ADDITIVE',    pa:'Extract', conc:0.50,  lo:0.2,  hi:0.8, svhc:false, flag:''},
-          {srcId:'BL-031', src:'10041033 Vinyl Crosslinker VC-20 · CL-50',   name:'Vinyltrimethoxysilane',                   cas:'2768-02-7',  ec:'220-449-8', role:'CONSTITUENT', pa:'Reagent', conc:9.80,  lo:8,    hi:12,  svhc:false, flag:''},
-          {srcId:'BL-031', src:'10041033 Vinyl Crosslinker VC-20 · CL-50',   name:'Methanol',                                cas:'67-56-1',    ec:'200-659-6', role:'IMPURITY',    pa:'Extract', conc:0.70,  lo:0.3,  hi:1,   svhc:false, flag:''},
-          {srcId:'BL-033', src:'10044501 Pt Catalyst Solution · CL-50',      name:'Pt-divinyltetramethyldisiloxane complex', cas:'68478-92-2', ec:'271-612-5', role:'ADDITIVE',    pa:'Extract', conc:0.05,  lo:0.01, hi:0.1, svhc:false, flag:'TS'},
-          {srcId:'BL-033', src:'10044501 Pt Catalyst Solution · CL-50',      name:'Ethanol',                                 cas:'64-17-5',    ec:'200-578-6', role:'RESIDUAL',    pa:'Extract', conc:0.80,  lo:0.5,  hi:1.5, svhc:false, flag:''},
-          {srcId:'BL-034', src:'10061077 Cure Inhibitor IH-3 · CL-50',       name:'1-Ethynylcyclohexanol',                   cas:'78-27-3',    ec:'201-093-8', role:'ADDITIVE',    pa:'Blend',   conc:0.15,  lo:0.05, hi:0.3, svhc:false, flag:'Biocide'},
-          {srcId:'BL-040', src:'10039240 Calcium Carbonate PCC · direct',    name:'Calcium carbonate',                       cas:'471-34-1',   ec:'207-439-9', role:'ADDITIVE',    pa:'Blend',   conc:11.00, lo:9,    hi:13,  svhc:false, flag:''},
-          {srcId:'BL-041', src:'10071205 Pigment Paste PW-2 · direct',       name:'Titanium dioxide',                        cas:'13463-67-7', ec:'236-675-5', role:'ADDITIVE',    pa:'Blend',   conc:3.00,  lo:2,    hi:4,   svhc:false, flag:''},
-          {srcId:'BL-042', src:'10038901 Fumed Silica R972 · direct',        name:'Fumed silica, dimethylsilyl-treated',     cas:'68611-44-9', ec:'271-893-4', role:'ADDITIVE',    pa:'Blend',   conc:2.00,  lo:1,    hi:3,   svhc:false, flag:''}
-        ];
-
-        // INPUT – Section B (반응 후 산출 = 제품 조성)
-        var PC_DATA = [
-          {name:'Polymethylhydrosiloxane (residual, unreacted Si-H)', cas:'63148-57-2', ec:'264-056-8', origin:'Reactant (residual)', conc:10.32, ct:'Constituent', thr:1.0, inc:true,  sds:true,  svhc:false},
-          {name:'Dimethylsiloxane cyclic oligomers (D4/D5)',          cas:'541-02-6',   ec:'208-762-8', origin:'Blend (unchanged)',   conc:3.70,  ct:'Impurity',    thr:0.1, inc:true,  sds:true,  svhc:true },
-          {name:'Crosslinked Si-C polymer network',                   cas:'—',          ec:'—',         origin:'Rxn Product',         conc:58.48, ct:'Rxn Product', thr:1.0, inc:true,  sds:false, svhc:false},
-          {name:'Hydroxyl-terminated PDMS (capped chains)',           cas:'70131-67-8', ec:'274-408-4', origin:'Blend (unchanged)',   conc:0.65,  ct:'Additive',    thr:1.0, inc:false, sds:false, svhc:false},
-          {name:'Fumed silica, dimethylsilyl-treated',                cas:'68611-44-9', ec:'271-893-4', origin:'Blend (unchanged)',   conc:12.00, ct:'Constituent', thr:1.0, inc:true,  sds:true,  svhc:false},
-          {name:'Calcium carbonate',                                  cas:'471-34-1',   ec:'207-439-9', origin:'Blend (unchanged)',   conc:3.00,  ct:'Constituent', thr:1.0, inc:true,  sds:false, svhc:false},
-          {name:'Vinyltrimethoxysilane (residual)',                   cas:'2768-02-7',  ec:'220-449-8', origin:'Reactant (residual)', conc:1.57,  ct:'Impurity',    thr:1.0, inc:true,  sds:true,  svhc:false},
-          {name:'Pt residue (trace)',                                 cas:'7440-06-4',  ec:'231-116-1', origin:'Rxn Product (trace)', conc:0.01,  ct:'Impurity',    thr:1.0, inc:false, sds:false, svhc:false},
-          {name:'Tetraethoxysilane (by-product)',                     cas:'78-10-4',    ec:'201-083-8', origin:'Rxn Product',         conc:0.27,  ct:'By-product',  thr:1.0, inc:false, sds:false, svhc:false}
-        ];
-
-        // Section B 적용 관할(Com. Regime) — 선택 regime의 임계값으로 Threshold / →PC / SDS Vis. 자동 계산
-        // genThr=일반 보고 임계 / svhcThr=SVHC(위험물질) 임계 (%)
-        // genThr=일반 보고 임계 / svhcThr=SVHC 임계 / sdsThr=SDS 공개 임계 (%). ※ 시연용 placeholder 값 — 실제 규정값으로 교체 가능
-        var REGIMES = [
-          // 필수 핵심
-          // svtF = SVT 산정 안전마진 계수 — 엄격한 지역일수록 큼. worst-case = conc × max(선택 지역 svtF)
-          {grp:'Core',     code:'EU-REACH/CLP', genThr:1.0, svhcThr:0.1,  sdsThr:1.0,  svtF:1.02 },
-          {grp:'Core',     code:'UK-REACH',     genThr:1.0, svhcThr:0.1,  sdsThr:1.0,  svtF:1.02 },
-          {grp:'Core',     code:'US-TSCA',      genThr:2.0, svhcThr:1.0,  sdsThr:2.0,  svtF:1.05 },
-          {grp:'Core',     code:'KR-REACH',     genThr:0.1, svhcThr:0.1,  sdsThr:0.1,  svtF:1.10 },
-          {grp:'Core',     code:'JP-CSCL',      genThr:1.0, svhcThr:1.0,  sdsThr:0.5,  svtF:1.04 },
-          {grp:'Core',     code:'TW-TCSCA',     genThr:0.5, svhcThr:0.1,  sdsThr:0.5,  svtF:1.06 },
-          {grp:'Core',     code:'TR-KKDIK',     genThr:1.0, svhcThr:0.1,  sdsThr:0.1,  svtF:1.03 },
-          {grp:'Core',     code:'CA-CEPA',      genThr:0.1, svhcThr:0.1,  sdsThr:1.0,  svtF:1.02 }
-          // 옵션 Regime(CN-MEE12/AU-AICIS/CH-ChemO/PH-PICCS/NZ-HSNO/BR-INV/US-CA-P65/GLOBAL-GHS)은 추후 추가
-        ];
-        var PC_REGIME = 'EU-REACH/CLP';   // Section B 적용 관할
-        var RF_REGIME = 'EU-REACH/CLP';   // ITEM 적용 관할
-        var RG_AREAS = ['EU-REACH/CLP'];   // Regulatory(LEGAL) Validity Areas — 지역 다중 선택
-        function regimeOf(code){ return REGIMES.find(function(x){ return x.code===code; }) || REGIMES[0]; }
-        // 코드 표기: 'EU-REACH/CLP' → 'EU · REACH/CLP' (앞 지역코드만 분리)
-        function regimeLabel(code){ return code.replace('-', ' · '); }
-        // regime별 행 파생값: Threshold(=관할 임계)·→PC(=관할 임계 이상)·SDS Vis.(=GHS 위험성 고정 임계)
-        function pcDerive(r, reg){
-          var pcThr = r.svhc ? reg.svhcThr : reg.genThr;    // Threshold·→PC 임계 (SVHC는 svhcThr)
-          return { thr:pcThr, inc:(r.conc >= pcThr), sds:(r.conc >= reg.sdsThr) };
-        }
-        // 관할 셀렉트 옵션 채우기 — Section B / ITEM / Regulatory 공용 (그룹 라벨 없이 평면 옵션)
-        function fillRegimeSelect(id, cur){
-          var html = REGIMES.map(function(g){
-            return '<option value="'+g.code+'"'+(g.code===cur?' selected':'')+'>'+regimeLabel(g.code)+'</option>';
-          }).join('');
-          // MAPIS 표준 셀렉트(materialize): 옵션 채운 뒤, 기존 인스턴스 파기 후 재초기화(래퍼 중복 방지)
-          var el = $('#'+id).html(html).get(0);
-          if(window.M && M.FormSelect){ var inst = M.FormSelect.getInstance(el); if(inst) inst.destroy(); }
-          $('#'+id).formSelect();
-        }
-        function renderRegimeSelect(){
-          renderRgAreas();
-        }
-        // Regulatory Validity Areas — 지역 약어(EU/UK/US…) 체크박스, 중복 선택 가능
-        function renderRgAreas(){
-          var html = '';
-          REGIMES.forEach(function(g){
-            var ab = g.code.split('-')[0];
-            html += '<label class="mr30"><input type="checkbox" class="filled-in jsRgArea" value="'+g.code+'"'
-                 +  (RG_AREAS.indexOf(g.code)>-1?' checked':'')+'/><span>'+ab+'</span></label>';
-          });
-          $('#rgAreaChks').html(html);
-        }
-
-        // INPUT – Removed / Extracted (Section A엔 있으나 제조 중 제거·휘발되어 최종 산출물에 없는 물질)
-        // Section B 합 + Removed 합 = 100% 질량수지 정합용
-        var RM_DATA = [
-          {name:'Ethanol',                                       cas:'64-17-5',    pa:'Extract', reason:'Evaporates during cure',                 conc:3.60},
-          {name:'Platinum divinyltetramethyldisiloxane complex', cas:'68478-92-2', pa:'Extract', reason:'Catalyst — trace, precipitates',         conc:0.05},
-          {name:'Hexamethyldisilazane',                          cas:'999-97-3',   pa:'Extract', reason:'Silica surface treatment — volatilized', conc:2.30},
-          {name:'Methanol',                                      cas:'67-56-1',    pa:'Extract', reason:'Evaporates during cure',                 conc:3.20},
-          {name:'1-Ethynylcyclohexanol (Cure Inhibitor)',        cas:'78-27-3',    pa:'Extract', reason:'Consumed / volatilized during cure',     conc:0.85}
-        ];
-
-        // INPUT – Reaction Conditions (반응 조건 표: 각 투입원료의 반응 후 잔존 여부)
-        // resCls = Materialize 글자색(원본 색 코딩 대응), PA는 PACLS로 배지화
-        var RXN_COND = [
-          {srcId:'BL-021', src:'10040012 Silicone Polymer SiH-500', name:'Polymethylhydrosiloxane', cas:'63148-57-2', ec:'264-056-8', pa:'Reagent', conc:68.80, res:'Yes',   resTxt:'15% residual (unreacted Si-H)'},
-          {srcId:'BL-031', src:'10041033 Vinyl Crosslinker VC-20',   name:'Vinyltrimethoxysilane',   cas:'2768-02-7',  ec:'220-449-8', pa:'Reagent', conc:10.50, res:'Yes',   resTxt:'15% residual (slight excess)'},
-          {srcId:'BL-024', src:'10038901 Fumed Silica R972',         name:'Fumed Silica',            cas:'68611-44-9', ec:'271-893-4', pa:'Blend',   conc:12.00, res:'Yes',   resTxt:'100% passes through'},
-          {srcId:'BL-033', src:'10044501 Pt Catalyst Solution',      name:'Ethanol (carrier)',       cas:'64-17-5',    ec:'200-578-6', pa:'Extract', conc:0.80,  res:'No',    resTxt:'evaporates during cure'},
-          {srcId:'BL-033', src:'10044501 Pt Catalyst Solution',      name:'Pt catalyst complex',     cas:'68478-92-2', ec:'271-612-5', pa:'Extract', conc:0.05,  res:'Trace', resTxt:'&lt;0.01% precipitates'}
-        ];
-
-        // Edit Reaction Conditions 모달 — 반응 생성물(Reaction Products Formed)
-        var RXN_PROD = [
-          {name:'Crosslinked Si-C polymer network', cas:'–',         yld:'15.2',     note:'Hydrosilylation product'},
-          {name:'Pt residue (trace)',               cas:'7440-06-4', yld:'&lt;0.01', note:'Catalyst residue'}
-        ];
-
-        // ITEM (Product Composition · SDS/Label)
-        // d = 물질 상세(Substance Detail · 스키마 기반 8항) — 행 클릭 폴딩으로 표시
-        var RF_DATA = [
-          {name:'Polymethylhydrosiloxane',                cas:'63148-57-2', ec:'264-056-8', conc:10.32, lo:5,  hi:15, ghs:'Listed ≥1%',     thr:'1%',
-            d:{type:'MULTI_CONSTITUENT', alt:'Poly(methylhydrosiloxane); PMHS',                                    mw:'—',                  attrs:'Nanoform No · Microplastic No · Origin Synthetic', reach:'01-2119…',          altCas:'—'}},
-          {name:'Dimethylsiloxane cyclic oligomers (D4/D5)',cas:'541-02-6', ec:'208-762-8', conc:3.70,  lo:1,  hi:10, ghs:'SVHC – Listed',  thr:'0.1%',
-            d:{type:'MULTI_CONSTITUENT', alt:'Octamethylcyclotetrasiloxane (D4); Decamethylcyclopentasiloxane (D5)', mw:'—',                  attrs:'Nanoform No · Microplastic No · Origin Synthetic', reach:'01-2119529238-36',  altCas:'556-67-2 (D4)'}},
-          {name:'Vinyltrimethoxysilane',                  cas:'2768-02-7',  ec:'220-449-8', conc:1.57,  lo:0.5,hi:5,  ghs:'Listed ≥1%',     thr:'1%',
-            d:{type:'MONO_CONSTITUENT',  alt:'VTMO; Vinyl-TMS',                                                     mw:'—',                  attrs:'Nanoform No · Microplastic No · Origin Synthetic', reach:'01-2119513215-52',  altCas:'—'}},
-          {name:'Fumed silica, dimethylsilyl-treated',    cas:'68611-44-9', ec:'271-893-4', conc:12.00, lo:10, hi:15, ghs:'Listed ≥1%',     thr:'1%',
-            d:{type:'MONO_CONSTITUENT',  alt:'Silica, dimethyl silylate; HDK',                                      mw:'—',                  attrs:'Nanoform Yes · Microplastic No · Origin Synthetic', reach:'01-2119384577-34', altCas:'112945-52-5'}},
-          {name:'Crosslinked silicone polymer',           cas:'—',          ec:'—',         conc:58.48, lo:50, hi:70, ghs:'Polymer – listed',thr:'1%',
-            d:{type:'POLYMER',           alt:'Si–C crosslinked network',                                            mw:'>10,000 g/mol (avg)', attrs:'Nanoform No · Microplastic No · Origin Synthetic', reach:'Polymer – exempt',  altCas:'—'}},
-          {name:'Calcium carbonate',                      cas:'471-34-1',   ec:'207-439-9', conc:3.00,  lo:1,  hi:7,  ghs:'Not classified', thr:'1%',
-            d:{type:'MONO_CONSTITUENT',  alt:'PCC; Precipitated calcium carbonate',                                 mw:'—',                  attrs:'Nanoform No · Microplastic No · Origin Mineral',   reach:'01-2119486795-18',  altCas:'1317-65-3'}}
-        ];
-
-        // Regulatory (LEGAL · REACH/SVT)
-        // conc=Legal Conc.(절대값) / exempt=폴리머 등 보고 면제. SVT worst-case는 conc × 선택 지역 최대 svtF로 파생
-        var RG_DATA = [
-          {name:'Polymethylhydrosiloxane',                cas:'63148-57-2', ec:'264-056-8', conc:10.32, svhc:false, exempt:false, reach:'Registered (01-…)', svt:'Y'},
-          {name:'Dimethylsiloxane cyclic oligomers (D4/D5)',cas:'541-02-6', ec:'208-762-8', conc:3.70,  svhc:true,  exempt:false, reach:'Registered – SVHC', svt:'Y'},
-          {name:'Vinyltrimethoxysilane',                  cas:'2768-02-7',  ec:'220-449-8', conc:1.57,  svhc:false, exempt:false, reach:'Registered',        svt:'Y'},
-          {name:'Fumed silica, dimethylsilyl-treated',    cas:'68611-44-9', ec:'271-893-4', conc:12.00, svhc:false, exempt:false, reach:'Registered',        svt:'Y'},
-          {name:'Crosslinked silicone polymer',           cas:'—',          ec:'—',         conc:58.48, svhc:false, exempt:true,  reach:'Polymer – exempt',  svt:'N'},
-          {name:'Calcium carbonate',                      cas:'471-34-1',   ec:'207-439-9', conc:3.00,  svhc:false, exempt:false, reach:'Registered',        svt:'Y'}
-        ];
-
-        // ── 헬퍼: roundBox 배지 (기존 색 변형만 사용) ──
-        function rb(cls, txt){ return '<span class="roundBox '+cls+' mr5">'+txt+'</span>'; }
-        // ── 헬퍼: 표 셀 편집요소 (npdi 표 패턴 그대로) ──
-        function inp(val, align, cls){ return '<div class="aniInput"><input type="text" class="browser-default '+(align||'ar')+(cls?' '+cls:'')+'" value="'+val+'"><span class="focus-border"></span></div>'; }
-        // 좁은 인풋: wrapper(aniInput)에 너비 클래스를 줘 input·focus-border가 함께 줄어들게 (Conc. Range lo/hi용)
-        function inpW(val, wcls, align){ return '<div class="aniInput '+wcls+'"><input type="text" class="browser-default '+(align||'ac')+'" value="'+val+'"><span class="focus-border"></span></div>'; }
-        function sel(opts, cur){ return '<select class="browser-default ht25">'+opts.map(function(o){ return '<option'+(o===cur?' selected':'')+'>'+o+'</option>'; }).join('')+'</select>'; }
-        function chk(on){ return '<label class="chkCenter"><input type="checkbox" class="filled-in"'+(on?' checked':'')+'/><span></span></label>'; }
-        // Section B Origin — 짧은 라벨 평문 표시 (RXN PRODUCT / RESIDUAL / BLEND)
-        function origBadge(origin){
-          return /Rxn Product/i.test(origin) ? 'RXN PRODUCT' : (/residual/i.test(origin) ? 'RESIDUAL' : 'BLEND');
-        }
-        // Section B Threshold = 평문 텍스트 + SVHC만 빨간 roundBox 배지(물질 컬럼과 동일)
-        function thrBadge(conc, thr, svhc){
-          var abv = conc >= thr;
-          var txt = (abv ? '≥' : '&lt;') + thr + '%';
-          return (svhc ? rb('bdRed','SVHC')+'<br>' : '') + txt;
-        }
-        function del(){ return '<a href="javascript:;" class="jsDel"><i class="material-symbols-outlined tiny">close</i></a>'; }
-        // 물질 셀(추가행): Substance/CAS(/EC) 인풋 — 출력행 크기에 맞춰 컴팩트(이름=기본, CAS·EC=font13 인라인)
-        function subCell(withEc){
-          var ec = withEc ? '<span class="ml5 mr5 font13">·</span><div class="aniInput"><input type="text" class="browser-default al font13 subEc jsSub" placeholder="EC No."><span class="focus-border"></span></div>' : '';
-          return '<td class="al">'
-            + '<div class="aniInput"><input type="text" class="browser-default al subName jsSub" placeholder="Substance name"><span class="focus-border"></span></div>'
-            + '<div class="fLine vCenter mt5"><div class="aniInput"><input type="text" class="browser-default al font13 subCas jsSub" placeholder="CAS No."><span class="focus-border"></span></div>'+ec+'</div>'
-            + '</td>';
-        }
-
-        // 물질 마스터 (Substance/CAS/EC 한 세트) — 셋 중 아무 필드로 검색해 선택하면 셋 다 채워짐
-        var SUBSTANCE_MASTER = [
-          {name:'Polymethylhydrosiloxane',                     cas:'63148-57-2', ec:'264-056-8'},
-          {name:'Dimethylsiloxane cyclic oligomers (D4/D5)',   cas:'541-02-6',   ec:'208-762-8'},
-          {name:'Vinyltrimethoxysilane',                       cas:'2768-02-7',  ec:'220-449-8'},
-          {name:'Methanol',                                    cas:'67-56-1',    ec:'200-659-6'},
-          {name:'Fumed silica, dimethylsilyl-treated',         cas:'68611-44-9', ec:'271-893-4'},
-          {name:'Calcium carbonate',                           cas:'471-34-1',   ec:'207-439-9'},
-          {name:'Pt-divinyltetramethyldisiloxane complex',     cas:'68478-92-2', ec:'271-612-5'},
-          {name:'Ethanol',                                     cas:'64-17-5',    ec:'200-578-6'},
-          {name:'Hydroxyl-terminated polydimethylsiloxane',    cas:'70131-67-8', ec:'274-408-4'},
-          {name:'Pt residue',                                  cas:'7440-06-4',  ec:'231-116-1'},
-          {name:'Tetraethoxysilane',                           cas:'78-10-4',    ec:'201-083-8'},
-          {name:'3-Aminopropyltriethoxysilane',                cas:'919-30-2',   ec:'213-048-4'},
-          {name:'Polydimethylsiloxane (PDMS)',                 cas:'9016-00-6',  ec:'—'},
-          {name:'Toluene',                                     cas:'108-88-3',   ec:'203-625-9'}
-        ];
-        // jQuery UI autocomplete source: 해당 필드(name/cas/ec)로 매칭
-        function subSource(field){
-          return function(req, res){
-            var t = req.term.toLowerCase();
-            res(SUBSTANCE_MASTER
-              .filter(function(s){ return (s[field]||'').toLowerCase().indexOf(t) > -1; })
-              .slice(0, 12)
-              .map(function(s){ return { label: s.name + ' — ' + s.cas + ' · ' + s.ec, sub: s }; }));
-          };
-        }
-        // 추가행의 subName/subCas/subEc 3입력에 퀵서치 연결 (하나 선택 → 셋 채움)
-        function initSubSearch($row){
-          var $name = $row.find('.subName'), $cas = $row.find('.subCas'), $ec = $row.find('.subEc');
-          function fill(s){ $name.val(s.name); $cas.val(s.cas); if($ec.length) $ec.val(s.ec || ''); }
-          [['name', $name], ['cas', $cas], ['ec', $ec]].forEach(function(c){
-            var field = c[0], $in = c[1];
-            if(!$in.length) return;
-            $in.autocomplete({
-              minLength: 1,
-              appendTo: 'body',
-              source: subSource(field),
-              focus: function(e){ e.preventDefault(); },
-              select: function(e, ui){ e.preventDefault(); fill(ui.item.sub); return false; },
-              create: function(){
-                $(this).autocomplete('widget').addClass('cmpSubMenu');
-                $(this).data('ui-autocomplete')._renderItem = function(ul, item){
-                  return $('<li>').append('<a>' + item.label + '</a>').appendTo(ul);
-                };
-              }
-            });
-          });
-        }
-        // TOTAL 색: 100=초록 / 100초과=빨강 / 100미만=파랑 (조성 합 100% 검증)
-        function setTotal($el, total){
-          $el.text(total.toFixed(2)+'%')
-             .removeClass('red-text green-text blue-text')
-             .addClass(Math.abs(total-100) < 0.005 ? 'green-text' : (total > 100 ? 'red-text' : 'blue-text'));
-        }
-        // 공통: 표 안 .jsConc 합산 → .jsTotal 갱신(색 포함). jsConc/jsTotal 쓰는 어느 표든 재사용
-        function recalcTableTotal($table){
-          var total = 0;
-          $table.find('tbody .jsConc').each(function(){
-            var v = parseFloat($(this).val());
-            if(!isNaN(v)) total += v;
-          });
-          setTotal($table.find('.jsTotal'), total);
-        }
-        var PA_BOM = ['Blend','Reagent','Extract','Product'];
-        // Section A Behavior 옵션 (Blend / Reacts / Separates — 빈값 없음)
-        var PA_RC  = ['Blend','Reacts','Separates'];
-        // 저장 pa(Reagent/Extract/Blend) → Behavior 라벨 매핑. RXN_COND(Process Action)와 데이터 공유라 렌더 시점 변환. 미매칭/빈값 → ''
-        var BEH_MAP = {Reagent:'Reacts', Extract:'Separates', Blend:'Blend'};
-        function behOf(pa){ return BEH_MAP[pa] || pa || ''; }
-        // Sec A Role = Sec B Composition Type (동일 항목). 빈값(Null)은 Sec A Role에서만 허용
-        var CT_OPT     = ['Constituent','Impurity','Additive','Byproduct','Residual'];             // Sec B Composition Type
-        var ORIGIN_OPT = ['Input','Residual','RXN Product','Byproduct','Blend_Through','Removed'];  // Sec B Component Origin
-        // 기존 목업 데이터 값 → 새 옵션 라벨 매핑 (데이터 보존, 렌더 시 변환)
-        function ctOf(v){ return {'By-product':'Byproduct','Rxn Product':'Constituent'}[v] || v; }
-        function originOf(v){
-          if(/removed/i.test(v))          return 'Removed';
-          if(/rxn product/i.test(v))      return 'RXN Product';
-          if(/residual|reactant/i.test(v))return 'Residual';
-          if(/blend/i.test(v))            return 'Blend_Through';
-          if(/by-?product/i.test(v))      return 'Byproduct';
-          return 'Input';
-        }
-        // 모든 배지 = 아웃라인(보더+글자색, 배경 흰색)
-        var ST = {act:['bdGreen','Active'], appr:['bdGreen','Approved'], dra:['bdOrange','Draft'], pend:['bdGray','Pending'], rev:['bdOrange','Under Review']};
-        function stBadge(st){ var m=ST[st]; return m ? rb(m[0], m[1]) : rb('bdGray','—'); }
-        var ITYPE = {A:'bdRed', C:'bdBlue', D:'bdOrange', B:'bdGray'};       // BOM 성분유형
-        var PACLS = {Reagent:'bdRed', Blend:'bdBlue', Extract:'bdOrange', Product:'bdGreen'};   // Process Action 배지색(행별 성분유형과 일치)
-        var MTART = {FERT:'bdBlue', HALB:'bdOrange', ROH:'bdGray', VERP:'bdGreen'};   // ERP 자재유형 배지 (완제품/반제품/원자재/포장재)
-        var ROLECLS = {CONSTITUENT:'bdGreen', IMPURITY:'bdRed', ADDITIVE:'bdBlue', RESIDUAL:'bdOrange', BYPRODUCT:'bdGray'};   // 물질 Role 배지색
-        var FLAGCLS = {'SVHC':'bdRed', 'TS':'bdOrange', 'Biocide':'bdGreen', 'Polymer-bound':'bdBlue'};   // Section A SVHC/Flag 배지색
-        var ROLE_OPT = ['','Constituent','Impurity','Additive','Byproduct','Residual']; // Sec A Role (빈값=Null 맨 앞, Sec A만)
-        function roleOf(v){ return {CONSTITUENT:'Constituent',IMPURITY:'Impurity',ADDITIVE:'Additive',RESIDUAL:'Residual',BYPRODUCT:'Byproduct'}[v] || ''; }
+        // ── Composition 상세 팝업 — 공통 껍데기(메뉴 · 스크롤 · 모달 · 토스트). 카드 로직은 js/composition_pop_*.js ──
+        //   2026-11-30 옛 카드(Section A/B · ITEM SDS/Label · Regulatory · Ref. Compare · 옛 Properties) 데이터 · 함수는 정리함 — 이력은 git(80207cf 이전)
 
         // 결재선 행 상태 배지 (통합 Approval 카드 — js/composition_pop_appr.js)
         function apprRowBadge(st){
@@ -307,7 +51,7 @@
                 return false;
               }
             });
-            // 맨 아래까지 내렸으면 마지막 카드(Approval) — 카드가 짧아 위 조건으로는 선택되지 않음
+            // 맨 아래까지 내렸으면 마지막 카드 — 카드가 짧아 위 조건으로는 선택되지 않음
             //   ($(window).height() 는 이 페이지에서 문서 높이를 돌려줘서 window.innerHeight 사용)
             if($(window).scrollTop() + window.innerHeight >= $(document).height() - 2){
               $('.menu-item').removeClass('active');
@@ -326,10 +70,8 @@
             }
           });
 
-          $('select').formSelect();
-
-          // Edit Reaction Conditions · Composition Compare 모달 (npdi 패턴 — modalBlur 배경)
-          $('#inRxModal, #refBomModal, #refMocModal, #bwAskModal, #bwAddModal, #inExModal, #itAddModal, #mnAddModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
+          // 모달 (npdi 패턴 — modalBlur 배경)
+          $('#inRxModal, #bwIngModal, #refBomModal, #refMocModal, #bwAskModal, #bwAddModal, #inExModal, #itAddModal, #mnAddModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
           });
@@ -348,617 +90,15 @@
             }
           } catch(e){}
 
-          // 농도(.jsConc) 변경 시 해당 표 TOTAL 자동 재계산 + 색 갱신 (공통)
-          $(document).on('input', '.jsConc', function(){
-            recalcTableTotal($(this).closest('table'));
-          });
-
-          // 행 삭제(.jsDel) → 행 제거 후 TOTAL 재계산 (공통). ITEM 물질 행이면 딸린 상세 행도 함께 제거
-          $(document).on('click', '.jsDel', function(){
-            var $t = $(this).closest('table');
-            var $tr = $(this).closest('tr');
-            if($tr.hasClass('rfMain')) $('#rfTbody tr.rfDetailRow[data-detail="'+$tr.data('i')+'"]').remove();
-            $tr.remove();
-            recalcTableTotal($t);
-          });
-
-          // 원료명 클릭 → Raw Material Hub 상세 팝업 (item 리스트 동일 패턴)
+          // 원료 · 성분 이름 클릭 → Raw Material Hub 상세 팝업 (item 리스트 동일 패턴)
           $(document).on('click', '.matLink', function(){
             window.open('apis_item_pop.html', '', 'width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes');
           });
-          renderRegimeSelect();
-          renderRF();
-          // 물성 Property/Value 입력 → 데이터 반영 (삭제 후 재렌더 시 입력값 유지용)
-          $(document).on('input', '.jsPropName, .jsPropVal', function(){
-            var i = $(this).closest('tr').data('i');
-            if(PROP_DATA[i]) PROP_DATA[i][$(this).hasClass('jsPropName') ? 'std' : 'val'] = $(this).val();
-          });
-          // 물성 행 삭제 — 데이터에서 제거 후 재렌더
-          $(document).on('click', '.jsPropDel', function(){
-            PROP_DATA.splice($(this).closest('tr').data('i'), 1);
-            renderProps();
-          });
-          renderRG();
 
-          // 좌측 메뉴 하단 전역 Save (다른 팝업과 동일 위치)
+          // 좌측 메뉴 하단 전역 Save (다른 팝업과 동일 위치) — 상태 저장은 composition_pop_appr.js apSave
           $('#cmpSaveBtn').on('click', function(){ tlToast({html:'Composition saved'}); });
-          // Section B 적용 관할 변경 → Threshold/→PC/SDS Vis. 재계산 + 바뀐 셀 flip 강조 + 토스트 요약
-          $('#pcRegime').on('change', function(){
-            PC_REGIME = $(this).val();
-            var n = renderPC();
-            tlToast({html: regimeLabel(PC_REGIME)+' applied — '+(n ? n+' field'+(n>1?'s':'')+' changed' : 'no field changes'), type: n ? 'success' : 'info'});
-          });
-          // ITEM 물질 행(첫 셀) 클릭 → 상세 행 폴딩 토글 (BOM 트리와 동일 slide)
-          $('#rfTbody').on('click', 'tr.rfMain > td:first-child', function(){
-            var $tr = $(this).closest('tr');
-            var $d = $('#rfTbody tr.rfDetailRow[data-detail="'+$tr.data('i')+'"]');
-            var show = !$d.is(':visible');
-            $tr.find('.npdi-fold').text(show ? '▼' : '▶');
-            bomFoldSlide($d, show);
-          });
-
-          // ITEM 적용 관할 변경 → Threshold 재계산
-          $('#rfRegime').on('change', function(){
-            RF_REGIME = $(this).val();
-            renderRF();
-            tlToast({html: regimeLabel(RF_REGIME)+' applied — thresholds recalculated', type:'info'});
-          });
-          // Regulatory Validity Areas 체크 변경 (다중 선택) → worst 임계 기준으로 Threshold/Reportable 재계산
-          $('#rgAreaChks').on('change', '.jsRgArea', function(){
-            RG_AREAS = $('#rgAreaChks .jsRgArea:checked').map(function(){ return this.value; }).get();
-            renderRG();
-            var abs = RG_AREAS.map(function(c){ return c.split('-')[0]; });
-            tlToast({html: abs.length ? 'Validity Areas — '+abs.join(' · ')+' · thresholds recalculated' : 'No validity area selected', type:'info'});
-          });
         });
-
-        // 원료(HALB·ROH)만 Raw Material Hub 상세 링크 — 완제품(FERT)·포장재(VERP)·화학물질은 제외
-        function matLink(name, cat){
-          return (cat==='HALB' || cat==='ROH') ? '<span class="matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+name+'</span>' : name;
-        }
-
-        // BOM 자식행 부드럽게 접기/펼치기 — tr은 slide가 안 먹어서 td 내용을 .bomFold div로 감싸 slideUp/Down
-        function bomFoldSlide($rows, show){
-          $rows.find('td').each(function(){
-            if(!$(this).children('.bomFold').length) $(this).wrapInner('<div class="bomFold"></div>');
-          });
-          if(show){
-            $rows.show();
-            $rows.find('.bomFold').stop(true, true).slideDown(180);
-          } else {
-            $rows.find('.bomFold').stop(true, true).slideUp(180, function(){
-              $(this).closest('tr').hide();
-            });
-          }
-        }
-
-        // Card 3-A : INPUT Section A
-        function renderRC(){
-          var html = '', total = 0;
-          RC_DATA.forEach(function(r, i){
-            total += r.conc;
-            // src("10040012 Silicone Polymer SiH-500 · SB-200") 파싱: matNo(Code) + 자재 명칭
-            var matNo = (r.src.match(/^\d+/) || [''])[0];
-            var matName = r.src.replace(/^\d+\s+/, '').replace(/\s*·.*$/, '');
-            // 같은 srcId 연속 그룹의 첫 행에만 Material 셀을 rowspan으로 1번 출력
-            var matCell = '';
-            if(i === 0 || RC_DATA[i-1].srcId !== r.srcId){
-              var span = 1;
-              while(i+span < RC_DATA.length && RC_DATA[i+span].srcId === r.srcId) span++;
-              matCell = '<td class="al"'+(span>1?' rowspan="'+span+'"':'')+'><span class="fontM">'+matLink(matName, 'ROH')+'</span><br><span class="font13">'+r.srcId+' · '+matNo+'</span></td>';
-            }
-            html += '<tr>'
-                 +    matCell
-                 +    '<td class="al"><span class="fontM">'+r.name+'</span>'+(r.svhc?' '+rb('bdRed','SVHC'):'')+'<br><span class="font13">'+r.cas+' · '+r.ec+'</span></td>'
-                 +    '<td class="ac">'+sel(ROLE_OPT, roleOf(r.role))+'</td>'
-                 +    '<td class="ac">'+sel(PA_RC, behOf(r.pa))+'</td>'
-                 +    '<td class="ar">'+inp(r.conc.toFixed(2), 'ar', 'jsConc')+'</td>'
-                 +    '<td class="ac">%</td>'
-                 +    '<td class="al"><div class="fLine vCenter">'+inpW(r.lo,'wd45px')+'<span class="ml5 mr5">–</span>'+inpW(r.hi,'wd45px')+'</div></td>'
-                 +    '<td class="al">'+(r.flag === 'SVHC' ? rb('bdRed','SVHC') : (r.flag || '—'))+'</td>'
-                 +    '<td class="ac">'+del()+'</td>'
-                 +  '</tr>';
-          });
-          $('#rcTbody').html(html);
-          setTotal($('#rcTotal'), total);
-        }
-
-        // Card 3-B : INPUT Section B (산출/제품 조성)
-        var PC_PREV = null;   // 직전 렌더의 regime 파생값 스냅샷 — 변경 셀 flip 강조용(초기 렌더 제외)
-        function renderPC(){
-          var reg = regimeOf(PC_REGIME);
-          var html = '', total = 0, changed = 0, snap = [];
-          PC_DATA.forEach(function(r, i){
-            total += r.conc;
-            var d = pcDerive(r, reg);
-            // regime 변경으로 값이 바뀐 셀만 flipInX 강조 (BOM 트리와 동일 등장 효과)
-            var p = PC_PREV && PC_PREV[i];
-            var aThr = (p && p.thr !== d.thr) ? ' animate__animated animate__flipInX' : '';
-            var aInc = (p && p.inc !== d.inc) ? ' animate__animated animate__flipInX' : '';
-            var aSds = (p && p.sds !== d.sds) ? ' animate__animated animate__flipInX' : '';
-            changed += (aThr?1:0) + (aInc?1:0) + (aSds?1:0);
-            snap.push(d);
-            html += '<tr>'
-                 +    '<td class="al"><span class="fontM">'+r.name+'</span>'+(r.svhc?' '+rb('bdRed','SVHC'):'')+'<br><span class="font13">'+r.cas+' · '+r.ec+'</span></td>'
-                 +    '<td class="ac">'+origBadge(r.origin)+'</td>'
-                 +    '<td class="ar">'+inp(r.conc.toFixed(2), 'ar', 'jsConc')+'</td>'
-                 +    '<td class="ac">%</td>'
-                 +    '<td class="ac">'+sel(CT_OPT, ctOf(r.ct))+'</td>'
-                 +    '<td class="ac'+aThr+'">'+thrBadge(r.conc, d.thr, r.svhc)+'</td>'
-                 +    '<td class="ac'+aInc+'">'+chk(d.inc)+'</td>'
-                 +    '<td class="ac'+aSds+'">'+chk(d.sds)+'</td>'
-                 +    '<td class="ac">'+del()+'</td>'
-                 +  '</tr>';
-          });
-          $('#pcTbody').html(html);
-          setTotal($('#pcTotal'), total);
-          PC_PREV = snap;
-          return changed;   // regime 변경 핸들러에서 토스트 안내용
-        }
-
-        // Card 3-C : Removed / Extracted — 반응 중 제거·휘발되어 최종 산출물에 없는 물질 (읽기 전용)
-        function renderRM(){
-          var html = '', total = 0;
-          RM_DATA.forEach(function(r){
-            total += r.conc;
-            html += '<tr>'
-                 +    '<td class="al fontM">'+r.name+'</td>'
-                 +    '<td class="al font13">'+r.cas+'</td>'
-                 +    '<td class="ar">'+r.conc.toFixed(2)+'%</td>'
-                 +    '<td class="al">'+r.reason+'</td>'
-                 +  '</tr>';
-          });
-          $('#rmTbody').html(html);
-          $('#rmTotal').text(total.toFixed(2)+'%');
-        }
-
-        // ── Card 1-B : Product Properties (Physico-chemical · SDS §9) ──
-        // 제품 레벨 물성 1세트(item_id 기준) — 편집형. std=SDS §9 표준 항목명(완성도 매칭 키)
-        var PROP_BASIS = ['MEASURED','ESTIMATED','CALCULATED'];
-        var USEDCLS = {'§9':'bdBlue', 'Class':'bdGreen', 'DG':'bdOrange'};   // Used in 배지색
-        var PROP_DATA = [
-          {std:'Physical state',     val:'Paste',              unit:'',      basis:'MEASURED',   method:'visual',   src:'Lab',         used:['§9'],              from:'2026-05-20'},
-          {std:'Appearance / Color', val:'White, translucent', unit:'',      basis:'MEASURED',   method:'visual',   src:'Lab',         used:['§9'],              from:'2026-05-20'},
-          {std:'Odor',               val:'Slight',             unit:'',      basis:'MEASURED',   method:'',         src:'Lab',         used:['§9'],              from:'2026-05-20'},
-          {std:'Odor threshold',     val:'Not determined',     unit:'',      basis:'ESTIMATED',  method:'',         src:'—',           used:['§9'],              from:''},
-          {std:'pH',                 val:'7.0',                unit:'',      basis:'MEASURED',   method:'ISO 4316', src:'Test report', used:['§9'],              from:'2026-05-20'},
-          {std:'Flash point',        val:'>100',               unit:'°C',    basis:'MEASURED',   method:'ISO 2719', src:'Test report', used:['§9','Class','DG'], from:'2026-05-20'},
-          {std:'Boiling point',      val:'>200',               unit:'°C',    basis:'ESTIMATED',  method:'',         src:'Literature',  used:['§9','DG'],         from:'2026-05-20'},
-          {std:'Density (25°C)',     val:'1.05',               unit:'g/cm³', basis:'MEASURED',   method:'ISO 1183', src:'Test report', used:['§9','DG'],         from:'2026-05-20'},
-          {std:'Viscosity (25°C)',   val:'50,000',             unit:'mPa·s', basis:'MEASURED',   method:'ISO 3219', src:'Test report', used:['§9','DG'],         from:'2026-05-20'},
-          {std:'Vapor pressure',     val:'<0.1',               unit:'kPa',   basis:'ESTIMATED',  method:'',         src:'Literature',  used:['§9'],              from:'2026-05-20'},
-          {std:'Water solubility',   val:'Insoluble',          unit:'',      basis:'MEASURED',   method:'OECD 105', src:'Test report', used:['§9','Class'],      from:'2026-05-20'},
-          {std:'Log Kow',            val:'N/A (polymer)',      unit:'',      basis:'CALCULATED', method:'',         src:'—',           used:['§9'],              from:''}
-        ];
-        // Used in 배지 — 한 줄 유지(nowrap 셀), 마지막 배지 뒤 여백 없게 공백 join
-        function propUsed(used){
-          return (used && used.length)
-            ? used.map(function(u){ return '<span class="roundBox '+(USEDCLS[u]||'bdGray')+'">'+u+'</span>'; }).join(' ')
-            : '—';
-        }
-        function renderProps(){
-          var html = '';
-          PROP_DATA.forEach(function(r, i){
-            html += '<tr data-i="'+i+'">'
-                 +    '<td class="al">'+inp(r.std, 'al', 'jsPropName')+'</td>'
-                 +    '<td class="al">'+inp(r.val, 'al', 'jsPropVal')+'</td>'
-                 +    '<td class="ac">'+inp(r.unit||'', 'ac')+'</td>'
-                 +    '<td class="ac">'+sel(PROP_BASIS, r.basis)+'</td>'
-                 +    '<td class="al">'+inp(r.method||'', 'al')+'</td>'
-                 +    '<td class="al">'+inp(r.src||'', 'al')+'</td>'
-                 +    '<td class="ac nowrap">'+propUsed(r.used)+'</td>'
-                 +    '<td class="ac">'+inp(r.from||'', 'ac')+'</td>'
-                 +    '<td class="ac"><a href="javascript:;" class="jsPropDel"><i class="material-symbols-outlined tiny">close</i></a></td>'
-                 +  '</tr>';
-          });
-          $('#propTbody').html(html);
-        }
-        function addPropRow(){
-          PROP_DATA.push({std:'', val:'', unit:'', basis:'MEASURED', method:'', src:'', used:[], from:''});
-          renderProps();
-        }
-
-        // Card 3 : Reaction Conditions 표 (투입원료별 반응 후 잔존 여부) — 읽기 전용 요약
-        function renderRxnCond(){
-          var html = '';
-          RXN_COND.forEach(function(r, i){
-            var matNo = (r.src.match(/^\d+/) || [''])[0];
-            var matName = r.src.replace(/^\d+\s+/, '').replace(/\s*·.*$/, '');
-            // 같은 srcId 연속 그룹의 첫 행에만 Material 셀(rowspan)
-            var matCell = '';
-            if(i === 0 || RXN_COND[i-1].srcId !== r.srcId){
-              var span = 1;
-              while(i+span < RXN_COND.length && RXN_COND[i+span].srcId === r.srcId) span++;
-              matCell = '<td class="al"'+(span>1?' rowspan="'+span+'"':'')+'><span class="fontM">'+matLink(matName, 'ROH')+'</span><br><span class="font13">'+r.srcId+' · '+matNo+'</span></td>';
-            }
-            html += '<tr>'
-                 +    matCell
-                 +    '<td class="al"><span class="fontM">'+r.name+'</span><br><span class="font13">'+r.cas+' · '+r.ec+'</span></td>'
-                 +    '<td class="ac">'+r.pa+'</td>'
-                 +    '<td class="ar">'+r.conc.toFixed(2)+'%</td>'
-                 +    '<td class="al">'+r.res+' – '+r.resTxt+'</td>'
-                 +  '</tr>';
-          });
-          $('#rxnCondTbody').html(html);
-        }
-
-        // Edit Reaction Conditions 모달 — 반응 생성물 표(편집형)
-        function renderRxnProd(){
-          var html = '';
-          RXN_PROD.forEach(function(r){
-            html += '<tr>'
-                 +    '<td class="al">'+inp(r.name, 'al')+'</td>'
-                 +    '<td class="al">'+inp(r.cas, 'al')+'</td>'
-                 +    '<td class="ar">'+inp(r.yld, 'ar')+'</td>'
-                 +    '<td class="al">'+inp(r.note, 'al')+'</td>'
-                 +    '<td class="ac">'+del()+'</td>'
-                 +  '</tr>';
-          });
-          $('#rxnProdTbody').html(html);
-        }
-        function addRxnProdRow(){
-          var $tr = $('<tr>'
-            + '<td class="al">'+inp('', 'al')+'</td>'
-            + '<td class="al">'+inp('', 'al')+'</td>'
-            + '<td class="ar">'+inp('', 'ar')+'</td>'
-            + '<td class="al">'+inp('', 'al')+'</td>'
-            + '<td class="ac">'+del()+'</td>'
-            + '</tr>');
-          $('#rxnProdTbody').append($tr);
-        }
-
-        // Section A/B 빈 행 추가 (render 행과 동일 구조)
-        function addRCRow(){
-          var $tr = $('<tr>'
-            + '<td class="al">'+inp('', 'al')+'</td>'
-            + subCell(true)
-            + '<td class="ac">'+sel(ROLE_OPT, 'Constituent')+'</td>'
-            + '<td class="ac">'+sel(PA_RC, 'Blend')+'</td>'
-            + '<td class="ar">'+inp('0.00', 'ar', 'jsConc')+'</td>'
-            + '<td class="ac">%</td>'
-            + '<td class="al"><div class="fLine vCenter">'+inpW('','wd45px')+'<span class="ml5 mr5">–</span>'+inpW('','wd45px')+'</div></td>'
-            + '<td class="al">'+inp('', 'al')+'</td>'
-            + '<td class="ac">'+del()+'</td>'
-            + '</tr>');
-          $('#rcTbody').append($tr);
-          initSubSearch($tr);
-          recalcTableTotal($('#rcTbody').closest('table'));
-        }
-        function addPCRow(){
-          var $tr = $('<tr>'
-            + subCell(false)
-            + '<td class="ac">—</td>'
-            + '<td class="ar">'+inp('0.00', 'ar', 'jsConc')+'</td>'
-            + '<td class="ac">%</td>'
-            + '<td class="ac">'+sel(CT_OPT, 'Constituent')+'</td>'
-            + '<td class="ac">—</td>'
-            + '<td class="ac">'+chk(false)+'</td>'
-            + '<td class="ac">'+chk(false)+'</td>'
-            + '<td class="ac">'+del()+'</td>'
-            + '</tr>');
-          $('#pcTbody').append($tr);
-          initSubSearch($tr);
-          recalcTableTotal($('#pcTbody').closest('table'));
-        }
-
-        // ITEM 빈 행 추가 (Substance/CAS/EC + Conc/Range/GHS/Threshold)
-        function addRFRow(){
-          var $tr = $('<tr>'
-            + subCell(true)
-            + '<td class="ar">'+inp('0.00', 'ar', 'jsConc')+'</td>'
-            + '<td class="ac">%</td>'
-            + '<td class="ar">'+inp('')+'</td>'
-            + '<td class="ar">'+inp('')+'</td>'
-            + '<td class="al">'+inp('', 'al')+'</td>'
-            + '<td class="ac">'+inp('', 'ac')+'</td>'
-            + '<td class="ac">'+del()+'</td>'
-            + '</tr>');
-          $('#rfTbody').append($tr);
-          initSubSearch($tr);
-        }
-
-        // Regulatory 빈 행 추가 (Substance/CAS/EC + Legal Conc/REACH/SVT — Threshold·Reportable·worst는 저장 시 파생)
-        function addRGRow(){
-          var $tr = $('<tr>'
-            + subCell(true)
-            + '<td class="al"><div class="fLine vCenter">'+inp('0.00', 'ar', 'jsConc')+'<span class="ml5 font13">%</span></div></td>'
-            + '<td class="ac">—</td>'
-            + '<td class="ac">—</td>'
-            + '<td class="ac">'+inp('', 'al')+'</td>'
-            + '<td class="ac">'+sel(['Y','N'], 'Y')+'</td>'
-            + '<td class="ar">—</td>'
-            + '<td class="ac">'+del()+'</td>'
-            + '</tr>');
-          $('#rgTbody').append($tr);
-          initSubSearch($tr);
-        }
-
-        // Card 4 : ITEM — Threshold는 선택 관할(RF_REGIME) 임계값으로 파생(SVHC 물질은 svhcThr)
-        // 물질 행 클릭 → 아래 상세(Substance Detail) 행 폴딩 (BOM 트리 npdi-fold + bomFoldSlide 재사용)
-        function renderRF(){
-          var reg = regimeOf(RF_REGIME);
-          var html = '';
-          RF_DATA.forEach(function(r, i){
-            var thr = (/SVHC/i.test(r.ghs) ? reg.svhcThr : reg.genThr) + '%';
-            html += '<tr class="rfMain" data-i="'+i+'">'
-                 +    '<td class="al cPointer"><span class="npdi-fold">▶</span><span class="fontM">'+r.name+'</span><br><span class="font13">'+r.cas+' · '+r.ec+'</span></td>'
-                 +    '<td class="ar">'+inp(r.conc.toFixed(2), 'ar', 'jsConc')+'</td>'
-                 +    '<td class="ac">%</td>'
-                 +    '<td class="ar">'+inp(r.lo)+'</td>'
-                 +    '<td class="ar">'+inp(r.hi)+'</td>'
-                 +    '<td class="al">'+r.ghs+'</td>'
-                 +    '<td class="ac">'+thr+'</td>'
-                 +    '<td class="ac">'+del()+'</td>'
-                 +  '</tr>';
-            // 상세 행 — Basic Data와 동일한 borderBox + inputArea 패턴 (colspan 전체)
-            var d = r.d || {};
-            html += '<tr class="rfDetailRow" data-detail="'+i+'">'
-                 +    '<td colspan="8" class="al">'
-                 +      '<div class="borderBox mg10">'
-                 +        '<div class="fontM">Substance Detail</div>'
-                 +        '<div class="inputArea">'
-                 +          '<div class="row">'
-                 +            '<div class="col s2 ar pl0">Substance Type</div><div class="col s4 val">'+(d.type||'—')+'</div>'
-                 +            '<div class="col s2 ar pl0">CAS / EC</div><div class="col s4 val">'+r.cas+' / '+r.ec+'</div>'
-                 +          '</div>'
-                 +          '<div class="row">'
-                 +            '<div class="col s2 ar pl0">Alternate Names / INCI</div><div class="col s4 val">'+(d.alt||'—')+'</div>'
-                 +            '<div class="col s2 ar pl0">REACH Reg. No</div><div class="col s4 val">'+(d.reach||'—')+'</div>'
-                 +          '</div>'
-                 +          '<div class="row">'
-                 +            '<div class="col s2 ar pl0">MW (Polymer)</div><div class="col s4 val">'+(d.mw||'—')+'</div>'
-                 +            '<div class="col s2 ar pl0">Alt CAS (Regulatory)</div><div class="col s4 val">'+(d.altCas||'—')+'</div>'
-                 +          '</div>'
-                 +          '<div class="row">'
-                 +            '<div class="col s2 ar pl0">Attributes</div><div class="col s10 val">'+(d.attrs||'—')+'</div>'
-                 +          '</div>'
-                 +        '</div>'
-                 +      '</div>'
-                 +    '</td>'
-                 +  '</tr>';
-          });
-          $('#rfTbody').html(html);
-          $('#rfTbody tr.rfDetailRow').hide();   // 상세 행은 접힌 상태로 시작
-        }
-
-        // Card 5 : Regulatory (LEGAL)
-        // REACH Registration — 평문 표시 (SVHC만 빨간 글자로 경고)
-        function reachBadge(txt){
-          if(/svhc/i.test(txt))   return '<span class="red-text">'+txt+'</span>';
-          if(/exempt/i.test(txt)) return '<span class="grey-text">'+txt+'</span>';
-          return txt;
-        }
-        // 선택된 Validity Areas 중 최저(=worst) 임계값 — 다중 선택 시 보수적 기준 적용
-        function rgThr(svhc){
-          var regs = RG_AREAS.length ? RG_AREAS : [REGIMES[0].code];
-          return Math.min.apply(null, regs.map(function(c){ var g = regimeOf(c); return svhc ? g.svhcThr : g.genThr; }));
-        }
-        // 선택된 Validity Areas 중 최대 SVT 마진 계수 — 지역 추가될수록 worst-case 농도 상승(단조 증가)
-        function rgSvtF(){
-          var regs = RG_AREAS.length ? RG_AREAS : [REGIMES[0].code];
-          return Math.max.apply(null, regs.map(function(c){ return regimeOf(c).svtF || 1; }));
-        }
-        var RG_PREV_F = null;   // 직전 렌더의 svtF — worst 셀 변경 시 flip 강조용
-        function renderRG(){
-          // Threshold 헤더 표기: 단일 지역=약어, 복수=worst (짧게 — 헤더 줄바꿈 방지)
-          var lbl = RG_AREAS.length === 1 ? '('+RG_AREAS[0].split('-')[0]+')' : (RG_AREAS.length ? '(worst)' : '');
-          $('#rgThrArea').text(lbl);
-          var f = rgSvtF();
-          var fChg = RG_PREV_F !== null && RG_PREV_F !== f;   // 계수 변경 시 worst 셀 flip 강조
-          var aW = fChg ? ' animate__animated animate__flipInX' : '';
-          RG_PREV_F = f;
-          var html = '';
-          RG_DATA.forEach(function(r){
-            var thr = rgThr(r.svhc);
-            var thrCell = thr+'%' + (r.svhc ? '<br><span class="font13 red-text">SVHC '+thr+'%</span>' : '');
-            var report = r.exempt ? rb('bdBlue','Exempt')
-                       : (r.conc >= thr ? rb('bdGreen','✓ Reportable') : rb('bdGray','&lt; Threshold'));
-            var worst = r.exempt ? '—'
-                      : '<span class="orange-text fontM">'+(r.conc * f).toFixed(2)+' %</span>';
-            html += '<tr>'
-                 +    '<td class="al"><span class="fontM">'+r.name+'</span><br><span class="font13">'+r.cas+' · '+r.ec+'</span></td>'
-                 +    '<td class="al"><div class="fLine vCenter">'+inp(r.conc.toFixed(2), 'ar', 'jsConc')+'<span class="ml5 font13">%</span></div></td>'
-                 +    '<td class="ac">'+thrCell+'</td>'
-                 +    '<td class="ac">'+report+'</td>'
-                 +    '<td class="ac">'+reachBadge(r.reach)+'</td>'
-                 +    '<td class="ac">'+(r.svt==='Y'?'✓ SVT':'—')+'</td>'
-                 +    '<td class="ar'+aW+'">'+worst+'</td>'
-                 +    '<td class="ac">'+del()+'</td>'
-                 +  '</tr>';
-          });
-          $('#rgTbody').html(html);
-        }
-
-        // ── Composition Compare 모달 — 비교 대상 3종 지원 ──
-        //  ① 같은 Item의 이전 Version / 다른 Variant  ② Sub-type 간(INPUT vs ITEM 등)  ③ 다른 Item(유사 추천 + 수동 조회)
-        //  양쪽(Ref/Tgt) 각각 Item → Variant/Ver → Sub-type 선택. 패널 타이틀에 식별 정보([MERP] Item · Variant Ver · Sub-type) 표시
-        var CMP_CT = ['Constituent','Impurity','Additive','Byproduct','Residual','Rxn Product'];
-        var CMP_SUBCLS = {INPUT:'bdBlue', ITEM:'bdGreen', LEGAL:'bdOrange'};   // Sub-type 식별 배지색
-
-        // 비교 가능 Item 마스터 — sim=현재 Item(E14P60K) 대비 유사도(추천 정렬·표시용, null=자기 자신)
-        var CMP_ITEMS = [
-          {merp:'087962', id:'E14P60K', name:'ELEMENT14 PDMS 60K (Polydimethylsiloxane 60,000 cSt)', sim:null,
-           variants:[{code:'BASE', vers:['v1.1','v1.0']},{code:'ALT_BOM_2', vers:['v1.0']},{code:'ALT_SUPPLIER_B', vers:['v1.0']}]},
-          {merp:'092232', id:'E14P30KP', name:'ELEMENT14 PDMS 30K-P', sim:82,
-           variants:[{code:'BASE', vers:['v2.0','v1.2']}]},
-          {merp:'087953', id:'E14P125K', name:'ELEMENT14 PDMS 12.5K', sim:78,
-           variants:[{code:'BASE', vers:['v1.0']},{code:'ALT_BOM_1', vers:['v1.0']}]},
-          {merp:'086702', id:'E14P5A', name:'ELEMENT14 PDMS 5-A', sim:64,
-           variants:[{code:'BASE', vers:['v1.3','v1.2']}]}
-        ];
-        function cmpItemOf(id){ return CMP_ITEMS.find(function(x){ return x.id===id; }) || CMP_ITEMS[0]; }
-
-        // 타 Item의 Sub-type 공통 기준 조성(목업)
-        var CMP_BASE = {
-          'E14P30KP': [
-            {name:'Polydimethylsiloxane (PDMS)',          cas:'9016-00-6',   ct:'Constituent', conc:65.00},
-            {name:'Trimethylsiloxy-terminated PDMS',      cas:'63148-62-9',  ct:'Constituent', conc:12.00},
-            {name:'Precipitated silica',                  cas:'112926-00-8', ct:'Constituent', conc:18.00},
-            {name:'Methyltriacetoxysilane crosslinker',   cas:'4253-34-3',   ct:'Additive',    conc:3.50},
-            {name:'Dibutyltin diacetate catalyst',        cas:'1067-33-0',   ct:'Impurity',    conc:0.50}
-          ],
-          'E14P125K': [
-            {name:'Polymethylhydrosiloxane',              cas:'63148-57-2',  ct:'Constituent', conc:55.20},
-            {name:'Fumed silica, dimethylsilyl-treated',  cas:'68611-44-9',  ct:'Constituent', conc:14.00},
-            {name:'Vinyltrimethoxysilane',                cas:'2768-02-7',   ct:'Additive',    conc:8.30},
-            {name:'Adhesion Promoter AP-30',              cas:'919-30-2',    ct:'Additive',    conc:1.50},
-            {name:'Calcium carbonate',                    cas:'471-34-1',    ct:'Constituent', conc:9.00}
-          ],
-          'E14P5A': [
-            {name:'Polydimethylsiloxane (PDMS)',          cas:'9016-00-6',   ct:'Constituent', conc:78.00},
-            {name:'Fumed silica, dimethylsilyl-treated',  cas:'68611-44-9',  ct:'Constituent', conc:8.00},
-            {name:'Pt-divinyltetramethyldisiloxane complex', cas:'68478-92-2', ct:'Additive',  conc:0.05},
-            {name:'Dimethylsiloxane cyclic oligomers (D4/D5)', cas:'541-02-6', ct:'Impurity',  conc:1.20}
-          ]
-        };
-        // Sub-type별 기준 조성 — 현재 Item(E14P60K)은 카드 데이터(INPUT=Section B / ITEM / LEGAL) 재사용
-        function ctByCas(cas){ var p = PC_DATA.find(function(x){ return x.cas===cas; }); return p ? ctOf(p.ct) : 'Constituent'; }
-        function cmpBaseRows(itemId, sub){
-          if(itemId === 'E14P60K'){
-            if(sub === 'ITEM')  return RF_DATA.map(function(r){ return {name:r.name, cas:r.cas, ct:ctByCas(r.cas), conc:r.conc}; });
-            if(sub === 'LEGAL') return RG_DATA.map(function(r){ return {name:r.name, cas:r.cas, ct:ctByCas(r.cas), conc:r.conc}; });
-            return PC_DATA.map(function(r){ return {name:r.name, cas:r.cas, ct:ctOf(r.ct), conc:r.conc}; });
-          }
-          return CMP_BASE[itemId] || [];
-        }
-        // 선택 조합의 조성 행 — 최신 BASE 그대로, 그 외(이전 Ver·다른 Variant)는 결정론적 편차 파생(목업).
-        // 이전 버전은 마지막 물질 1종이 없던 시점으로 표현(행 수 차이)
-        function cmpRows(sel){
-          var it = cmpItemOf(sel.item);
-          var rows = cmpBaseRows(sel.item, sel.sub).map(function(r){ return {name:r.name, cas:r.cas, ct:r.ct, conc:r.conc}; });
-          var v = it.variants.find(function(x){ return x.code===sel.variant; }) || it.variants[0];
-          if(sel.variant === it.variants[0].code && sel.ver === it.variants[0].vers[0]) return rows;   // 최신 BASE = 원본
-          if(sel.ver !== v.vers[0] && rows.length > 1) rows = rows.slice(0, -1);
-          var h = 0, key = sel.item + sel.variant + sel.ver + sel.sub;
-          for(var i=0;i<key.length;i++) h = (h*31 + key.charCodeAt(i)) % 997;
-          rows.forEach(function(r, i){
-            r.conc = Math.max(0.01, r.conc * (1 + (((h + i*13) % 9) - 4) / 100));   // ±4% 편차
-          });
-          return rows;
-        }
-
-        // 비교 선택 상태 — Target은 현재 열람 중인 Item 고정(자기 버전/Variant/Sub-type은 변경 가능)
-        var CMP_SEL = {
-          ref: {item:'E14P30KP', variant:'BASE', ver:'v2.0', sub:'ITEM'},
-          tgt: {item:'E14P60K', variant:'BASE', ver:'v1.1', sub:'ITEM'}
-        };
-        function cmpEl(side, part){ return $('#cmp'+(side==='ref'?'Ref':'Tgt')+part); }
-        // Variant/Ver 셀렉트 채우기 — Item 선택에 종속. 유효하지 않은 조합은 첫 옵션으로 보정
-        function fillCmpSelectors(side){
-          var s = CMP_SEL[side], it = cmpItemOf(s.item);
-          var v = it.variants.find(function(x){ return x.code===s.variant; });
-          if(!v){ v = it.variants[0]; s.variant = v.code; }
-          if(v.vers.indexOf(s.ver) < 0) s.ver = v.vers[0];
-          cmpEl(side,'Variant').html(it.variants.map(function(x){
-            return '<option value="'+x.code+'"'+(x.code===s.variant?' selected':'')+'>'+x.code+'</option>';
-          }).join(''));
-          cmpEl(side,'Ver').html(v.vers.map(function(x){
-            return '<option value="'+x+'"'+(x===s.ver?' selected':'')+'>'+x+'</option>';
-          }).join(''));
-          cmpEl(side,'Sub').val(s.sub);
-        }
-        // 패널 타이틀 식별 정보 — [Item Code] · Variant Ver · Sub-type 배지 (+Ref: 유사도·Read Only)
-        function cmpIdentHtml(sel){
-          var it = cmpItemOf(sel.item);
-          return '['+it.id+'] '+sel.variant+' '+sel.ver
-               + ' <span class="roundBox '+CMP_SUBCLS[sel.sub]+' ml5">'+sel.sub+'</span>';
-        }
-        function renderCmpHeads(){
-          var r = CMP_SEL.ref, it = cmpItemOf(r.item);
-          var sim = (r.item !== CMP_SEL.tgt.item && it.sim) ? 'Similarity '+it.sim+'% · ' : '';
-          $('#cmpRefIdent').html('Reference — '+cmpIdentHtml(r)+' <span class="font13">· '+sim+'Read Only</span>');
-          $('#cmpTgtIdent').html('Target — '+cmpIdentHtml(CMP_SEL.tgt));
-        }
-        // 유사 Item 추천 칩 — 유사도 내림차순, 현재 Reference로 선택된 Item은 제외
-        function renderCmpSimChips(){
-          var html = CMP_ITEMS.filter(function(x){ return x.sim && x.id !== CMP_SEL.ref.item; })
-            .sort(function(a,b){ return b.sim - a.sim; })
-            .map(function(x){ return '<a href="javascript:;" class="cmpSimChip" data-id="'+x.id+'">'+x.id+'<span>'+x.sim+'%</span></a>'; })
-            .join('');
-          $('#cmpSimChips').html(html);
-        }
-        // Item 변경(퀵서치 선택·추천 칩) — Variant/Ver 초기화 후 해당 패널 재렌더
-        function setCmpItem(side, id){
-          var s = CMP_SEL[side], it = cmpItemOf(id);
-          s.item = it.id; s.variant = it.variants[0].code; s.ver = it.variants[0].vers[0];
-          if(side === 'ref') $('#cmpRefItem').val('['+it.id+'] '+it.name);
-          fillCmpSelectors(side);
-          if(side === 'ref') renderCmpRef(); else renderCmpTgt();
-          renderCmpSimChips();
-        }
-        // Reference Item 퀵서치 — MERP·코드·이름 아무거나로 검색(포커스 시 전체 목록). 물질 퀵서치와 동일 스킨
-        function initCmpItemSearch(){
-          $('#cmpRefItem').autocomplete({
-            minLength: 0,
-            appendTo: 'body',
-            source: function(req, res){
-              var t = (req.term || '').toLowerCase();
-              res(CMP_ITEMS.filter(function(x){ return (x.merp+' '+x.id+' '+x.name).toLowerCase().indexOf(t) > -1; })
-                .map(function(x){ return {label:'['+x.id+'] '+x.name+(x.sim ? ' — Similarity '+x.sim+'%' : ''), item:x}; }));
-            },
-            focus: function(e){ e.preventDefault(); },
-            select: function(e, ui){ e.preventDefault(); setCmpItem('ref', ui.item.item.id); return false; },
-            create: function(){
-              $(this).autocomplete('widget').addClass('cmpSubMenu');
-              $(this).data('ui-autocomplete')._renderItem = function(ul, item){
-                return $('<li>').append('<a>' + item.label + '</a>').appendTo(ul);
-              };
-            }
-          }).on('focus', function(){ $(this).autocomplete('search', $(this).val()); });
-        }
-
-        // Reference 표 (Read Only) — 현재 선택 조합의 조성 + Conc/Threshold 표기 + 행별 Copy
-        var CMP_REF_ROWS = [];
-        function renderCmpRef(){
-          CMP_REF_ROWS = cmpRows(CMP_SEL.ref);
-          var html = '', total = 0;
-          CMP_REF_ROWS.forEach(function(r, i){
-            total += r.conc;
-            html += '<tr>'
-                 +    '<td class="al"><span class="fontM">'+r.name+'</span><br><span class="font13">'+r.cas+'</span></td>'
-                 +    '<td class="ac">'+r.ct+'</td>'
-                 +    '<td class="ar">'+r.conc.toFixed(2)+'%<br><span class="font13">'+(r.conc >= 1 ? '≥1% ✓' : '&lt;1%')+'</span></td>'
-                 +    '<td class="ac"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsCmpCopy" data-i="'+i+'"><i class="material-symbols-outlined left">east</i>Copy</a></td>'
-                 +  '</tr>';
-          });
-          $('#cmpRefTbody').html(html);
-          $('#cmpRefTotal').text(total.toFixed(2)+'%');
-          renderCmpHeads();
-        }
-        // Target 행 빌더 — Comp.Type 셀렉트 + Conc 입력(jsConc: 공통 TOTAL 재계산)
-        function cmpTgtRow(r){
-          return '<tr>'
-               +   '<td class="al"><span class="fontM">'+r.name+'</span><br><span class="font13">'+r.cas+'</span></td>'
-               +   '<td class="ac">'+sel(CMP_CT, r.ct)+'</td>'
-               +   '<td class="ar">'+inp(r.conc.toFixed(2), 'ar', 'jsConc')+'</td>'
-               +   '<td class="ac">'+del()+'</td>'
-               + '</tr>';
-        }
-        function renderCmpTgt(){
-          var html = '';
-          cmpRows(CMP_SEL.tgt).forEach(function(r){ html += cmpTgtRow(r); });
-          $('#cmpTgtTbody').html(html);
-          recalcTableTotal($('#cmpTgtTbody').closest('table'));
-          renderCmpHeads();
-        }
-        // Reference → Target 복사 (행/전체)
-        function cmpCopy(i){
-          $('#cmpTgtTbody').append(cmpTgtRow(CMP_REF_ROWS[i]));
-          recalcTableTotal($('#cmpTgtTbody').closest('table'));
-        }
-        // Target 빈 물질 추가 — Section 표들과 동일한 subCell 퀵서치 재사용
-        function cmpAddSubstance(){
-          var $tr = $('<tr>'
-            + subCell(false)
-            + '<td class="ac">'+sel(CMP_CT, 'Constituent')+'</td>'
-            + '<td class="ar">'+inp('0.00', 'ar', 'jsConc')+'</td>'
-            + '<td class="ac">'+del()+'</td>'
-            + '</tr>');
-          $('#cmpTgtTbody').append($tr);
-          initSubSearch($tr);
-          recalcTableTotal($('#cmpTgtTbody').closest('table'));
-        }
-    </script>
+</script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body class="popup type2">
@@ -1016,46 +156,35 @@
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_1">
 				<div class="cardTit2"><i class="material-symbols-outlined left">inventory_2</i>Basic Data</div>
 				<div>
+					<!-- 리스트 서머리(참조 Product Context)와 같은 항목 · 값 — 2026-11-30 정리. Rev · Status 는 통합 결재가 갱신(#apRev · #apSub) -->
 					<div class="inputArea">
 						<div class="row">
-							<div class="col s2 ar pl0">Composition ID · Rev</div>
-							<div class="col s10 val">COMP-500-INT-BV0 · <span id="apRev">Rev.04</span></div>
+							<div class="col s2 ar pl0">Compliance Item</div><div class="col s4 val">E14P60K-ITM-087962</div>
+							<div class="col s2 ar pl0">Material</div><div class="col s4 val">087962</div>
 						</div>
 						<div class="row">
-							<div class="col s2 ar pl0">Item Code / ID</div>
-							<div class="col s10 val">E14P60K · E14P60K-ITM-087962</div>
+							<div class="col s2 ar pl0">Composition / Variant</div><div class="col s4 val">CMP-087962 / BASE · <span id="apRev">Rev.04</span></div>
+							<div class="col s2 ar pl0">Status</div><div class="col s4 val"><div class="fLine vCenter"><span class="roundBox bdGreen" id="apSub">Active</span></div></div>
 						</div>
 						<div class="row">
-							<div class="col s2 ar pl0">Process · BU</div>
-							<div class="col s10 val">WITH_REACTION · Advanced Sealants</div>
+							<div class="col s2 ar pl0">Manufacturing Sites</div><div class="col s4 val">LV01 · WTFD · TG01</div>
+							<div class="col s2 ar pl0">Process</div><div class="col s4 val">Reaction involved</div>
 						</div>
 						<div class="row">
-							<div class="col s2 ar pl0">Product Group</div>
-							<div class="col s10 val">Room Temp Vulcanizing</div>
+							<div class="col s2 ar pl0">Business Unit</div><div class="col s4 val">Silicone Fluids</div>
+							<div class="col s2 ar pl0">Product Group</div><div class="col s4 val">Silicone Fluids</div>
 						</div>
 						<div class="row">
-							<div class="col s2 ar pl0">ERP Plant</div>
-							<div class="col s10 val">1200 (Leverkusen)</div>
+							<div class="col s2 ar pl0">Sector of Use</div><div class="col s4 val">Industrial / Personal Care</div>
+							<div class="col s2 ar pl0">Commercial · Trigger</div><div class="col s4 val">Y · SDS</div>
 						</div>
 						<div class="row">
-							<div class="col s2 ar pl0">BOM Version · Sync</div>
-							<div class="col s10 val">v3.2 (MERP) · 2026-04-28 09:14</div>
+							<div class="col s2 ar pl0">Relabel names</div><div class="col s4 val">ELEMENT14* PDMS 60K/SDR</div>
+							<div class="col s2 ar pl0">INCI (component-based)</div><div class="col s4 val">Dimethicone (Polydimethylsiloxane)</div>
 						</div>
 						<div class="row">
-							<div class="col s2 ar pl0">Variants</div>
-							<div class="col s10 val">BASE(Default) · ALT_BOM_2 · ALT_SUPPLIER_B</div>
-						</div>
-						<div class="row">
-							<div class="col s2 ar pl0">PS Owner</div>
-							<div class="col s10 val">R. Wijnands</div>
-						</div>
-						<div class="row">
-							<div class="col s2 ar pl0">Created / Modified</div>
-							<div class="col s10 val">R.Wijnands 2026-03-12 / 04-28</div>
-						</div>
-						<div class="row">
-							<div class="col s2 ar pl0">Status</div>
-							<div class="col s10 val"><div class="fLine vCenter"><span class="roundBox bdGreen" id="apSub">Active</span></div></div>
+							<div class="col s2 ar pl0">PS Owner</div><div class="col s4 val">R. Wijnands</div>
+							<div class="col s2 ar pl0">Last updated</div><div class="col s4 val">2026-06-16</div>
 						</div>
 					</div>
 				</div>
@@ -1206,10 +335,7 @@
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Monomer Composition / Polymer Breakdown <i class="material-icons helpTooltip" data-tip="Technology authoring in COMPASS — Precursor and Monomer / REACH Composition, Current / Simulated / Update. The Precursor Update total must be ≥ 100%; the Monomer Update total may be any value ≥ 0. The simulation method and the REACH Component Type master are TBD with the client.">help</i></div>
-				</div>
-				<div class="fLine vCenter mt10 ml10 mr10 mnSelRow">
-					<div class="fLine vCenter"><span class="grey-text mr10">Source Composition BOM</span><span class="fontM" id="mnSrc"></span></div>
-					<div class="fLine vCenter" id="mnBar"></div>
+					<div class="fLine vCenter mr10" id="mnBar"></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table id="mnMx"><thead></thead><tbody></tbody></table>
@@ -1227,7 +353,7 @@
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table>
-						<thead><tr><th class="ac">Key</th><th class="al">Required</th><th class="al">Property Type</th><th class="al">Value</th><th class="al">Unit</th><th class="al">Basis</th><th class="al">Condition</th><th class="al">Method</th><th class="al">Source Ref</th><th class="al">Batch</th><th class="al">Status</th><th class="ac"></th></tr></thead>
+						<thead><tr><th class="ac"><span data-tip="Applied value (Key) — the value sent downstream (SDS). Auto-selected MEASURED &gt; CALCULATED &gt; ESTIMATED when several records exist">Key</span></th><th class="al">Required</th><th class="al">Property Type</th><th class="al">Value</th><th class="al">Unit</th><th class="al">Basis</th><th class="al">Condition</th><th class="al">Method</th><th class="al">Source Ref</th><th class="al">Batch</th><th class="al">Status</th><th class="ac"></th></tr></thead>
 						<tbody id="prTbody"></tbody>
 					</table>
 				</div>
@@ -1251,14 +377,10 @@
 				</div>
 
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Update Request <i class="material-icons helpTooltip" data-tip="All open changes of this Composition go through one approval. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed → Properties committed. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
+					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="All open changes of this Composition go through one approval. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed → Properties committed. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
 					<div class="fLine vCenter mr10" id="apBar"></div>
 				</div>
 				<div class="font13 mt10 ml10" id="apNote"></div>
-
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Approval Status</div>
-				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table>
 						<colgroup><col style="width:auto;"><col style="width:30%;"><col style="width:140px;"><col style="width:130px;"></colgroup>
@@ -1526,6 +648,41 @@
 				<table>
 					<thead><tr><th class="al">Changed Manufacturing Context</th><th class="al">Resolved Composition BOM</th><th class="al">Scope</th><th class="al">Change Classification</th><th class="ac">Impact Decision</th><th class="ac"></th></tr></thead>
 					<tbody id="refMocTbody"></tbody>
+				</table>
+			</div>
+		</div>
+	</article>
+
+	<!-- BOM — 원료 조성 정보 (Composition ID 링크, MERP 에서 받은 읽기 전용 데이터 · 항목은 임시) -->
+	<article id="bwIngModal" class="modal" style="width:880px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5 class="fLine vCenter">Ingredient Composition — <span class="ml5" id="bwIngTit"></span><i class="material-icons helpTooltip" data-tip="Read-only raw-material master and composition received from MERP. Fields are a placeholder until the MERP interface is defined.">help</i></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row"><div class="col s2 ar pl0">Material</div><div class="col s10 val" id="bwIngMat"></div></div>
+				<div class="row">
+					<div class="col s2 ar pl0">Material Type</div><div class="col s4 val" id="bwIngType"></div>
+					<div class="col s2 ar pl0">Supplier</div><div class="col s4 val" id="bwIngSup"></div>
+				</div>
+				<div class="row">
+					<div class="col s2 ar pl0">Composition</div><div class="col s4 val"><div class="fLine vCenter" id="bwIngVer"></div></div>
+					<div class="col s2 ar pl0">MERP Sync</div><div class="col s4 val" id="bwIngSync"></div>
+				</div>
+			</div>
+			<div class="cardSubTitArea mt20"><div class="cardSubTit">Substance Composition</div></div>
+			<div class="fixedTable hBorderTable vMiddle mt10">
+				<table><colgroup><col style="width:auto;"><col style="width:16%;"><col style="width:16%;"><col style="width:18%;"></colgroup>
+					<thead><tr><th class="al">Substance / CAS · EC</th><th class="ar">Typical %</th><th class="ar">Upper %</th><th class="al">Reaction Role</th></tr></thead>
+					<tbody id="bwIngSubs"></tbody>
+				</table>
+			</div>
+			<div class="cardSubTitArea mt20"><div class="cardSubTit">Used in this Composition</div></div>
+			<div class="fixedTable hBorderTable vMiddle mt10">
+				<table><colgroup><col style="width:auto;"><col style="width:22%;"><col style="width:22%;"><col style="width:22%;"></colgroup>
+					<thead><tr><th class="al">Plant</th><th class="ar">MFG BOM %</th><th class="ar">Active CBOM %</th><th class="al">Ingredient Type</th></tr></thead>
+					<tbody id="bwIngUse"></tbody>
 				</table>
 			</div>
 		</div>

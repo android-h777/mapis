@@ -351,6 +351,40 @@ function bwPruneAdded(){
   });
 }
 
+// ── 원료 조성 정보 (Composition ID 링크) — MERP 에서 받은 원료 마스터 · 조성을 읽기 전용 모달로 ──
+//   실제 개발: MERP 인터페이스로 받아 이 모달에 채움. 지금 항목 · 값은 임시(hoo "내용은 적당히") — 성분은 Input 카드의 IN_SUBS 와 같은 값
+var BW_ING_MERP = {
+  '005786':  {mtype:'ROH · Purchased', supplier:'Dow Silicones',       ver:'v3', st:'Released', sync:'2026-04-28 09:14'},
+  'SUB-D5':  {mtype:'ROH · Purchased', supplier:'Wacker Chemie',       ver:'v2', st:'Released', sync:'2026-04-28 09:14'},
+  '079840':  {mtype:'ROH · Purchased', supplier:'Evonik',              ver:'v1', st:'Released', sync:'2026-03-02 11:40'},
+  '006532':  {mtype:'HALB · Internal', supplier:'— (internal)',        ver:'v4', st:'Released', sync:'2026-04-28 09:14'},
+  '005816':  {mtype:'ROH · Purchased', supplier:'Gelest',              ver:'v2', st:'Released', sync:'2026-02-11 08:05'},
+  '079974':  {mtype:'HALB · Internal', supplier:'— (internal)',        ver:'v5', st:'Released', sync:'2026-04-28 09:14'},
+  '091650':  {mtype:'ROH · Purchased', supplier:'Momentive Japan',     ver:'v1', st:'Released', sync:'2026-01-19 15:22'},
+  'ADD-SA2': {mtype:'ROH · Purchased', supplier:'Shin-Etsu',           ver:'v1', st:'In Review', sync:'2026-05-07 10:31'}
+};
+function bwIngOpen(cid){
+  var ing = bwIng(cid), m = BW_ING_MERP[cid] || {mtype:'—', supplier:'—', ver:'—', st:'—', sync:'—'};
+  var subs = (typeof IN_SUBS !== 'undefined' && IN_SUBS[cid]) || [];
+  $('#bwIngTit').text(ing.comp);
+  $('#bwIngMat').text(cid+' · '+ing.name);
+  $('#bwIngType').text(m.mtype); $('#bwIngSup').text(m.supplier);
+  $('#bwIngVer').html('<span>'+m.ver+'</span><span class="roundBox '+(m.st === 'Released' ? 'bdGreen' : 'bdBlue')+' ml10">'+m.st+'</span>');
+  $('#bwIngSync').text(m.sync);
+  var tf = 0, tu = 0;
+  $('#bwIngSubs').html(subs.length ? subs.map(function(x){
+    var f = x.frac * 100, u = (x.uf != null ? x.uf : x.frac) * 100; tf += f; tu += u;
+    return '<tr><td class="al nowrap"><span class="fontM">'+x.name+'</span>'+(x.svhc ? '<span class="roundBox bdRed ml5">SVHC</span>' : '')+'<div class="font13 grey-text">'+x.cas+' · '+x.ec+'</div></td>'
+         + '<td class="ar">'+f.toFixed(2)+'</td><td class="ar">'+u.toFixed(2)+'</td><td class="al">'+(x.rr ? x.rr.charAt(0)+x.rr.slice(1).toLowerCase() : '—')+'</td></tr>';
+  }).join('') + '<tr class="fontB"><td class="al fontB">TOTAL</td><td class="ar fontB">'+tf.toFixed(2)+'</td><td class="ar fontB">'+tu.toFixed(2)+'</td><td></td></tr>'
+                           : '<tr><td colspan="4" class="ac grey-text">No substance composition received from MERP</td></tr>');
+  $('#bwIngUse').html(BW_CTX.map(function(c){
+    var mf = ing.mfg[c.key], cb = ing.cb[c.key] || {};
+    return '<tr><td class="al">'+c.key+'</td><td class="ar">'+(mf == null ? '—' : mf.toFixed(4))+'</td><td class="ar">'+(cb.val == null ? '—' : cb.val.toFixed(4))+'</td><td class="al">'+(cb.val == null ? '—' : cb.type)+'</td></tr>';
+  }).join(''));
+  $('#bwIngModal').modal('open');
+}
+
 function bwRender(){ bwPruneAdded(); bwRenderSel(); bwRenderAddBtn(); bwRenderMx(); if(typeof inRender === 'function') inRender(); else apRender(); }   // CBOM 이 바뀌면 Input 도 다시 (Input 이 끝에 통합 결재를 다시 그림)
 
 $(function(){
@@ -386,9 +420,7 @@ $(function(){
     d.lines[cid].type = $(this).val();
     bwDirty(k); bwRender();
   });
-  $('#bwMx').on('click', '.jsBwIng', function(){
-    window.open('apis_composition_pop.html', '', 'width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes');
-  });
+  $('#bwMx').on('click', '.jsBwIng', function(){ bwIngOpen(String($(this).closest('tr').data('cid'))); });
   $('#bwAskOk').on('click', function(){
     var t = $.trim($('#bwAskTxt').val());
     if(!t){ tlToast({html:'Required — please enter a comment', type:'warn'}); return; }

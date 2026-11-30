@@ -6186,7 +6186,7 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 .inputArea .val > .fLine.vCenter { min-height: 25px; }
 #itStartMenu { min-width: 200px; }
 /* ── Composition Monomer Composition ── */
-.mnSelRow { justify-content: space-between; min-height: 30px; }
+.mnSelRow { justify-content: flex-end; min-height: 30px; }
 #mnMx .mnGs { border-left: 1px solid #d9cfc2; }
 #mnMx .mnEditCell, #mnMx th.mnEditHead { background-color: #fdf7ef; }
 #mnMx .mnNumIn { width: 90px; margin-left: auto; }
@@ -6205,6 +6205,9 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #refBomModal .roundBox.bdGray,  #pjContCard_hist .roundBox.bdGray,  #refMocModal .roundBox.bdGray  { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 #refMocModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
 #refBomPlant { width: 260px; }
+#bwIngModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
+#bwIngModal .roundBox.bdBlue  { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
+#bwIngModal .roundBox.bdRed   { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }
 #refVhTbody .refChips { gap: 5px; flex-wrap: wrap; }
 #refVhTbody tr.refOld td { color: #8a7d6e; }
 #pjContCard_hist .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
