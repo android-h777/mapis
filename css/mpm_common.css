@@ -2388,7 +2388,8 @@ nav .srchDtArea .srchBox .srchRstArea li .iconBox {
 	pointer-events: none;
 	z-index: 11;
 	opacity: 0;
-	transition: opacity 0.15s ease, top 0.1s ease;
+	/* top 과 height 를 같이 움직여야 아래끝이 두 줄 사이에서만 움직임 — top 만 움직이면 짧은 줄(TOTAL) → 긴 줄로 옮길 때 잠깐 표 아래로 삐져나와 세로 스크롤이 생김(2026-12-01) */
+	transition: opacity 0.15s ease, top 0.1s ease, height 0.1s ease;
 }
 .glassRowOverlay.active {
 	opacity: 1;
@@ -6205,6 +6206,12 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #refBomModal .roundBox.bdGray,  #pjContCard_hist .roundBox.bdGray,  #refMocModal .roundBox.bdGray  { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 #refMocModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
 #refBomPlant { width: 260px; }
+/* Display Selection 으로 열 · 줄이 늘고 줄 때 (js/composition_pop_anim.js) — 빠지는 칸은 흐려지고, 생기는 칸은 서서히 */
+td.cmpColAnim, th.cmpColAnim { transition: padding .28s ease, opacity .28s ease; }
+.cmpCw { white-space: nowrap; overflow: hidden; transition: max-width .28s ease; }
+.cmpColOut, tr.cmpRowOut > td { transition: opacity .28s ease; opacity: 0 !important; }
+.cmpColIn, tr.cmpRowIn > td { animation: cmpFadeIn .28s ease both; }
+@keyframes cmpFadeIn { from { opacity: 0; } to { opacity: 1; } }
 #bwIngModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #bwIngModal .roundBox.bdBlue  { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 #bwIngModal .roundBox.bdRed   { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }

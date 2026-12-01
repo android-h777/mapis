@@ -453,8 +453,8 @@ $(function(){
   inRender();
   $(window).on('resize', inStick);
   $('#inMx').parent().on('scroll', function(){ $(this).toggleClass('inScrolled', this.scrollLeft > 0); });
-  $('#inSel').on('change', '.jsInPlant', function(){ IN.show[$(this).data('p')] = this.checked; inRender(); });
-  $('#inSel').on('change', '.jsInState', function(){ IN.states[$(this).data('s')] = this.checked; inRenderMx(); });
+  $('#inSel').on('change', '.jsInPlant', function(){ IN.show[$(this).data('p')] = this.checked; cmpAnimTable('#inMx', inRender); });
+  $('#inSel').on('change', '.jsInState', function(){ IN.states[$(this).data('s')] = this.checked; cmpAnimTable('#inMx', inRenderMx); });
   function rowOf(el){ var key = $(el).closest('tr').data('key'); return inRows(IN.active, 'upd').find(function(r){ return r.key === key; }); }
   $('#inMx').on('change', '.jsInBeh', function(){
     var r = rowOf(this), beh = $(this).val();

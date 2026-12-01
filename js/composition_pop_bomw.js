@@ -392,8 +392,8 @@ $(function(){
   $(window).on('resize', bwStick);
   // 스크롤해서 뒤 열이 고정 열 밑으로 들어가면 고정 열 오른쪽에 옅은 그림자
   $('#bwMx').parent().on('scroll', function(){ $(this).toggleClass('bwScrolled', this.scrollLeft > 0); });
-  $('#bwSelBody').on('change', '.jsBwVar', function(){ BW_SEL[$(this).data('ctx')].vars[$(this).data('id')] = this.checked; bwRenderMx(); });
-  $('#bwSelBody').on('change', '.jsBwCbom', function(){ BW_SEL[$(this).data('ctx')].cbom = this.checked; bwRenderMx(); });
+  $('#bwSelBody').on('change', '.jsBwVar', function(){ BW_SEL[$(this).data('ctx')].vars[$(this).data('id')] = this.checked; cmpAnimTable('#bwMx', bwRenderMx); });
+  $('#bwSelBody').on('change', '.jsBwCbom', function(){ BW_SEL[$(this).data('ctx')].cbom = this.checked; cmpAnimTable('#bwMx', bwRenderMx); });
   $('#bwAddBtn').on('click', bwAddOpen);
   $('#bwAddQ').on('input', function(){ bwAddList($(this).val()); });
   $('#bwAddTbody').on('click', '.jsBwAddPick', function(){ bwAddPick($(this).data('id')); });

@@ -402,9 +402,9 @@ $(function(){
   bwRender();
   $(window).on('resize', itStick);
   $('#itMx').parent().on('scroll', function(){ $(this).toggleClass('itScrolled', this.scrollLeft > 0); });
-  $('#itSel').on('change', '.jsItPlant', function(){ IT.show[$(this).data('k')] = this.checked; itRender(); });
-  $('#itSel').on('change', '.jsItMaster', function(){ IT.master = this.checked; itRender(); });
-  $('#itSel').on('change', '.jsItState', function(){ IT.states[$(this).data('k')] = this.checked; itRender(); });
+  $('#itSel').on('change', '.jsItPlant', function(){ IT.show[$(this).data('k')] = this.checked; cmpAnimTable('#itMx', itRender); });
+  $('#itSel').on('change', '.jsItMaster', function(){ IT.master = this.checked; cmpAnimTable('#itMx', itRender); });
+  $('#itSel').on('change', '.jsItState', function(){ IT.states[$(this).data('k')] = this.checked; cmpAnimTable('#itMx', itRender); });
   $('#itBar').on('click', '.jsItStart', function(){ itStart($(this).data('b'), String($(this).data('f'))); });
   $('#itBar').on('click', '#itAddBtn', itAddOpen);
   $('#itBar').on('click', '#itDiscardBtn', itDiscard);
