@@ -297,8 +297,12 @@ function glassTipInit() {
   function place(el) {
     var r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
     var left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8);
-    var top;
-    if (el.getAttribute('data-tip-pos') === 'bottom') { top = r.bottom + 8; if (top + th > window.innerHeight - 8) top = r.top - th - 8; }   // 아래(공간 없으면 위)
+    var top, pos = el.getAttribute('data-tip-pos');
+    if (pos === 'right') {   // 오른쪽 · 세로 가운데 (접힌 좌측 메뉴 등)
+      left = Math.min(r.right + 10, window.innerWidth - tw - 8);
+      top = Math.min(Math.max(8, r.top + r.height / 2 - th / 2), window.innerHeight - th - 8);
+    }
+    else if (pos === 'bottom') { top = r.bottom + 8; if (top + th > window.innerHeight - 8) top = r.top - th - 8; }   // 아래(공간 없으면 위)
     else { top = r.top - th - 8; if (top < 8) top = r.bottom + 8; }   // 기본 위(공간 없으면 아래)
     tip.style.left = left + 'px'; tip.style.top = top + 'px';
   }

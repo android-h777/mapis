@@ -1,0 +1,53 @@
+/* ── 팝업 좌측 메뉴 접기(아이콘 줄) — 공용. js/aside_fold.js 와 짝 ─────────────────────────────
+   상세 팝업 어디든 <link css/aside_fold.css> + <script js/aside_fold.js> 두 줄이면 됨
+   (mpm_common · mfmea_common · mapis_lib/common 기반 모두 — 메뉴 마크업 aside.leftAside 공통).
+   - 폭 180 → 60, 내용 여백 200 → 80(간격 20 유지). 아이콘은 padding 을 최종 폭 기준 값으로 옮겨 가운데
+     (% 로 쓰면 폭이 줄어드는 동안 아이콘이 오른쪽으로 갔다 돌아옴)
+   - 토글 = 메뉴 오른쪽 경계선(.asideEdge): 커서가 경계선 30px 안에 오면 손잡이가 커서 높이를 따라 미끄러지고,
+     그 높이에서 경계선이 강조색으로 번짐. 클릭 · 경계선을 좌우로 밀기 · [ 키
+   - 강조색 --asideAccent 는 JS 가 그 화면의 '선택된 메뉴' 테두리색에서 읽어 옴(mapis 자주 · mfmea 청록 …)
+   - 접힌 동안 이름은 오른쪽 글래스 툴팁. 툴팁 엔진(glass_engine.js · mpm_common.css)이 없는 화면은
+     html.asideTipFb 아래 같은 스킨으로 대신 띄움 */
+html { --asideAccent: #bb2649; }
+.popup aside.leftAside { transition: width .28s ease; }
+.popup .contArea:not(.full) { transition: margin-left .28s ease; }
+.popup aside.leftAside ul li { transition: border .5s ease, padding .28s ease; }
+.popup aside.leftAside ul li span { transition: opacity .2s ease .12s; }
+.popup aside.leftAside .btnArea .hBtn { transition: width .28s ease, padding .28s ease; }
+.popup aside.leftAside .btnArea .hBtn .label { transition: opacity .2s ease .12s; white-space: nowrap; }
+
+/* 잡는 자리는 메뉴 바깥 간격(경계선 ~ +15)에만 — 메뉴 항목 클릭을 가로채지 않게. 손잡이만 경계선에 걸침 */
+.popup aside.leftAside .asideEdge { --ky: 50%; position: absolute; top: 0; bottom: 0; right: -15px; width: 15px; z-index: 4; cursor: pointer; touch-action: none; }
+.popup aside.leftAside .asideEdge::before { content: ''; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; opacity: 0; transition: opacity .2s ease;
+    background: linear-gradient(to bottom, transparent calc(var(--ky) - 90px), color-mix(in srgb, var(--asideAccent) 55%, transparent) var(--ky), transparent calc(var(--ky) + 90px)); }
+.popup aside.leftAside .asideEdge:hover::before, html.asideDragging .popup aside.leftAside .asideEdge::before { opacity: 1; }
+.popup aside.leftAside .asideKnob { position: absolute; left: -12px; top: var(--ky); width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--asideAccent);
+    display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transform: translateY(-50%) scale(.6);
+    box-shadow: 0 2px 6px rgba(0,0,0,.18), 0 0 0 1px color-mix(in srgb, var(--asideAccent) 20%, transparent);
+    transition: opacity .18s ease, transform .18s ease, top .12s ease-out, box-shadow .2s ease; }
+.popup aside.leftAside .asideKnob i { font-size: 18px; margin: 0; transition: transform .28s ease; }
+.popup aside.leftAside.asideNear .asideKnob { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
+.popup aside.leftAside .asideEdge:hover .asideKnob, html.asideDragging .popup aside.leftAside .asideKnob {
+    box-shadow: 0 2px 8px rgba(0,0,0,.2), 0 0 0 4px color-mix(in srgb, var(--asideAccent) 16%, transparent); }   /* 손잡이에 빛 고리 */
+
+/* 접힌 상태 */
+html.asideMini .popup aside.leftAside .asideKnob i { transform: rotate(180deg); }
+html.asideMini .popup aside.leftAside { width: 60px; }
+html.asideMini .popup .contArea:not(.full) { margin-left: 80px; }
+html.asideMini .popup aside.leftAside ul li { padding-left: calc((60px - 4px - 24px) / 2); }   /* 보더 2×2 · 아이콘 24 */
+html.asideMini .popup aside.leftAside ul li > *:not(i) { opacity: 0; white-space: nowrap; pointer-events: none; transition: opacity .1s ease; }
+html.asideMini .popup aside.leftAside ul li .elnNavHandle { display: none !important; }   /* ELN 메뉴 순서 손잡이 — 접힌 동안 숨김 */
+html.asideMini .popup aside.leftAside .menuTit { opacity: 0; white-space: nowrap; overflow: hidden; }
+/* 메뉴 버튼은 아이콘 왼쪽 기준(가운데 정렬형 Submit 도) — 접힐 때 아이콘이 가운데에서 튀지 않게 */
+.popup aside.leftAside .btnArea .hBtn { justify-content: flex-start; }
+html.asideMini .popup aside.leftAside .btnArea .hBtn { width: 40px; padding-left: calc((40px - 24px) / 2 - var(--asideBtnBw, 1px)); padding-right: 0; overflow: hidden; }   /* 아이콘 24 · 테두리 두께(--asideBtnBw, JS 가 읽음 — mapis 1 · mfmea 2) */
+html.asideMini .popup aside.leftAside .btnArea .hBtn > *:not(i) { opacity: 0; transition: opacity .1s ease; }
+html.asideMini .popup aside.leftAside .btnArea .hBtn i { margin-right: 0; }
+html.asideNoAnim .popup aside.leftAside, html.asideNoAnim .popup aside.leftAside *, html.asideNoAnim .popup .contArea { transition: none !important; }
+
+/* 툴팁 엔진이 없는 화면용 대체 스킨 — mpm_common.css '.material-tooltip.glassTip' 과 같은 값 */
+html.asideTipFb .material-tooltip.glassTip.tlFixedTip { position: fixed; z-index: 10000; display: block; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .14s ease, transform .14s ease; pointer-events: none; max-width: 300px;
+    overflow: hidden; background: rgba(255, 255, 255, .55); backdrop-filter: blur(12px) saturate(1.6); -webkit-backdrop-filter: blur(12px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, .5); box-shadow: 0 8px 32px rgba(31, 38, 135, .22), inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(0, 0, 0, .04);
+    color: #3a2c24; font-family: 'Roboto-Medium'; font-size: 13px; line-height: 1.5; border-radius: 12px; padding: 10px 15px; text-align: left; min-height: 0; width: auto; height: auto; }
+html.asideTipFb .material-tooltip.glassTip.tlFixedTip.show { opacity: 1; visibility: visible; transform: translateY(0); }
