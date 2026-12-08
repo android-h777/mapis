@@ -282,7 +282,12 @@ function bwCheck(k){
     if((r.type === 'Alt Ingredient' || r.type === 'Recycle') && r.val > 0 && r.action !== 'EXCLUDE') issues.push(r.type+' must be 0 ('+cid+')');
   });
   if(!any) issues.push('Draft has no ingredients');
-  else if(bwTolling() ? tot > 100.01 : Math.abs(tot - 100) > 0.01) issues.push('Contributor Total = '+tot.toFixed(4)+'% (must '+(bwTolling() ? 'not exceed' : '=')+' 100%)');
+  // Tolling 새 조성 = 부분 CBOM: 아는 합계 0% 초과 · 100% 이하 (참조 bomwDraftCheck 문구 그대로)
+  else if(bwTolling()){
+    if(tot <= 0.01) issues.push('Partial Tolling CBOM known total = 0% (must be > 0%)');
+    else if(tot > 100.01) issues.push('Partial Tolling CBOM known total = '+tot.toFixed(4)+'% (must be ≤ 100%)');
+  }
+  else if(Math.abs(tot - 100) > 0.01) issues.push('Contributor Total = '+tot.toFixed(4)+'% (must = 100%)');
   return issues;
 }
 // 새 조성 Tolling 시나리오인지 (js/composition_pop_new.js 의 CMP_ACTIVE)

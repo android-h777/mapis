@@ -289,7 +289,7 @@ function inRenderAr(rows){
                                      : IN_CONV+'% <span class="font13 grey-text ml5" data-tip="Applied Reaction default '+IN_AR.conv+'%">(applied)</span>';
   var f = [['Applied Reaction', inArId()+' <span class="roundBox bdGreen ml5">Active</span>'],
            ['Source Template', '<span data-tip="Reusable master knowledge">'+IN_AR.tpl+'</span>'],
-           ['Compliance Item · Plant', 'E14P60K · '+IN.active],
+           ['Compliance Item · Plant', (window.CMP_ACTIVE ? CMP_ACTIVE.ci : 'E14P60K')+' · '+IN.active],   // 새 조성 = 대상 CI (참조 WORK_CONTEXT)
            ['Reaction Type', IN_AR.type],
            ['Catalyst', IN_AR.catalyst],
            ['Default Conversion', conv],
