@@ -6082,6 +6082,73 @@ select.browser-default {
 .cmpCardBy { display: inline-flex; align-items: center; font-weight: 400; color: #8a7d6e; white-space: nowrap; }
 .cmpCard.none .cmpCardWhen { color: #a89a8a; font-style: italic; font-weight: 400; }
 
+/* 단계 칩 줄(Start New Composition 마법사) — 칩 = 단계(완료 녹 / 지금 파랑 / 남은 흰 바탕), 칩 사이 선 = 지나온 구간만 녹색.
+   지금 단계(.cur)만 빛 고리. 색은 cmpSub(#899f6a · #7391c9)와 같음. hover 는 제자리 고리(뜨지 않음) */
+.cmpProg { display: flex; align-items: center; }
+.cmpProg .st { flex: 0 0 auto; display: inline-flex; align-items: center; height: 25px; padding: 0 10px 0 5px; border-radius: 15px;
+	font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; box-sizing: border-box;
+	color: #8a7d6e; background: #fff; border: 1px solid #d9cfc2; transition: box-shadow .15s ease; }
+.cmpProg .st i { font-size: 16px; margin-right: 5px; }
+.cmpProg .st.done { color: #fff; background: #899f6a; border-color: #899f6a; }
+.cmpProg .st.ing  { color: #7391c9; border-color: #7391c9; font-family: 'Roboto-Medium'; }
+.cmpProg .st.cur  { color: #fff; background: #7391c9; box-shadow: 0 0 0 3px rgba(115,145,201,.25); }
+.cmpProg .st:hover { box-shadow: 0 0 0 3px rgba(164,119,100,.2); }
+.cmpProg .st.cur:hover { box-shadow: 0 0 0 3px rgba(115,145,201,.4); }
+.cmpProg .st.off  { cursor: default; }                                     /* 누를 수 없는 칩(지금 · 남은 단계) */
+.cmpProg .st.off:not(.cur):hover { box-shadow: none; }
+.cmpProg .st.skip { border-style: dashed; color: #b9ad9e; }               /* 건너뛰는 단계 */
+.cmpProg .ln { flex: 1 1 auto; min-width: 10px; height: 2px; margin: 0 5px; background: #d9cfc2; }
+.cmpProg .ln.done { background: #899f6a; }
+/* Start New Composition 마법사 모달 — 검색 모달(dashSrchModal) 양식, 폭만 넓게 */
+/*   화면이 낮아도 버튼이 모달 안에 남게: 모달 = 화면 높이 안, 본문(#ccBody)만 스크롤 · 버튼 줄 고정 */
+/*   ※ 모달 자체의 display 는 건드리지 말 것 — Materialize 가 닫힘(display:none) · 열림(인라인 block)을 display 로 다룸.
+       열 때 top = 10vh 이므로 본문 최대 높이 = 90vh − 머리(60) − 아래 여백(30) */
+.dashSrchModal.ccWizard { width: 860px; max-width: 94%; max-height: none; overflow: hidden; }
+.ccWizard .modal-content { max-height: calc(90vh - 90px); display: flex; flex-direction: column; overflow: hidden; }
+.ccWizard #ccBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.ccWizard #ccBody.ccMorph { overflow: hidden; }                         /* 단계 사이 높이 모프 중엔 스크롤바 안 보이게 */
+.ccWizard #ccBody .ccFadeIn { animation: ccFadeIn .3s ease both; }
+@keyframes ccFadeIn { from { opacity: 0; } to { opacity: 1; } }
+.ccWizard .btnArea { flex: 0 0 auto; margin-top: 20px; display: flex; align-items: center; justify-content: flex-end; }
+.ccWizard .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }   /* 운영 common.css 비활성 버튼과 같은 회색 */
+.ccWizard .hBtn.disabled i { color: #d2d2d2 !important; }
+.ccHint { font-size: 13px; color: #c46a04; }
+.ccWizard .ccSel.ccReq { border-color: rgba(232,126,5,.6); background: rgba(232,126,5,.06); }
+.ccRadios { display: flex; flex-direction: column; gap: 5px; padding: 5px 0; }
+.ccRadios label { display: inline-flex; align-items: center; }
+.ccRadios label > span { color: #000; font-size: 14px; }
+.ccGrid { gap: 10px; margin-top: 0; }
+.ccGrid .ccPick { padding: 15px; }
+.ccPick .cmpCardTop { height: 20px; }
+.ccPickDesc { font-size: 13px; color: #6b5d50; margin-top: 5px; }
+.ccPickOk { font-size: 20px; line-height: 20px; color: #5a78b3; opacity: 0; transition: opacity .15s ease; }
+.ccPick.ing .ccPickOk { opacity: 1; }
+.ccWizard .inputArea .row { display: flex; align-items: center; min-height: 40px; }
+.ccWizard .inputArea .row .col.ar { display: flex; align-items: center; justify-content: flex-end; }
+.ccWizard .inputArea .row .val { padding-right: 0; }
+.ccWizard .inputArea .row .val label { display: inline-flex; align-items: center; }
+.ccWizard .inputArea .row .val label > span { color: #000; font-size: 14px; }
+.ccWizard .fixedTable { margin: 10px 0 0; }
+.ccWizard .aniInput .browser-default, .ccWizard .ccSel { width: 100%; height: 30px; font-size: 14px; }
+.ccWizard .ccSel { border: 1px solid #d9cfc2; border-radius: 5px; padding: 0 5px; background: #fff; }
+.ccWizard .helpTooltip { font-size: 16px; margin-left: 5px; }
+.ccWizard tr.ccNa td { color: #a89a8a; }
+/* 새 조성 팝업 — N/A 단계 메뉴 숨김 (공용 '.popup aside.leftAside ul li{display:flex !important}' 보다 우선) */
+.popup aside.leftAside ul li.menuNa { display: none !important; }
+/* 새 조성 팝업 — Basic Data 의 Applicable Stages: 단계 9칸 한 줄(칩 한 줄로 맞추고 이름은 아래) · 칩 값은 마법사 Technical Setup 표와 같음 */
+.cnStages { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0 10px; }
+.cnStage { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.cnStage .roundBox { min-width: 90px; padding: 0 10px; line-height: 20px; box-sizing: border-box; font-family: 'Roboto-Medium'; }
+.cnStage .roundBox i { font-size: 16px; line-height: 20px; vertical-align: top; }
+.cnStage .cnNm { font-size: 13px; line-height: 20px; color: #3a2c24; }
+.cnStage.na .cnNm { color: #a89a8a; }
+.cnStage .roundBox.bdGreen  { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
+.cnStage .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
+.cnStage .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
+.cnStage .roundBox.bdGray   { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+/* Direct Item — Item Composition 오른쪽 칩 (플랜트 Update 대신) */
+.itDirect { padding: 0 10px; line-height: 20px; border-color: transparent; background: rgba(137,159,106,.16); color: #6f8553; }
+
 
 /* ── Composition 서머리 상단 — 규제/시험 배지(고정 예시 3종) ── */
 /* 배지: 아이콘+색으로 상태 표기. bio=적 / agri=녹 / retest=주황 (모듈 팔레트 통일) */

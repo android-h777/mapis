@@ -213,9 +213,13 @@ function bwRenderMx(){
   }).join('');
   body += '<tr class="fontB bwTot"><td class="al fontB" colspan="3">TOTAL</td>' + sums.map(function(s, i){
     var comp = cols[i].kind !== 'MFG';
-    var bad = cols[i].kind === 'DRAFT' && Math.abs(s - 100) > 0.01;
+    // Tolling 새 조성(참조 renderBOMW · CC_ACTIVE.mode TOLLING): 부분 CBOM — 100% 미만도 유효(모르는 몫 = 수탁사 조달), 100% 로 맞추지 않음
+    var partial = cols[i].kind === 'DRAFT' && bwTolling() && s < 100 - 0.01 && s > 0;
+    var bad = cols[i].kind === 'DRAFT' && Math.abs(s - 100) > 0.01 && !partial;
     var editTot = cols[i].kind === 'DRAFT' && !bwLocked(BW_DRAFT[cols[i].ctx.key]);
-    return '<td class="ar fontB nowrap'+gc(cols[i])+(editTot ? ' bwEditCell' : '')+(bad ? ' red-text' : '')+'" data-tip="'+(comp ? 'Composition Total (contributor types only — Process Aid / Clean-up / Filter Aid excluded)' : 'Display Total (all Manufacturing BOM rows)')+'">'+s.toFixed(4)+'</td>';
+    var tip = partial ? 'Valid Partial Tolling CBOM · '+(100 - s).toFixed(2)+'% toller-procured (not normalized to 100%)'
+            : (comp ? 'Composition Total (contributor types only — Process Aid / Clean-up / Filter Aid excluded)' : 'Display Total (all Manufacturing BOM rows)');
+    return '<td class="ar fontB nowrap'+gc(cols[i])+(editTot ? ' bwEditCell' : '')+(bad ? ' red-text' : '')+(partial ? ' green-text' : '')+'" data-tip="'+tip+'">'+s.toFixed(4)+'</td>';
   }).join('') + '</tr>';
   $t.find('tbody').html(body);
   bwStick();
@@ -271,9 +275,11 @@ function bwCheck(k){
     if((r.type === 'Alt Ingredient' || r.type === 'Recycle') && r.val > 0 && r.action !== 'EXCLUDE') issues.push(r.type+' must be 0 ('+cid+')');
   });
   if(!any) issues.push('Draft has no ingredients');
-  else if(Math.abs(tot - 100) > 0.01) issues.push('Contributor Total = '+tot.toFixed(4)+'% (must = 100%)');
+  else if(bwTolling() ? tot > 100.01 : Math.abs(tot - 100) > 0.01) issues.push('Contributor Total = '+tot.toFixed(4)+'% (must '+(bwTolling() ? 'not exceed' : '=')+' 100%)');
   return issues;
 }
+// 새 조성 Tolling 시나리오인지 (js/composition_pop_new.js 의 CMP_ACTIVE)
+function bwTolling(){ return !!(window.CMP_ACTIVE && window.CMP_ACTIVE.mode === 'TOLLING'); }
 // 개정 취소 — 확인 없이 바로 초안만 지우고 토스트 (참조엔 없는 기능, hoo 요청 2026-11-30). Active CBOM 은 그대로, In Review 는 Recall 먼저
 function bwCancelRev(k){
   var c = bwCtx(k), d = BW_DRAFT[k], id = c.cbom+' '+d.ver;

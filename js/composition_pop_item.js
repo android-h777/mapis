@@ -259,14 +259,16 @@ function itRenderTa(){
 function itRenderSel(){
   var p = itTarget();
   function cb(cls, key, on, lbl){ return '<label class="mr20"><input type="checkbox" class="filled-in '+cls+'" data-k="'+key+'"'+(on ? ' checked' : '')+'/><span>'+lbl+'</span></label>'; }
-  var plants = '<span class="roundBox bdOrange inTgt mr20" data-tip="Editing plant — the plant of this Update Request"><i class="material-symbols-outlined">check</i>'+p+'</span>'
-    + BW_CTX.filter(function(c){ return c.key !== p; }).map(function(c){ return cb('jsItPlant', c.key, IT.show[c.key], c.key); }).join('')
+  // Direct Item(새 조성 3rd Party · Waste — 참조 renderITC _dit): 편집 플랜트 없음, 플랜트는 보기만 · 기본 Master 만
+  var plants = (IT.direct ? '' : '<span class="roundBox bdOrange inTgt mr20" data-tip="Editing plant — the plant of this Update Request"><i class="material-symbols-outlined">check</i>'+p+'</span>')
+    + BW_CTX.filter(function(c){ return IT.direct || c.key !== p; }).map(function(c){ return cb('jsItPlant', c.key, IT.show[c.key], c.key); }).join('')
     + cb('jsItMaster', 'M', IT.master, 'Master');
   var states = cb('jsItState', 'cur', IT.states.cur, 'Current') + cb('jsItState', 'sim', IT.states.sim, 'Simulated') + cb('jsItState', 'upd', IT.states.upd, 'Update');
   $('#itSel').html(plants+'<span class="inSelDiv"></span>'+states);
   // 오른쪽 — Update 가 없으면 Start Update ▾, 있으면 Add Substance · Discard Update (결재 중엔 없음)
   var bar = '';
-  if(!itLocked()){
+  if(IT.direct) bar = '<span class="roundBox bdGreen itDirect">Direct Item · single item (plant / Master comparison N/A)</span>';
+  else if(!itLocked()){
     if(!IT.upd[p]){
       var opts = [['cur', '', 'Copy Current'], ['sim', '', 'Copy Simulated']]
         .concat(BW_CTX.filter(function(c){ return c.key !== p; }).map(function(c){ return ['ex', c.key, 'Copy Existing · '+c.key]; }))
@@ -286,7 +288,8 @@ function itRenderSel(){
 // ── 넓은 표 ──
 function itRenderMx(){
   var p = itTarget(), st = IT.states, upd = IT.upd[p], lock = itLocked();
-  var plants = [p].concat(BW_CTX.map(function(c){ return c.key; }).filter(function(k){ return k !== p && IT.show[k]; }));
+  var plants = IT.direct ? BW_CTX.map(function(c){ return c.key; }).filter(function(k){ return IT.show[k]; })
+             : [p].concat(BW_CTX.map(function(c){ return c.key; }).filter(function(k){ return k !== p && IT.show[k]; }));
   function nOf(k){ return (st.cur ? 3 : 0) + (st.sim ? 3 : 0) + (st.upd && k === p ? 3 : 0); }
   plants = plants.filter(function(k){ return nOf(k) > 0; });
   var mN = IT.master ? (st.cur ? 2 : 0) + (st.upd ? 2 : 0) : 0;

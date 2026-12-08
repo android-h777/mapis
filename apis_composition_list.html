@@ -14,6 +14,8 @@
     <script type="text/javascript" charset="utf-8" src="js/materialize.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/glass_engine.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/saved_search.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_scenario.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_wizard.js"></script>
     <script>
         // ── Composition 목록 (참조 v265 Overview — MATERIALS 를 Compliance Item 으로 묶음) ──
         //   화면 구조는 mapis 리스트(왼쪽 목록 + 오른쪽 서머리) 그대로, 항목은 참조 Overview · Product Context 기준 (hoo 2026-11-30)
@@ -182,14 +184,15 @@
           });
 
           // 서머리 카드 · 플랜트 줄 클릭 → 팝업 열고 해당 카드로 자동 스크롤(?card=)
-          $(document).on("click", ".cmpCard, .jsSite", function(){
+          //   (서머리 #smSecs 카드에만 — 마법사 시나리오 카드도 cmpCard 양식이라 문서 전체로 걸면 팝업이 같이 뜸)
+          $(document).on("click", "#smSecs .cmpCard, .jsSite", function(){
             var card = $(this).attr("data-card");
             window.open("apis_composition_pop.html" + (card ? "?card="+card : ""), "", "width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes");
           });
           // 카드 hover 색수차 — glassTrack 커서 추적(--olx/--oly/--ol-angle → ::before conic). 리스트 카드와 동일
           if(window.glassTrack){
-            $(document).on("mousemove", ".cmpCard", glassTrack);
-            $(document).on("mouseleave", ".cmpCard", function(){ if(typeof glassClear === "function") glassClear(this); });
+            $(document).on("mousemove", "#smSecs .cmpCard", glassTrack);
+            $(document).on("mouseleave", "#smSecs .cmpCard", function(){ if(typeof glassClear === "function") glassClear(this); });
           }
 
           // 검색 오버레이 (SNPI 동일)
@@ -407,6 +410,7 @@
               <div class="tabBg" style="left: 0px;"></div>
             </ul>
           </div>
+          <div><a href="javascript:;" id="ccNewBtn" class="waves-effect waves-light hBtn hBlue wd160px mr10" data-tip="Start New Composition"><i class="material-icons left">add</i><span class="label">Create</span></a></div>
           <div><a href="#cmpSrchModal" id="cmpSearchBtn" class="waves-effect waves-light hBtn viva wd160px modal-trigger"><i class="material-icons left">search</i><span class="label">Search</span></a></div>
         </div>
       </section>
@@ -488,6 +492,18 @@
         <a href="javascript:;" id="csReset" class="waves-effect hBtn hGrey"><i class="material-icons left">restart_alt</i><span class="label">Reset</span></a>
         <a href="javascript:;" id="csSearch" class="waves-effect waves-light hBtn hBlue ml10"><i class="material-icons left">search</i><span class="label">Search</span></a>
       </div>
+    </div>
+  </article>
+
+  <!-- Start New Composition (참조 v265 ccWizModal) — Scenario → Process → General Information → Technical Setup · js/composition_wizard.js -->
+  <article id="ccWizard" class="modal dashSrchModal ccWizard">
+    <div class="modal-header mochaBg">
+      <h5><i class="material-icons left">add_circle</i>Start New Composition</h5>
+      <div class="closeBtns modal-close"><i class="material-icons">close</i></div>
+    </div>
+    <div class="modal-content">
+      <div id="ccBody"></div>
+      <div class="btnArea" id="ccFoot"></div>
     </div>
   </article>
   <article class="bgLayer"></article>

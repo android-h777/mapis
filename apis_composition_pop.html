@@ -26,6 +26,8 @@
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_ref.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_appr.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_colrsz.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_scenario.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_new.js"></script>
 
     <script>
         // ── Composition 상세 팝업 — 공통 껍데기(메뉴 · 스크롤 · 모달 · 토스트). 카드 로직은 js/composition_pop_*.js ──
@@ -238,6 +240,8 @@
 					<table id="inMx"><thead></thead><tbody></tbody></table>
 				</div>
 
+				<!-- ②~④ 반응 구역 — Blend 새 조성은 숨김(참조 v265: Blend 는 Reaction details 없음) · js/composition_pop_new.js -->
+				<div class="jsRxnOnly">
 				<!-- ② Reagents (참조 v265) — Input 편집 플랜트 Update 중 Behavior = Reacts, 읽기 전용 -->
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Reagents <i class="material-icons helpTooltip" data-tip="Auto-derived from Input Composition (Behavior = Reacts) · read-only. Residual % = Input % × Residual / 100 (retained in the final product).">help</i></div>
@@ -281,6 +285,7 @@
 					</table>
 				</div>
 				<div class="font13 grey-text ml10" id="inRpNote"></div>
+				</div>
 
 				<!-- ⑤ Removed Components (참조 v265) — Behavior Removed / Excluded (+ 반응 생성물 잔류 손실은 Reaction Products 단계에서), 읽기 전용 -->
 				<div class="cardSubTitArea mt30">
