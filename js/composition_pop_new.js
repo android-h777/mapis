@@ -6,6 +6,7 @@
  *   - Blend = 반응 구역(Reagents · Reaction Scheme · Reaction Products) 숨김
  *   - Direct Item = Item Composition 이 Master 만 · 플랜트 Update 대신 "Direct Item · single item" 칩(renderITC _dit)
  *   - Tolling = CBOM 합계 100% 미만도 유효(부분 CBOM)
+ *   - BOM Workspace 범위 = 대상 CI → 표준 BOM 마다 No Active CBOM, 열린 초안은 새 CBOM v1 (승인되면 그게 Active)
  *   - 시작 카드: Direct Item → Item Composition, 나머지 → BOM Workspace (+ 토스트)
  *  Rev · 상태 · Version History 는 그대로 (참조도 바꾸지 않음)
  */
@@ -22,6 +23,12 @@ var CMP_ACTIVE = null;
   CMP_ACTIVE.direct = s.ctx === 'DIRECT_ITEM';
   // 카드 렌더 전에 정해 둘 것 — Direct Item 은 Item 표를 Master 만, N/A 카드는 결재 요청에서 빠짐
   if(CMP_ACTIVE.direct && typeof IT !== 'undefined'){ IT.direct = true; IT.master = true; IT.show = {}; BW_CTX.forEach(function(c){ IT.show[c.key] = false; }); }
+  // 작업 범위 = 대상 CI (참조 WORK_CONTEXT.targetComplianceItemId) — 이 CI 엔 Active CBOM 이 없음:
+  //   표준 BOM 마다 No Active CBOM · Applicable Active CBOM 비어 있음 · 열린 초안 = 새 CBOM v1 (참조 화면 그대로)
+  if(cnSv('cbom') !== 'na' && typeof BW_CTX !== 'undefined'){
+    BW_CTX.forEach(function(c){ c.noActive = true; BW_SEL[c.key].cbom = false; });
+    Object.keys(BW_DRAFT).forEach(function(k){ BW_DRAFT[k].ver = 'v1'; BW_DRAFT[k].code = 'CB-'+CMP_ACTIVE.ci+'-'+k+'-001'; });
+  }
   if(cnSv('cbom') === 'na') window.bwApItems = function(){ return []; };
   if(cnSv('input') === 'na') window.inApItems = function(){ return []; };
 })();

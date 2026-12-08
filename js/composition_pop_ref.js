@@ -11,7 +11,9 @@ function refBomRender(){
   $('#refBomPlant').html(BW_CTX.map(function(x){ return '<option value="'+x.key+'"'+(x.key === c.key ? ' selected' : '')+'>'+x.key+' · '+x.name+'</option>'; }).join(''));
   $('#refBomVer').html('<span>'+pv.bom+' · '+pv.pv+'</span><span class="roundBox bdGreen ml10">Released</span>'
     + (others.length ? '<span class="roundBox bdGray ml5" data-tip="Other same-site variants: '+others.map(function(v){ return v.bom+' '+v.pv; }).join(', ')+' — compare them in BOM Workspace">+'+others.length+' variant'+(others.length > 1 ? 's' : '')+'</span>' : ''));
-  $('#refBomCb').html('<span>'+c.cbom+' '+c.ver+'</span><span class="roundBox bdGreen ml10">Active</span>'+(d ? '<span class="roundBox bdBlue ml5">'+d.ver+' in revision</span>' : ''));
+  $('#refBomCb').html(c.noActive   // 새 조성 — 대상 CI 에 Active CBOM 없음, 초안은 새 CBOM
+    ? '<span class="roundBox bdRed">No Active CBOM</span>'+(d ? '<span class="roundBox bdBlue ml5">'+bwDraftId(c.key)+' draft</span>' : '')
+    : '<span>'+c.cbom+' '+c.ver+'</span><span class="roundBox bdGreen ml10">Active</span>'+(d ? '<span class="roundBox bdBlue ml5">'+d.ver+' in revision</span>' : ''));
   var tot = 0;
   $('#refBomTbody').html(BW_ING.filter(function(i){ return i.mfg[c.key] != null; }).map(function(i){
     tot += i.mfg[c.key];
@@ -72,7 +74,7 @@ function refMocOpen(){ refMocRender(); $('#refMocModal').modal('open'); }
 function refMocRender(){
   $('#refMocTbody').html(REF_MOC.map(function(r){
     var c = bwCtx(r.plant);
-    return '<tr><td class="al nowrap">'+r.ctx+'</td><td class="al nowrap">'+c.cbom+' '+c.ver+'</td><td class="al">'+(BW_SCOPE_LBL[c.scope] || c.scope)+'</td><td class="al">'+r.cls+'</td>'
+    return '<tr><td class="al nowrap">'+r.ctx+'</td><td class="al nowrap">'+(c.noActive ? '<span class="grey-text">—</span>' : c.cbom+' '+c.ver)+'</td><td class="al">'+(BW_SCOPE_LBL[c.scope] || c.scope)+'</td><td class="al">'+r.cls+'</td>'
          + '<td class="ac"><span class="roundBox '+REF_MOC_CLS[r.dec]+'">'+r.dec+'</span></td>'
          + '<td class="ac">'+(r.dec === 'No Impact' ? '' : '<a href="javascript:;" class="link jsRefMocGo" data-tip="Review the change in BOM Workspace — revisions are made there, not in MOC">Review</a>')+'</td></tr>';
   }).join(''));

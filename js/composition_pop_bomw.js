@@ -67,6 +67,7 @@ function bwNextVer(v){ return 'v' + (parseInt(v.replace(/\D/g, ''), 10) + 1); }
 //   Override 가 생기면 vars[i].override / ctx.matOverride = {cbom, ver, scope}. (참조의 CBOM Coverage 표는 hoo 결정으로 뺌 — 이 문구로 대신)
 var BW_SCOPE_LBL = {BOM_VARIANT_OVERRIDE:'BOM Variant Override', MATERIAL_OVERRIDE:'Material Override', PLANT_DEFAULT:'Default'};
 function bwResolve(c, v){
+  if(c.noActive) return null;   // 새 조성(js/composition_pop_new.js) — 대상 CI 에 Active CBOM 없음 (참조: NO ACTIVE CBOM)
   if(v.override) return v.override;
   if(c.matOverride) return c.matOverride;
   return c.cbom ? {cbom:c.cbom, ver:c.ver, scope:c.scope} : null;
@@ -78,6 +79,8 @@ function bwCover(c, v){
   if(r.scope === 'PLANT_DEFAULT') return '';
   return '<div class="fLine bwRevRow mt5"><span class="roundBox bdOrange">'+BW_SCOPE_LBL[r.scope]+' · '+r.cbom+' '+r.ver+'</span></div>';
 }
+// 초안 이름 — 새 조성 초안은 대상 CI 의 새 CBOM 코드(d.code), 그 밖엔 플랜트 CBOM 코드
+function bwDraftId(k){ var d = BW_DRAFT[k]; return (d.code || bwCtx(k).cbom)+' '+d.ver; }
 function bwLocked(d){ return BW_EDITABLE.indexOf(d.status) < 0; }
 // 편집 상태 칩 — BOM · Input 표 머리 공통 (hoo "edit 표현 통일")
 function cmpEditChip(locked){ return locked ? '<span class="roundBox bdBlue ml10">In Approval</span>' : '<span class="roundBox bdOrange ml10">Edit</span>'; }
@@ -142,8 +145,10 @@ function bwRenderSel(){
     + row('Applicable Active CBOM', function(c){
         // 윗줄 = 체크 + 열린 초안 칩, 아랫줄 = 개정 버튼(Create / Cancel)
         var d = BW_DRAFT[c.key];
-        var chip = d ? '<span class="roundBox '+(BW_ST_CLS[d.status] || 'bdGray')+'" data-tip="Open revision draft — edit it in the Working Draft column">'+d.ver+' '+d.status.replace('_', ' ')+'</span>' : '';
+        var chip = d ? '<span class="roundBox '+(BW_ST_CLS[d.status] || 'bdGray')+'" data-tip="'+(c.noActive ? 'New Composition BOM draft' : 'Open revision draft')+' — edit it in the Working Draft column">'+d.ver+' '+d.status.replace('_', ' ')+'</span>' : '';
         var tgt = bwTarget(), other = bwOpen() && c.key !== tgt;
+        // 새 조성: Active CBOM 이 없어 체크할 것도 개정할 것도 없음 — 초안 칩만
+        if(c.noActive) return '<div class="fLine vCenter bwRevRow">'+(chip || '<span class="grey-text">—</span>')+'</div>';
         var btn = d
           ? (bwLocked(d) ? '' : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hViva jsBwCancelRev" data-ctx="'+c.key+'"><i class="material-symbols-outlined left">close</i>Cancel Revision</a>')
           : apLocked() || other || Object.keys(BW_DRAFT).length ? ''   // 한 요청 = 한 플랜트 — 열린 요청이 있으면 다른 플랜트는 버튼 없음
@@ -180,7 +185,7 @@ function bwRenderMx(){
     if(col.kind === 'DRAFT'){
       var d = BW_DRAFT[c.key];
       // 2줄: 제목 / 코드 + 상태 칩(같은 줄)
-      return '<th class="ar nowrap'+gc(col)+(bwLocked(d) ? '' : ' bwEditHead')+'">Working Draft CBOM<div class="font13 grey-text fLine vCenter hFlexEnd">'+c.cbom+' '+d.ver
+      return '<th class="ar nowrap'+gc(col)+(bwLocked(d) ? '' : ' bwEditHead')+'">Working Draft CBOM<div class="font13 grey-text fLine vCenter hFlexEnd">'+bwDraftId(c.key)
            + cmpEditChip(bwLocked(d))+'</div></th>';   // 상태 자세한 건 Approval 카드에 — 머리엔 편집 가능 여부만 (hoo)
     }
     var tag = col.v.role === 'PRIMARY' ? '<span class="roundBox bdGreen">Primary Source</span>' : '<span class="roundBox bdGray">Covered by Default</span>';
@@ -251,15 +256,17 @@ function bwChanged(k){
 function bwActivate(k){
   var c = bwCtx(k), d = BW_DRAFT[k];
   BW_ING.forEach(function(ing){ var l = d.lines[ing.cid]; ing.cb[k] = l ? {val:l.val, type:l.type} : {val:null, type:''}; });
-  c.ver = d.ver;
+  c.ver = d.ver; if(d.code){ c.cbom = d.code; c.noActive = false; }
   delete BW_DRAFT[k]; BW_SEL[k].cbom = true; if(BW_SELD === k) BW_SELD = null;
 }
 function bwApItems(){
   return BW_CTX.filter(function(c){ return BW_DRAFT[c.key]; }).map(function(c){
     var k = c.key, d = BW_DRAFT[k], n = bwChanged(k);
-    return {card:'pjContCard_2', cardLbl:'BOM Workspace', target:k+' · '+c.cbom,
-            change:c.ver+' → '+d.ver+' · '+(n ? n+' ingredient'+(n > 1 ? 's' : '')+' changed' : 'no changes yet'),
-            issues:bwCheck(k), fail:function(){ d.status = 'VALIDATION_FAILED'; }, commit:function(){ bwActivate(k); }, done:c.cbom+' '+d.ver+' activated'};
+    var cnt = Object.keys(d.lines).filter(function(cid){ return d.lines[cid].val != null; }).length;
+    return {card:'pjContCard_2', cardLbl:'BOM Workspace', target:k+' · '+(d.code || c.cbom),
+            change:c.noActive ? 'New '+d.ver+' · '+cnt+' ingredient'+(cnt === 1 ? '' : 's')
+                  : c.ver+' → '+d.ver+' · '+(n ? n+' ingredient'+(n > 1 ? 's' : '')+' changed' : 'no changes yet'),
+            issues:bwCheck(k), fail:function(){ d.status = 'VALIDATION_FAILED'; }, commit:function(){ bwActivate(k); }, done:bwDraftId(k)+' activated'};
   });
 }
 
@@ -307,7 +314,7 @@ function bwAddOpen(){
   BW_ADD.sel = null;
   $('#bwAddQ').val(''); $('#bwAddForm').hide(); $('#bwAddPct').val('2.0'); $('#bwAddReason').val('');
   $('#bwAddType').html('<option value="">— Select —</option>' + BW_TYPES.map(function(t){ return '<option>'+t+'</option>'; }).join(''));
-  $('#bwAddTarget').html(ks.map(function(k){ return '<option value="'+k+'"'+(k === BW_SELD ? ' selected' : '')+'>'+bwCtx(k).cbom+' '+BW_DRAFT[k].ver+'</option>'; }).join(''));
+  $('#bwAddTarget').html(ks.map(function(k){ return '<option value="'+k+'"'+(k === BW_SELD ? ' selected' : '')+'>'+bwDraftId(k)+'</option>'; }).join(''));
   bwAddList('');
   $('#bwAddModal').modal('open');
 }
@@ -336,7 +343,7 @@ function bwAddDo(){
   var raw = $('#bwAddPct').val().replace(/[^0-9.\-]/g, ''), pct = parseFloat(raw), ty = $('#bwAddType').val(), rs = $.trim($('#bwAddReason').val());
   if(raw === '' || isNaN(pct)){ tlToast({html:'Enter the Proposed CB %', type:'warn'}); return; }
   if(!rs){ tlToast({html:'Add Reason is required', type:'warn'}); return; }
-  if(d.lines[m.matId]){ tlToast({html:m.matId+' is already in '+bwCtx(k).cbom+' '+d.ver, type:'warn'}); return; }
+  if(d.lines[m.matId]){ tlToast({html:m.matId+' is already in '+bwDraftId(k), type:'warn'}); return; }
   if(!bwIng(m.matId)){
     var cb = {}; BW_CTX.forEach(function(c){ cb[c.key] = {val:null, type:''}; });
     BW_ING.push({comp:'CMP-'+m.matId, cid:m.matId, name:m.desc, type:ty || '—', mfg:{LV01:null, WTFD:null, TG01:null}, cb:cb, added:true});
@@ -344,7 +351,7 @@ function bwAddDo(){
   d.lines[m.matId] = {val:pct, type:ty, action:'ADD', reason:rs};
   bwDirty(k); BW_SELD = k;
   $('#bwAddModal').modal('close');
-  tlToast({html:m.matId+' '+m.desc+' added to '+bwCtx(k).cbom+' '+d.ver, type:'ok'});
+  tlToast({html:m.matId+' '+m.desc+' added to '+bwDraftId(k), type:'ok'});
   bwRender();
 }
 // 어디에도 안 쓰이는 추가 성분 행 정리 (초안 취소 · 줄 삭제 뒤)
