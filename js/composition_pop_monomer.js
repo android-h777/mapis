@@ -49,7 +49,7 @@ function mnSrcList(){
   inCtxList().forEach(function(c){
     if(r && r !== 'DIRECT' && c.key !== r) return;   // Monomer 도 CBOM 단위 — 요청이 열리면 그 CBOM 의 Active · Working Draft 만
     if(!c.noActive) a.push({key:c.key, draft:false, id:c.cbom+' '+c.ver, lbl:c.cbom+' '+c.ver+' · Active'});
-    if(BW_DRAFT[c.key]) a.push({key:c.key, draft:true, id:bwDraftId(c.key), lbl:bwDraftId(c.key)+' · Working Draft'});
+    if(bwRev(c.key)) a.push({key:c.key, draft:true, id:bwDraftId(c.key), lbl:bwDraftId(c.key)+' · Working Draft'});
   });
   return a;
 }
@@ -71,6 +71,12 @@ function mnStart(basis){
   MN.updSrc = basis === 'sim' && src ? {key:src.key, draft:src.draft, id:src.id} : null;
   tlToast({html:'Monomer Composition v'+(MN.ver + 1)+' Draft started — '+MN.updBasis, type:'ok'});
   apDirty(); bwRender();
+}
+// 수정 모드 = Monomer Update 도 자동으로 열림(이전 버전 값 그대로, 사용자는 고치기만) · 수정 모드가 끝나면 정리 (hoo 2026-12-14)
+function mnAuto(){
+  if(apLocked()) return;
+  if(!cmpReq()){ if(MN.upd){ MN.upd = null; MN.updBasis = ''; MN.updSrc = null; } return; }
+  if(!MN.upd) MN.upd = MN.subs.map(function(s){ return {sid:s.sid, name:s.name, cas:s.cas, ct:s.ct, p:s.pCur, m:s.mCur}; });
 }
 function mnDiscard(){ MN.upd = null; MN.updBasis = ''; MN.updSrc = null; tlToast({html:'Monomer Composition Update discarded'+(MN.ver ? ' — v'+MN.ver+' stays Current' : ''), type:'info'}); bwRender(); }
 // 성분 추가 — 성분 마스터 검색(Item 카드와 같은 모달). 자유 입력 없음
@@ -104,14 +110,15 @@ function mnDiff(){
 function mnCommit(){
   var src = mnSrcSel();
   MN.subs = MN.upd.map(function(u){ return {sid:u.sid, name:u.name, cas:u.cas, ct:u.ct, pCur:+u.p || 0, mCur:+u.m || 0}; });
-  MN.ver++; MN.curSrc = MN.updSrc ? MN.updSrc.id : (MN.curSrc || (src ? src.id : ''));
+  MN.ver++; MN.curSrc = src ? src.id : MN.curSrc;
   MN.upd = null; MN.updBasis = ''; MN.updSrc = null;
 }
 function mnApItems(){
-  if(!MN.upd) return [];
+  mnAuto();
+  if(!MN.upd || (MN.ver ? !mnDiff() : !MN.upd.length)) return [];   // 자동으로 열린 Update 는 고쳤을 때만
   var n = mnDiff();
   return [{card:'pjContCard_5', cardLbl:'Monomer Composition', target:'Monomer Composition / Polymer Breakdown',
-           change:(MN.ver ? 'v'+MN.ver+' → v'+(MN.ver + 1)+' · '+(n ? n+' substance'+(n > 1 ? 's' : '')+' changed' : 'no changes yet') : 'New v1 · '+MN.upd.length+' substance'+(MN.upd.length === 1 ? '' : 's'))+' · '+MN.updBasis,
+           change:(MN.ver ? 'v'+MN.ver+' → v'+(MN.ver + 1)+' · '+(n ? n+' substance'+(n > 1 ? 's' : '')+' changed' : 'no changes yet') : 'New v1 · '+MN.upd.length+' substance'+(MN.upd.length === 1 ? '' : 's')),
            issues:mnCheck(), commit:mnCommit, done:'Monomer Composition v'+(MN.ver + 1)+' committed'}];
 }
 
@@ -128,25 +135,13 @@ function mnRenderCtx(){
   var sel = !list.length ? '<span class="grey-text">No governed CBOM yet</span>'
           : '<div class="fLine vCenter"><select class="browser-default ht25" id="mnSrcSel"'+(apLocked() ? ' disabled' : '')+'>'+list.map(function(x){ return '<option value="'+x.key+'|'+(x.draft ? 1 : 0)+'"'+(s && x.key === s.key && x.draft === s.draft ? ' selected' : '')+'>'+x.lbl+'</option>'; }).join('')+'</select>'
             + (has ? '' : '<span class="roundBox bdGray ml10" data-tip="No simulation result has been received for this CBOM version — the calculation rule is TBD with the client">No simulation result</span>')+'</div>';
-  $('#mnCtx').html('<div class="row"><div class="col s2 ar pl0">Simulation Source CBOM <i class="material-icons helpTooltip" data-tip="The governed CBOM version the Simulated columns are based on — Active or Working Draft. The source is stored with the Update it starts.">help</i></div><div class="col s4 val">'+sel+'</div>'
-    + '<div class="col s2 ar pl0">'+(MN.upd ? 'Update Basis' : 'Current Source')+'</div><div class="col s4 val">'+(MN.upd ? MN.updBasis : (MN.ver ? MN.curSrc || '—' : '—'))+'</div></div>');
+  $('#mnCtx').html('<div class="row"><div class="col s2 ar pl0">Simulation Source CBOM <i class="material-icons helpTooltip" data-tip="The governed CBOM version the Simulated columns are based on — Active or Working Draft. While a CBOM is selected for update, only that CBOM can be chosen.">help</i></div><div class="col s4 val">'+sel+'</div>'
+    + '<div class="col s2 ar pl0">Current Source</div><div class="col s4 val">'+(MN.ver ? MN.curSrc || '—' : '—')+'</div></div>');
   $('#mnHd').html((MN.ver && !MN.upd ? '<span class="roundBox bdGreen">Current v'+MN.ver+'</span>' : '') + (MN.upd ? '<span class="roundBox bdBlue">v'+(MN.ver + 1)+' DRAFT</span>' : ''));
 }
 function mnRenderBar(){
-  var bar = '';
-  if(!mnLocked()){
-    if(!MN.upd){
-      var opts = (MN.ver ? [['cur', 'Copy Current']] : []).concat(mnSimSet() && MN.subs.length ? [['sim', 'Copy Simulated']] : []).concat([['manual', 'Manual']]);
-      bar = '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen dropdown-trigger" id="mnStartBtn" data-target="mnStartMenu"><i class="material-symbols-outlined left">add</i><span class="label">Start Update</span></a>'
-          + '<ul id="mnStartMenu" class="dropdown-content">'+opts.map(function(o){ return '<li><a href="javascript:;" class="jsMnStart" data-b="'+o[0]+'">'+o[1]+'</a></li>'; }).join('')+'</ul>';
-    } else {
-      bar = '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="mnAddBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance</span></a>'
-          + '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hViva ml5" id="mnDiscardBtn"><i class="material-symbols-outlined left">close</i><span class="label">Discard Update</span></a>';
-    }
-  }
-  $('#mnBar').html(bar);
-  var t = document.getElementById('mnStartBtn');
-  if(t && window.M && M.Dropdown){ try { M.Dropdown.init(t, {constrainWidth:false, coverTrigger:false, alignment:'right'}); } catch(e){} }
+  // 버튼은 Add Substance 만 — Update 는 수정 모드에서 자동으로 열림 (hoo 2026-12-14)
+  $('#mnBar').html(MN.upd && !mnLocked() ? '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="mnAddBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance</span></a>' : '');
 }
 function mnRenderMx(){
   var up = !!MN.upd, ed = up && !mnLocked(), n = up ? 3 : 2, src = mnSrcSel();
@@ -188,7 +183,7 @@ function mnRenderMx(){
         + (up ? '<td class="ar fontB mnEditCell" data-tip="Not normalized — any total ≥ 0 is valid">'+mnTot('m').toFixed(4)+'</td>' : '') + '</tr>';
   $('#mnMx tbody').html(body);
 }
-function mnRender(){ mnRenderCtx(); mnRenderBar(); mnRenderMx(); }
+function mnRender(){ mnAuto(); mnRenderCtx(); mnRenderBar(); mnRenderMx(); }
 
 $(function(){
   // 새 조성(새 CI)에는 확정된 Monomer Composition 이 없음
@@ -197,9 +192,7 @@ $(function(){
   $('#mnCtx').on('change', '#mnSrcSel', function(){ var v = $(this).val().split('|'); MN.src = {key:v[0], draft:v[1] === '1'}; mnRender(); });
   $('#mnMx').on('click', '.jsMnDel', function(){ MN.upd.splice($(this).data('i'), 1); apDirty(); bwRender(); });
   $('#mnLegal').on('click', '.jsMnMerp', function(){ tlToast({html:$(this).data('reg')+' Legal Composition opens in MERP — authoring, approval and release are owned by Product Stewardship / HazCom', type:'info'}); });
-  $('#mnBar').on('click', '.jsMnStart', function(){ mnStart($(this).data('b')); });
   $('#mnBar').on('click', '#mnAddBtn', mnAddOpen);
-  $('#mnBar').on('click', '#mnDiscardBtn', mnDiscard);
   $('#mnMx').on('change', '.jsMnNum', function(){ var raw = $(this).val().replace(/[^0-9.]/g, ''); MN.upd[$(this).data('i')][$(this).data('f')] = raw === '' ? null : +(+raw).toFixed(4); apDirty(); bwRender(); });
   $('#mnMx').on('change', '.jsMnCt', function(){ MN.upd[$(this).data('i')].ct = $(this).val(); apDirty(); bwRender(); });
 });

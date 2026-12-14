@@ -143,6 +143,15 @@ function bwNewDraft(key){
   BW_SELD = key; BW_TARGET = c.plant;
 }
 bwNewDraft('LV01');
+// Start Update — 요청 대상 CBOM 고르기 + Working Draft 열기(Active 를 그대로 복사, 새 CBOM 은 이미 초안)
+function bwStart(k){
+  var c = bwCtx(k); if(cmpReq() || apLocked() || !c) return;
+  CMP_REQ.key = k; BW_TARGET = c.plant;
+  if(!c.noActive && !BW_DRAFT[k]) bwNewDraft(k);
+  if(typeof inFocus === 'function') inFocus(k);
+  tlToast({html:'Update started for '+cmpReqLbl()+' — '+BW_DRAFT[k].ver+' Working Draft is open; Input · Item · Monomer · Properties can be edited too', type:'ok'});
+  bwRender();
+}
 
 // 표에 나올 열 — 플랜트 순서대로, 플랜트 안에서는 MFG BOM(표준 → 기타) → CBOM 마다 Active → Working Draft
 //   같은 플랜트의 CBOM 여러 개는 그 플랜트 묶음 아래 각자 열로 펼쳐 비교 (수정 요청 ④)
@@ -197,33 +206,25 @@ function bwRenderSel(){
         // 플랜트의 Active CBOM 마다 한 덩어리 — 윗줄 = 체크(Active 열 보이기), 아랫줄 = Applicability 칩 · 열린 초안 칩 · 버튼
         var cs = BW_CTX.filter(function(c){ return c.plant === p.key; });
         if(!cs.length) return '<span class="grey-text">—</span>';
-        var rq = cmpReq(), none = !apItems().length;
+        var rq = cmpReq();
         return cs.map(function(c, i){
           var d = BW_DRAFT[c.key], on = rq === c.key;
-          // 요청 대상 고르기 · 풀기 — 대상이 없으면 CBOM 마다 Start Update, 대상이면 Edit 칩(변경이 하나도 없을 때만 Cancel Update)
+          // 요청 대상 고르기 · 풀기 (hoo 2026-12-14 — Start Update 하나로: 누르면 Working Draft 가 바로 열림, 수량을 안 바꾸면 버전도 안 오르고 요청에도 안 들어감)
+          //   Cancel Update = 이 CBOM 의 초안(수량 변경 포함)을 버리고 보기 모드로. 다른 카드에 변경이 남아 있으면 그 카드에서 먼저 버림
           var req = apLocked() ? '' : on
-            ? (none ? '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGrey jsBwReqEnd" data-tip="Release this CBOM — every card goes back to view mode"><i class="material-symbols-outlined left">close</i>Cancel Update</a>' : '')
+            ? '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGrey jsBwReqEnd" data-tip="Discard every change of this request — every card goes back to view mode"><i class="material-symbols-outlined left">close</i>Cancel Update</a>'
             : rq ? ''
-            : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen jsBwReq" data-ctx="'+c.key+'" data-tip="Edit this CBOM and its Input · Item · Monomer · Properties — one approval request per CBOM"><i class="material-symbols-outlined left">edit</i>Start Update</a>';
+            : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen jsBwReq" data-ctx="'+c.key+'" data-tip="Open this CBOM as a Working Draft with its Input · Item · Monomer · Properties — one approval request per CBOM"><i class="material-symbols-outlined left">edit</i>Start Update</a>';
           var chip = d ? '<span class="roundBox '+(BW_ST_CLS[d.status] || 'bdGray')+'" data-tip="'+(c.noActive ? (c.isNew ? 'New CBOM draft' : 'New Composition BOM draft') : 'Open revision draft')+' — edit it in the Working Draft column">'+d.ver+' '+d.status.replace('_', ' ')+'</span>' : '';
-          var top, btn = '';
+          var top;
           if(c.noActive && !d) return '<span class="grey-text">—</span>';   // 새 조성 — 이 플랜트엔 Active 도 초안도 없음
-          if(c.noActive){
-            // Active 가 아직 없음(새 조성 · 마법사로 만든 새 CBOM) — 체크할 Active 열이 없음, 코드만
-            top = '<span class="bwCbCode">'+(d ? (d.code || c.cbom) : c.cbom)+'</span>';
-            if(c.isNew && d && !bwLocked(d)) btn = '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hViva jsBwCancelRev" data-ctx="'+c.key+'"><i class="material-symbols-outlined left">close</i>Cancel New CBOM</a>';
-          } else {
-            top = cb('jsBwCbom', c.key, 'cbom', BW_SEL.cb[c.key], c.cbom+' '+c.ver);
-            btn = d
-              ? (bwLocked(d) ? '' : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hViva jsBwCancelRev" data-ctx="'+c.key+'"><i class="material-symbols-outlined left">close</i>Cancel Revision</a>')
-              : apLocked() || !on ? ''   // 개정은 요청 대상 CBOM 에서만
-              : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen jsBwRevise" data-ctx="'+c.key+'" data-tip="Same CBOM ID — next version as a Draft"><i class="material-symbols-outlined left">add</i>Create Revision</a>';
-          }
+          // Active 가 아직 없음(새 조성 · 마법사로 만든 새 CBOM) — 체크할 Active 열이 없음, 코드만
+          top = c.noActive ? '<span class="bwCbCode">'+(d.code || c.cbom)+'</span>' : cb('jsBwCbom', c.key, 'cbom', BW_SEL.cb[c.key], c.cbom+' '+c.ver);
           return '<div class="bwCbBlk'+(i ? ' mt10' : '')+'"><div class="fLine vCenter">'+top+'</div>'
                + '<div class="fLine vCenter bwRevRow mt5">'+bwScopeChip(c)
                // Active 지만 이 자재의 어떤 Variant 에도 적용되지 않는 CBOM(Override 에 가려짐) — Coverage 에 안 나오는 이유를 여기서 표시
                + (!c.noActive && !bwUsed(c) ? '<span class="roundBox bdGray" data-tip="Active, but not applied to Mat '+p.mat+' — a more specific Override covers every MFG BOM Variant (see CBOM Coverage)">Not applied</span>' : '')
-               + chip+(on && !apLocked() ? cmpEditChip(false).replace(' ml10', '') : '')+btn+req+'</div></div>';
+               + chip+(on && !apLocked() ? cmpEditChip(false).replace(' ml10', '') : '')+req+'</div></div>';
         }).join('');
       })
   );
@@ -359,8 +360,11 @@ function bwActivate(k){
   c.ver = d.ver; if(d.code){ c.cbom = d.code; c.noActive = false; c.isNew = false; }
   delete BW_DRAFT[k]; BW_SEL.cb[k] = true; if(BW_SELD === k) BW_SELD = null;
 }
+// CBOM 이 실제로 개정되나 — 새 CBOM 이거나 Working Draft 수량 · 유형이 Active 와 다를 때.
+//   Start Update 로 열기만 하고 안 바꾼 초안은 버전도 안 올리고 요청에도 안 들어감 (Input 은 이때 Create Update)
+function bwRev(k){ var d = BW_DRAFT[k], c = bwCtx(k); return !!d && !!c && (!!c.noActive || bwChanged(k) > 0); }
 function bwApItems(){
-  return BW_CTX.filter(function(c){ return BW_DRAFT[c.key]; }).map(function(c){
+  return BW_CTX.filter(function(c){ return bwRev(c.key); }).map(function(c){
     var k = c.key, d = BW_DRAFT[k], n = bwChanged(k);
     var cnt = Object.keys(d.lines).filter(function(cid){ return d.lines[cid].val != null; }).length;
     return {key:k, card:'pjContCard_2', cardLbl:'BOM Workspace', target:c.plant+' · '+(d.code || c.cbom),
@@ -396,21 +400,22 @@ function bwCheck(k){
 // 새 조성 Tolling 시나리오인지 (js/composition_pop_new.js 의 CMP_ACTIVE)
 function bwTolling(){ return !!(window.CMP_ACTIVE && window.CMP_ACTIVE.mode === 'TOLLING'); }
 // 개정 취소 — 확인 없이 바로 초안만 지우고 토스트 (참조엔 없는 기능, hoo 요청 2026-11-30). Active CBOM 은 그대로, In Review 는 Recall 먼저
-function bwCancelRev(k){
+function bwCancelRev(k, quiet){
   var c = bwCtx(k), d = BW_DRAFT[k], id = bwDraftId(k);
   delete BW_DRAFT[k]; if(BW_SELD === k) BW_SELD = null;
   if(c.isNew){   // 마법사로 만든 새 CBOM — Active 가 없으니 CBOM 자체가 없어짐
     BW_CTX = BW_CTX.filter(function(x){ return x.key !== k; });
     BW_ING.forEach(function(ing){ delete ing.cb[k]; });
-    tlToast({html:'New CBOM '+id+' discarded', type:'info'});
-  } else tlToast({html:id+' discarded — '+c.cbom+' '+c.ver+' stays Active', type:'info'});
+    if(!quiet) tlToast({html:'New CBOM '+id+' discarded', type:'info'});
+  } else if(!quiet) tlToast({html:id+' discarded — '+c.cbom+' '+c.ver+' stays Active', type:'info'});
+  if(quiet) return;
   // 남은 변경이 없으면 수정 모드도 끝 — Edit 칩이 사라지고 CBOM 마다 Start Update 로 돌아감 (hoo 2026-12-14)
   if(cmpReqOn(k) && !apItems().length) CMP_REQ.key = null;
   bwRender();
 }
 
 // ── + New CBOM 마법사 (수정 요청 3장 · ①⑦) — 1 Applicability → 2 Creation Basis → 3 Validate → 4 Create ──
-//   새 CBOM = 새 ID + v1 Draft (Revision 아님). 같은 정확한 Applicability Key 에 Active CBOM 이 있으면 막고 Create Revision 으로 안내
+//   새 CBOM = 새 ID + v1 Draft (Revision 아님). 같은 정확한 Applicability Key 에 Active CBOM 이 있으면 막고 Start Update 로 안내
 var BN = {};
 var BN_STEPS = ['Where does it apply?', 'What should it copy?', 'Validate', 'Create'];
 var BN_SCOPES = [
@@ -494,7 +499,7 @@ function bnRender(){
            // 상황에 맞는 다음 행동 — 새 CBOM 초안이 이미 있음 / 개정 초안이 이미 열려 있음 / 개정을 새로 만들면 됨
            + (cf.noActive ? ' — edit that draft in the Working Draft column'
               : BW_DRAFT[cf.key] ? ' — its revision '+BW_DRAFT[cf.key].ver+' is already open, edit it in the Working Draft column'
-              : ' — change it with Create Revision instead of a new CBOM')+'</div></div></div>'
+              : ' — change it with Start Update instead of a new CBOM')+'</div></div></div>'
          : '<div class="bnVal bnOk"><i class="material-icons">check_circle</i><div><div class="fontM">No conflict found</div><div class="font13 mt5">No Active CBOM uses this exact Applicability Key — a new CBOM can be created</div></div></div>')
        + '<div class="inputArea mt20">'
        + bnRow('Compliance Item', 'E14P60K') + bnRow('Plant', BN.plant)
@@ -518,7 +523,7 @@ function bnFoot(){
   var f = '';
   if(BN.step > 1) f += '<a href="javascript:;" class="waves-effect hBtn hGrey jsBnBack"><i class="material-icons left">arrow_back</i><span class="label">Back</span></a>';
   if(BN.step === 3 && bnConflict() && !bnConflict().noActive && !BW_DRAFT[bnConflict().key])
-    f += '<a href="javascript:;" class="waves-effect waves-light hBtn hGreen ml10 jsBnRev"><i class="material-icons left">add</i><span class="label">Create Revision</span></a>';
+    f += '<a href="javascript:;" class="waves-effect waves-light hBtn hGreen ml10 jsBnRev"><i class="material-icons left">add</i><span class="label">Start Update</span></a>';
   if(BN.step < 4){
     var off = (BN.step === 2 && !bnSource()) || (BN.step === 3 && !!bnConflict());
     f += '<a href="javascript:;" class="waves-effect waves-light hBtn hViva ml10 jsBnNext'+(off ? ' disabled' : '')+'"><span class="label ml10 mr5">Next</span><i class="material-icons mr0">arrow_forward</i></a>';
@@ -686,9 +691,8 @@ $(function(){
     BN.step++; bnRender();
   });
   $('#bnFoot').on('click', '.jsBnCreate', bnCreate);
-  $('#bnFoot').on('click', '.jsBnRev', function(){   // 충돌 — 같은 Key 의 Active CBOM 을 개정으로
-    var k = bnConflict().key; $('#bwNewModal').modal('close');
-    bwNewDraft(k); if(typeof inFocus === 'function') inFocus(k); tlToast({html:'Revision draft '+bwCtx(k).cbom+' '+BW_DRAFT[k].ver+' created — edit it in the Working Draft column', type:'ok'}); bwRender();
+  $('#bnFoot').on('click', '.jsBnRev', function(){   // 충돌 — 같은 Key 의 Active CBOM 을 Start Update 로
+    var k = bnConflict().key; $('#bwNewModal').modal('close'); bwStart(k);
   });
   if(window.glassTrack){
     $('#bnBody').on('mousemove', '.bnPick', glassTrack);
@@ -698,24 +702,24 @@ $(function(){
   $('#bwAddQ').on('input', function(){ bwAddList($(this).val()); });
   $('#bwAddTbody').on('click', '.jsBwAddPick', function(){ bwAddPick($(this).data('id')); });
   $('#bwAddOk').on('click', bwAddDo);
-  $('#bwSelBody').on('click', '.jsBwCancelRev', function(){ bwCancelRev($(this).data('ctx')); });
   // 요청 대상 CBOM 고르기 · 풀기
-  $('#bwSelBody').on('click', '.jsBwReq', function(){
-    var k = $(this).data('ctx'), c = bwCtx(k); if(cmpReq() || apLocked()) return;
-    CMP_REQ.key = k; BW_TARGET = c.plant; if(typeof inFocus === 'function') inFocus(k);
-    tlToast({html:'Update Request started for '+cmpReqLbl()+' — its cards can be edited now', type:'ok'});
-    bwRender();
-  });
+  $('#bwSelBody').on('click', '.jsBwReq', function(){ bwStart($(this).data('ctx')); });
+  // 변경이 있으면 한 번 더 눌러야 버림 (버튼이 'Discard All Changes' 로 바뀌고 3초 뒤 돌아옴)
   $('#bwSelBody').on('click', '.jsBwReqEnd', function(){
-    if(apItems().length) return;
-    var l = cmpReqLbl(); CMP_REQ.key = null;
-    tlToast({html:l+' released — every card is in view mode', type:'info'});
-    bwRender();
-  });
-  $('#bwSelBody').on('click', '.jsBwRevise', function(){
-    var k = $(this).data('ctx'); if(!cmpReqOn(k)) return;
-    bwNewDraft(k); if(typeof inFocus === 'function') inFocus(k);
-    tlToast({html:'Revision draft '+bwCtx(k).cbom+' '+BW_DRAFT[k].ver+' created from the Applicable Active CBOM — edit it in the Working Draft column', type:'ok'});
+    var k = cmpReq(), $b = $(this); if(!k || apLocked()) return;
+    if(apItems().length && !$b.hasClass('jsArmed')){
+      $b.addClass('jsArmed hViva').removeClass('hGrey').find('i').text('delete'); $b.contents().last()[0].textContent = 'Discard All Changes';
+      setTimeout(function(){ if($b.hasClass('jsArmed')) bwRenderSel(); }, 3000);
+      return;
+    }
+    var l = cmpReqLbl();
+    if(typeof IN !== 'undefined') inDiscard(k, true);
+    if(typeof IT !== 'undefined'){ delete IT.upd[k]; delete IT.basis[k]; IT.attrUpd = {}; if(IT.ta[k]) IT.ta[k].upd = null; }
+    if(typeof MN !== 'undefined' && MN.upd){ MN.upd = null; MN.updBasis = ''; MN.updSrc = null; }
+    if(typeof PR !== 'undefined') PR.upd = null;
+    if(BW_DRAFT[k]) bwCancelRev(k, true);
+    CMP_REQ.key = null;
+    tlToast({html:l+' update cancelled — every card is back in view mode', type:'info'});
     bwRender();
   });
   // Working Draft 셀 편집 — 값은 입력 끝날 때(change) 반영, 빈 값 = 이 초안에서 뺌

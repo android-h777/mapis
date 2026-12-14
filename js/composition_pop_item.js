@@ -8,7 +8,6 @@
 //   Direct Item(새 조성 3rd Party · Waste) = 플랜트 · Master 없이 Item 하나만(key 'DIRECT')
 //   결재는 통합 Approval 카드(itApItems)
 
-var IT_SRC = ['Ingredient', 'Reagent', 'Process Aid', 'Clean-up', 'Filter Aid', 'Rxn Product', 'By-product', 'Side-product', 'Co-product'];
 var IT_CT  = ['Active', 'Biocide', 'Bound', 'Impurity'];
 var IT_TS  = ['Yes', 'Potential', 'No'];
 
@@ -294,7 +293,7 @@ function itApItems(){
   if(!IT.ready) return [];
   var out = [], card = 'pjContCard_4', lbl = 'Item Composition';
   itKeys().forEach(function(k){
-    if(IT.upd[k]){
+    if(IT.upd[k] && (!IT.ver[k] || itDiff(k))){   // 자동으로 열린 Update 는 고쳤을 때만
       var v = IT.ver[k] || 0, n = itDiff(k), cnt = Object.keys(IT.upd[k]).filter(function(s){ return +IT.upd[k][s].conc > 0; }).length;
       out.push({key:k, card:card, cardLbl:lbl, target:itTgt(k), change:v ? 'v'+v+' → v'+(v + 1)+' · '+(n ? itPl(n, 'substance')+' changed' : 'no changes yet') : 'New v1 · '+itPl(cnt, 'substance'),
                 issues:itCheck(k), commit:function(){ itCommitCtx(k); }, done:itId(k)+' v'+(v + 1)+' committed'});
@@ -310,7 +309,7 @@ function itApItems(){
               issues:[], commit:itCommitMaster, done:'Master v'+(mv + 1)+' committed'});
   }
   itKeys().forEach(function(k){
-    var chg = itTaChanged(k), is = IT.upd[k] || chg ? itTaCheck(k) : [];
+    var chg = itTaChanged(k), live = IT.upd[k] && (!IT.ver[k] || itDiff(k)), is = live || chg ? itTaCheck(k) : [];
     if(!chg && !is.length) return;
     out.push({key:k, card:card, cardLbl:lbl, chip:'SiH / PCAA', target:(IT.direct ? 'Direct Item' : itC(k).plant)+' · Technical Assessment · '+itId(k), change:chg ? itTaDiff(k).join(' · ') : 'assessment required',
               issues:is, commit:function(){ itTaCommit(k); }, done:'SiH / PCAA committed'});
@@ -396,7 +395,7 @@ function itRenderCtx(){
   if(IT.direct) return;
   var wk = itWk(), mk = itMasterKeys(false);
   $('#itCtxBody').html(itCtxList().map(function(c){
-    var k = c.key, on = !!IN.editMode && k === wk, bd = BW_DRAFT[k], d = IT.upd[k], p = bwPlant(c.plant);
+    var k = c.key, on = !!IN.editMode && k === wk, bd = bwRev(k) && BW_DRAFT[k], d = IT.upd[k], p = bwPlant(c.plant);
     var sel = on ? '<span class="roundBox bdOrange inTgt" data-tip="Update Request target — edited here; check other rows to compare"><i class="material-symbols-outlined">check</i></span>'
                  : '<label class="chkCenter" data-tip="Compare side by side"><input type="checkbox" class="filled-in jsItShow" data-k="'+k+'"'+(IT.show[k] ? ' checked' : '')+'/><span></span></label>';
     var cbom = c.noActive ? (bd.code || c.cbom)+'<span class="roundBox bdGray ml10">'+bd.ver+' DRAFT</span>'
@@ -422,26 +421,12 @@ function itRenderHead(){
   var h = '<span class="inHdTxt">'+(IT.direct ? itId(k) : c.plant+' · '+itId(k))+'</span>'
         + (IT.direct ? '<span class="roundBox bdGray ml10" data-tip="Single item — no plant, CBOM or Master roll-up">Direct Item</span>' : bwScopeChip(c, 'ml10'))
         + (v && !d ? '<span class="roundBox bdGreen ml5">Current v'+v+'</span>' : '')
-        + (d ? '<span class="roundBox bdBlue ml5">v'+((v || 0) + 1)+' DRAFT</span><span class="roundBox bdGray ml5" data-tip="Creation Basis — what this Update Draft was started from">Basis · '+itEsc(IT.basis[k] || '—')+'</span>' : '')
+        + (d ? '<span class="roundBox bdBlue ml5">v'+((v || 0) + 1)+' DRAFT</span>' : '')
         + (itRec(k) ? '<span class="roundBox bdOrange ml5" data-tip="Simulated differs from Current — Start Update to bring the change into a governed draft">Update Recommended</span>' : '')
         + (itNeed(k) ? '<span class="roundBox bdRed ml5" data-tip="A new CBOM needs its Item Composition v1 — Start Update">v1 required</span>' : '');
   $('#itHd').html(h);
-  var bar = '';
-  if(!lock){
-    if(d && !itBlocked(k)){
-      if(!(IT.direct && !v)) bar += itBtn('hViva', 'close', 'Discard Update', '', 'itDiscardBtn');
-      bar += itBtn('hBlue', 'send', 'Validate &amp; Submit Request', 'Checks every open change of this Update Request and submits it for approval', 'itSubmitBtn');
-    } else if(itBlocked(k)){
-      bar = '';   // 보기 모드 · 요청 대상 아님 — 편집 버튼 없음
-    } else {
-      var opts = (v ? [['cur', '', 'Copy Current']] : []).concat(IT.direct ? [] : [['sim', '', 'Copy Simulated']])
-        .concat(itKeys().filter(function(x){ return x !== k && IT.ver[x]; }).map(function(x){ return ['ex', x, 'Copy Existing · '+itId(x).replace('ITEM-', '')]; }))
-        .concat([['manual', '', 'Manual']]);
-      bar = '<a href="javascript:;" class="ml5 waves-effect waves-light hBtn hSmall hGreen dropdown-trigger" id="itStartBtn" data-target="itStartMenu"><i class="material-symbols-outlined left">add</i><span class="label">Start Update</span></a>'
-          + '<ul id="itStartMenu" class="dropdown-content">'+opts.map(function(o){ return '<li><a href="javascript:;" class="jsItStart" data-b="'+o[0]+'" data-f="'+o[1]+'">'+o[2]+'</a></li>'; }).join('')+'</ul>';
-    }
-  }
-  $('#itBar').html(bar);
+  // 버튼 없음 — 수정 모드면 Update 가 자동으로 열림(이전 버전 값 그대로). 결재는 Approval 카드에서 (hoo 2026-12-14)
+  $('#itBar').html('');
   var t = document.getElementById('itStartBtn');
   if(t && window.M && M.Dropdown){ try { M.Dropdown.init(t, {constrainWidth:false, coverTrigger:false, alignment:'right'}); } catch(e){} }
 }
@@ -451,15 +436,14 @@ function itRenderSel(){
   var k = itWk();
   function cb(cls, key, on, lbl){ return '<label class="mr20"><input type="checkbox" class="filled-in '+cls+'" data-k="'+key+'"'+(on ? ' checked' : '')+'/><span>'+lbl+'</span></label>'; }
   var has = [[itKeys().some(function(x){ return IT.ver[x] && (x === k || IT.show[x]); }), 'cur', 'Current'], [!IT.direct, 'sim', 'Simulated'], [!!IT.upd[k], 'upd', 'Update']].filter(function(x){ return x[0]; });
-  var h = has.length > 1 ? has.map(function(x){ return cb('jsItState', x[1], IT.states[x[1]], x[2]); }).join('') : '';   // 상태가 하나뿐이면 고를 게 없음
-  if(has.length === 1) IT.states[has[0][1]] = true;
+  var h = '';   // 상태 체크 없음 — Current · Update 는 늘, Simulated 는 위가 바뀌었을 때 자동 (hoo 2026-12-14)
   if(!IT.direct && (IT.m.ver || itAnyDraft())) h += (h ? '<span class="inSelDiv"></span>' : '')+cb('jsItMaster', 'M', IT.master, 'Master');
   $('#itSel').html(h);
   var tool = '';
   if(IT.upd[k] && !itLocked()) tool += itBtn('', 'add', 'Add Substance', 'Search the Substance Master', 'itAddBtn');
   if(!IT.direct && (IT.m.ver || itAnyDraft())){
     tool += itBtn('jsItMd', 'account_tree', 'Master Derivation', 'Worst-case Upper per substance → normalized Master Conc · version history');
-    if(itAnyDraft()) tool += itBtn('jsItMd jsItMdImp', 'compare_arrows', 'Update Impact', 'Master recalculated with the open Update — is a new Master version needed?');
+    if(itMasterChanged()) tool += itBtn('jsItMd jsItMdImp', 'compare_arrows', 'Update Impact', 'Master recalculated with the open Update — is a new Master version needed?');
   }
   $('#itTool').html(tool);
 }
@@ -471,14 +455,14 @@ function itRenderMx(){
   (IT.direct ? ['DIRECT'] : [wk].concat(itKeys().filter(function(k){ return k !== wk && IT.show[k]; }))).forEach(function(k){
     var parts = [];
     if(st.cur && IT.ver[k]) parts.push({mode:'cur', map:IT.cur[k]});
-    if(st.sim && !IT.direct){ var si = itSimInfo(k); parts.push({mode:'sim', map:si.map, info:si}); }
+    if(st.sim && itUpstream(k)){ var si = itSimInfo(k); parts.push({mode:'sim', map:si.map, info:si}); }
     if(k === wk && st.upd && IT.upd[k]) parts.push({mode:'upd', map:IT.upd[k]});
     if(parts.length) groups.push({k:k, parts:parts});
   });
   var mParts = [], mc = itMasterCur(), mu = itMasterUpd(), mChg = itMasterChanged();
   if(IT.master && !IT.direct){
     if(st.cur && IT.m.ver) mParts.push({mode:'cur', m:mc});
-    if(st.upd && itAnyDraft()) mParts.push({mode:'upd', m:mu});
+    if(st.upd && itAnyDraft() && (mChg || !IT.m.ver)) mParts.push({mode:'upd', m:mu});   // Master Update 열 = 다시 계산한 Master 가 달라질 때만 (Update 가 자동으로 열려 있어도 안 바뀌면 안 보임)
   }
   if(!groups.length && !mParts.length){ $t.find('thead').html(''); $t.find('tbody').html('<tr><td class="ac grey-text">'+(IT.direct ? 'No Item Composition yet' : 'No state selected')+'</td></tr>'); return; }
 
@@ -540,7 +524,8 @@ function itRenderMx(){
         sum(id, v);
         if(!editing){ tr += '<td class="al font13 itSrc itEditCell itGs'+(bl('src') ? ' blue-text fontM' : '')+'">'+srcTxt(v)+'</td><td class="ar itEditCell'+(bl('conc') ? ' blue-text fontM' : '')+'">'+itNum(v.conc)+'</td><td class="ar itEditCell'+(bl('upper') ? ' blue-text fontM' : '')+'">'+itNum(v.upper)+'</td>'; return; }
         var sv = v.src && v.src.length ? v.src.join(' + ') : '';
-        tr += '<td class="al itEditCell itGs">'+sel('jsItSrc', key, IT_SRC, sv, bl('src'))+'</td>'
+        // Src 는 위(Input Behavior · Reaction)에서 정해지는 값 — Update 에서도 읽기 전용 (참조 v265 itcSrcCell)
+        tr += '<td class="al font13 itSrc itEditCell itGs'+(bl('src') ? ' blue-text fontM' : '')+'">'+(sv || '—')+'</td>'
             + '<td class="ar itEditCell"><div class="aniInput inNumIn"><input type="text" class="browser-default ar jsItNum'+(bl('conc') ? ' blue-text' : '')+'" data-f="conc" value="'+(v.conc == null || v.conc === '' ? '' : itNum(v.conc))+'" placeholder="—"><span class="focus-border"></span></div></td>'
             + '<td class="ar nowrap itEditCell"><div class="fLine vCenter hFlexEnd"><div class="aniInput inNumIn"><input type="text" class="browser-default ar jsItNum'+(bl('upper') ? ' blue-text' : '')+((+v.conc > 0) && (v.upper == null || v.upper === '' || +v.upper < +v.conc) ? ' inNeed' : '')+'" data-f="upper" value="'+(v.upper == null || v.upper === '' ? '' : itNum(v.upper))+'" placeholder="—"><span class="focus-border"></span></div>'
             + '<a href="javascript:;" class="jsItDel ml5" data-tip="Remove from Update"><i class="material-symbols-outlined tiny">close</i></a></div></td>';
@@ -636,7 +621,20 @@ function itRenderMd(){
 }
 
 // 없어진 맥락(새 CBOM 취소 등)의 초안 · 비교 체크 정리
+// 수정 모드 = 대상 CBOM(Direct Item 은 DIRECT)의 Item Update 가 자동으로 열림 — 이전 버전 값이 기본, 처음(v1)이면 Simulated.
+//   대상이 아닌 맥락의 자동 초안 · TA 변경은 정리. 안 고친 Update 는 요청에 안 들어감 (hoo 2026-12-14)
+function itAuto(){
+  var r = cmpReq();
+  Object.keys(IT.upd).forEach(function(k){ if(k !== r){ delete IT.upd[k]; delete IT.basis[k]; } });
+  Object.keys(IT.ta).forEach(function(k){ if(k !== r && IT.ta[k].upd) IT.ta[k].upd = null; });
+  if(!itAnyDraft()) IT.attrUpd = {};
+  if(r && !apLocked() && !IT.upd[r] && (IT.direct ? r === 'DIRECT' : !!bwCtx(r)))
+    IT.upd[r] = itCopy(IT.ver[r] ? IT.cur[r] : (IT.direct ? {} : itSimInfo(r).map));
+}
+// Simulated 열 — 위(CBOM · Input)가 바뀌어 Current 와 달라졌을 때만 자동으로 (처음 만드는 Item 은 늘)
+function itUpstream(k){ return !IT.direct && (!IT.ver[k] || itMapDiff(IT.simAt[k], itSim(k)) > 0); }
 function itSync(){
+  itAuto();
   if(IT.direct) return;
   var ks = itKeys();
   ['upd', 'basis', 'show'].forEach(function(f){ Object.keys(IT[f]).forEach(function(k){ if(ks.indexOf(k) < 0) delete IT[f][k]; }); });
@@ -688,7 +686,6 @@ $(function(){
     IT.show[k] = this.checked; cmpAnimTable('#itMx', itRender);
   });
   $('#itSel').on('change', '.jsItMaster', function(){ IT.master = this.checked; cmpAnimTable('#itMx', itRender); });
-  $('#itSel').on('change', '.jsItState', function(){ IT.states[$(this).data('k')] = this.checked; cmpAnimTable('#itMx', itRender); });
   $('#itBar').on('click', '.jsItStart', function(){ itStart($(this).data('b'), String($(this).data('f') || '')); });
   $('#itBar').on('click', '#itDiscardBtn', itDiscard);
   $('#itBar').on('click', '#itSubmitBtn', function(){ apAct('submit'); });
@@ -702,7 +699,6 @@ $(function(){
   $('#itAddNew').on('click', '.jsItAddNew', function(){ nsOpen($.trim($('#itAddQ').val())); });
   $('#itAddOk').on('click', itAddSave);
   function cell(el){ return IT.upd[itWk()][String($(el).closest('tr').data('k'))]; }
-  $('#itMx').on('change', '.jsItSrc', function(){ var u = cell(this), v = $(this).val(); u.src = v ? v.split(' + ') : []; apDirty(); bwRender(); });
   $('#itMx').on('change', '.jsItNum', function(){ var u = cell(this), raw = $(this).val().replace(/[^0-9.]/g, ''); u[$(this).data('f')] = raw === '' ? null : itR(parseFloat(raw)); apDirty(); bwRender(); });
   $('#itMx').on('click', '.jsItDel', function(){ delete IT.upd[itWk()][String($(this).closest('tr').data('k'))]; apDirty(); bwRender(); });
   $('#itMx').on('change', '.jsItAttr', function(){ var k = String($(this).data('k')), f = $(this).data('f'); (IT.attrUpd[k] = IT.attrUpd[k] || {})[f] = $(this).val(); apDirty(); bwRender(); });

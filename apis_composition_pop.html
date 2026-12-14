@@ -245,6 +245,12 @@
 				</div>
 
 				<!-- ① Input Composition (참조 v265 Starting-material substances) — CBOM 원료 × 성분 구성, Plants × States 넓은 표 -->
+				<!-- Basis / Lineage (수정 요청 10장) — 작업 맥락의 Input 이 어디서 왔나 · 읽기 전용 · 접기 가능 -->
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Input Composition Basis / Lineage <i class="material-icons helpTooltip" data-tip="Where the working Input Composition comes from — read-only traceability, not an editable value.">help</i></div>
+				</div>
+				<div id="inLinWrap"><div class="inputArea mt10" id="inLin"></div></div>
+
 				<!-- Input Composition Contexts (수정 요청 7장) — Input 하나 = Plant + CBOM + Applicability. 행 = 작업 맥락, 체크 = 같이 비교 -->
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Input Composition Contexts <i class="material-icons helpTooltip" data-tip="One Input Composition per Active CBOM — Plant + CBOM + Applicability. Check rows to view them side by side. While a CBOM is selected for update in BOM Workspace, its row is the one being edited (orange).">help</i></div>
@@ -256,12 +262,6 @@
 						<tbody id="inCtxBody"></tbody>
 					</table>
 				</div></div>
-
-				<!-- Basis / Lineage (수정 요청 10장) — 작업 맥락의 Input 이 어디서 왔나 · 읽기 전용 · 접기 가능 -->
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Input Composition Basis / Lineage <i class="material-icons helpTooltip" data-tip="Where the working Input Composition comes from — read-only traceability, not an editable value.">help</i></div>
-				</div>
-				<div id="inLinWrap"><div class="inputArea mt10" id="inLin"></div></div>
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Input Composition <i class="material-icons helpTooltip" data-tip="Starting-material substances — pre-filled from the Composition BOM and each source material composition. Current = last approved · Simulation = what-if recalculation (not submitted) · Update = governed draft (submitted for approval). Behavior is initialized from the CBOM Ingredient Type: Blend → Remains 100%, Process Aid / Clean-up / Filter Aid → Excluded 0% (locked), Alt Ingredient / Recycle → not included. Reagent and Separates need Technology confirmation (the reaction role is only a suggestion).">help</i><span id="inHd"></span></div>
@@ -275,9 +275,6 @@
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
 					<table id="inMx"><thead></thead><tbody></tbody></table>
 				</div>
-
-				<!-- 반응 구역이 따라가는 Input 맥락 (수정 요청 15장) -->
-				<div class="fLine vCenter mt30 ml10" id="inRxCtx" data-tip="Reagents · Reaction Scheme · Reaction Products · Removed Components below follow this Input" data-tip-pos="bottom"></div>
 
 				<!-- ②~④ 반응 구역 — Blend 새 조성은 숨김(참조 v265: Blend 는 Reaction details 없음) · js/composition_pop_new.js -->
 				<div class="jsRxnOnly">

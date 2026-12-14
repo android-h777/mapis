@@ -125,7 +125,7 @@ function inSrcState(cid){
 }
 // 맥락의 CBOM 줄 — mode 'cur' = Active CBOM, 그 밖(Simulation · Update) = Working Draft(있으면) 또는 Active
 function inSource(k, mode){
-  var c = bwCtx(k), d = mode !== 'cur' && BW_DRAFT[k];
+  var c = bwCtx(k), d = mode !== 'cur' && bwRev(k) && BW_DRAFT[k];   // 안 바꾼 초안은 원본으로 치지 않음
   return {draft:!!d, cbom:(d && d.code) || c.cbom, ver:d ? d.ver : c.ver,
           line:function(ing){ var x = d ? d.lines[ing.cid] : (c.noActive ? null : ing.cb[k]); return x && x.val != null ? x : null; }};
 }
@@ -191,7 +191,7 @@ function inTotal(rows, f){ return rows.reduce(function(a, r){ return a + (r.beh 
 
 // ── 초안 · Simulation 만들기 / 버리기 ──
 // 초안 종류 — new = 새 CBOM 과 같이 생긴 v1 · rev = 원본 CBOM 이 개정 중(그 버전을 따라감) · upd = 같은 원본에서 판단 값만
-function inKind(k){ return IN.draft[k].isNew ? 'new' : (BW_DRAFT[k] ? 'rev' : 'upd'); }
+function inKind(k){ return IN.draft[k].isNew ? 'new' : (bwRev(k) ? 'rev' : 'upd'); }
 function inBasisTxt(k){
   var c = bwCtx(k), d = IN.draft[k], bd = BW_DRAFT[k];
   if(!d) return IN.basis[k] || '—';
@@ -205,15 +205,24 @@ function inCreate(k){
   var c = bwCtx(k); if(IN.draft[k] || inBlocked(k) || inLocked()) return;
   IN.draft[k] = {ver:'v'+((IN.ver[k] || 0) + 1)};
   BW_TARGET = c.plant; IN.states.upd = true; inDirty();
-  tlToast({html:inId(c)+' '+IN.draft[k].ver+' Draft created'+(BW_DRAFT[k] ? ' — follows '+inSource(k, 'upd').cbom+' '+inSource(k, 'upd').ver+' DRAFT' : ' — edit Behavior · Residual in the Update columns'), type:'ok'});
+  tlToast({html:inId(c)+' '+IN.draft[k].ver+' Draft created'+(bwRev(k) ? ' — follows '+inSource(k, 'upd').cbom+' '+inSource(k, 'upd').ver+' DRAFT' : ' — edit Behavior · Residual in the Update columns'), type:'ok'});
   bwRender();
 }
-function inDiscard(k){
+function inDiscard(k, quiet){
   var c = bwCtx(k), d = IN.draft[k]; if(!d || d.isNew) return;
   delete IN.draft[k]; delete IN.dec[k]; delete IN.man[k]; delete IN.rx[k]; inArRevert(k);
   if(IN_RP.ctx === k && IN_RP.cur){ IN_RP.upd = JSON.parse(JSON.stringify(IN_RP.cur)); }
+  if(quiet) return;
   tlToast({html:inId(c)+' '+d.ver+' Draft discarded — v'+IN.ver[k]+' stays Active', type:'info'});
   bwRender();
+}
+// 수정 모드 = 대상 CBOM 의 Input Update 가 자동으로 열림(이전 버전 값 그대로, 사용자는 고치기만) · 원본 CBOM 수량이 바뀌면 Simulation 도 자동
+//   대상이 아닌 맥락의 자동 초안은 정리(새 CBOM v1 은 CBOM 초안과 같이 감). 안 고친 Update 는 요청에 안 들어감 (hoo 2026-12-14)
+function inAuto(){
+  var r = cmpReq();
+  Object.keys(IN.draft).forEach(function(k){ if(k !== r && !IN.draft[k].isNew) inDiscard(k, true); });
+  if(r && !apLocked() && bwCtx(r) && IN.ver[r] && !IN.draft[r]) IN.draft[r] = {ver:'v'+(IN.ver[r] + 1)};
+  BW_CTX.forEach(function(c){ if(bwRev(c.key)) IN.sim[c.key] = true; else delete IN.sim[c.key]; });
 }
 // 새 CBOM 초안 ↔ Input v1 초안을 맞춤 — 새 CBOM 이 생기면 Input v1 도 같이, 새 CBOM 이 취소되면 같이 없어짐 (수정 요청 9장)
 // 시작 시 Active CBOM 마다 Current 스냅샷(= Active Input) — 이후 Current 는 그 Input 을 Commit 할 때만 바뀜(CBOM 이 먼저 승인돼도 그대로).
@@ -228,7 +237,7 @@ function inInit(){
   IN.wk = cmpReq() && bwCtx(cmpReq()) ? cmpReq() : bwApplied(bwTarget(), true).key;
 }
 function inSync(){
-  inInit();
+  inInit(); inAuto();
   BW_CTX.forEach(function(c){ if(c.noActive && BW_DRAFT[c.key] && !IN.draft[c.key]) IN.draft[c.key] = {ver:'v1', isNew:true}; });
   ['draft', 'dec', 'man', 'rx', 'sim', 'show'].forEach(function(f){
     Object.keys(IN[f]).forEach(function(k){ var c = bwCtx(k); if(!c || (c.noActive && !BW_DRAFT[k])) delete IN[f][k]; });
@@ -240,20 +249,24 @@ function inSync(){
 // 작업 맥락 — 수정 모드 = 요청 대상 CBOM(고정, 행 클릭으로 안 바뀜) · 보기 모드 = 체크한 맥락 중 맨 위 (체크는 최소 하나)
 function inViewSync(){
   var list = inCtxList(), r = cmpReq();
-  if(r && list.some(function(c){ return c.key === r; })){ IN.editMode = true; IN.wk = r; return; }
-  if(IN.editMode){ IN.show[IN.wk] = true; IT.show[IN.wk] = true; IN.editMode = false; }   // 수정 모드를 막 끝냄 — 보던 맥락은 계속 보이게
+  if(r && list.some(function(c){ return c.key === r; })){
+    // 수정 모드로 막 들어옴(또는 대상이 바뀜) — 예전 비교 체크는 비우고 대상 CBOM 만 (hoo 2026-12-14 "다른 CBOM 골라도 LV01 이 체크돼 있음")
+    if(IN.editKey !== r){ IN.show = {}; IT.show = {}; IN.editKey = r; }
+    IN.editMode = true; IN.wk = r; return;
+  }
+  if(IN.editMode){ IN.show = {}; IT.show = {}; IN.show[IN.wk] = true; IT.show[IN.wk] = true; IN.editMode = false; IN.editKey = null; }   // 수정 모드를 막 끝냄 — 방금 고치던 맥락 하나만 보이게
   var f = list.find(function(c){ return IN.show[c.key]; });
   if(!f){ f = list.find(function(c){ return c.key === IN.wk; }) || list[0]; if(f) IN.show[f.key] = true; }
   if(f) IN.wk = f.key;
 }
 // 원본 CBOM 초안 때문에 Input 이 달라지는데 Input 초안은 아직 없음 — Create Revision 이 필요
-function inStale(k){ return !!BW_DRAFT[k] && !bwCtx(k).noActive && !IN.draft[k] && inDiffRows(inRows(k, 'cur'), inRows(k, 'sim')) > 0; }
+function inStale(k){ return bwRev(k) && !bwCtx(k).noActive && !IN.draft[k] && inDiffRows(inRows(k, 'cur'), inRows(k, 'sim')) > 0; }
 
 // ── Input Composition Contexts — 맥락 고르기(행 = 작업 맥락, 체크 = 같이 비교) ──
 function inChips(a){ return a.map(function(x, i){ return i ? x.replace('class="roundBox', 'class="roundBox ml5') : x; }).join(''); }
 function inRenderCtx(){
   $('#inCtxBody').html(inCtxList().map(function(c){
-    var k = c.key, on = !!IN.editMode && k === IN.wk, bd = BW_DRAFT[k], d = IN.draft[k], nr = inNotReady(k).length, p = bwPlant(c.plant);
+    var k = c.key, on = !!IN.editMode && k === IN.wk, bd = bwRev(k) && BW_DRAFT[k], d = IN.draft[k], nr = inNotReady(k).length, p = bwPlant(c.plant);
     var sel = on ? '<span class="roundBox bdOrange inTgt" data-tip="Update Request target — edited here; check other rows to compare"><i class="material-symbols-outlined">check</i></span>'
                  : '<label class="chkCenter" data-tip="Compare side by side"><input type="checkbox" class="filled-in jsInShow" data-k="'+k+'"'+(IN.show[k] ? ' checked' : '')+'/><span></span></label>';
     var cbom = c.noActive ? (bd.code || c.cbom)+'<span class="roundBox bdGray ml10">'+bd.ver+' DRAFT</span>'
@@ -276,24 +289,13 @@ function inBtn(cls, icon, lbl, tip, off){
   return off ? '<span class="inOff ml5" data-tip="'+off+'">'+b+'</span>' : b.replace('class="waves', 'class="ml5 waves');
 }
 function inRenderHead(){
-  var k = IN.wk, c = bwCtx(k), d = IN.draft[k], nr = inNotReady(k).length, bd = BW_DRAFT[k], lock = apLocked();
+  var k = IN.wk, c = bwCtx(k), d = IN.draft[k], nr = inNotReady(k).length, bd = bwRev(k) && BW_DRAFT[k], lock = apLocked();
   $('#inHd').html('<span class="inHdTxt">'+c.plant+' · '+((c.noActive && bd && bd.code) || c.cbom)+'</span>'+bwScopeChip(c, 'ml10')
     + (IN.ver[k] ? '<span class="roundBox bdGreen ml5">Active Input v'+IN.ver[k]+'</span>' : '')
     + (d ? '<span class="roundBox bdBlue ml5">'+d.ver+' DRAFT</span>' : '')
     + (nr ? '<span class="roundBox bdRed ml5" data-tip="Total and completeness are provisional until every ingredient can be exploded — the Update Request cannot be submitted">NOT READY · '+nr+' Source Issue'+(nr > 1 ? 's' : '')+'</span>' : ''));
-  var bar = '';
-  if(!lock){
-    var blk = cmpReqBlk(k);
-    bar += IN.sim[k] ? inBtn('hViva jsInSimOff', 'close', 'Discard Simulation')
-                     : inBtn('jsInSimOn', 'calculate', 'Create Simulation', 'What-if — recalculate from the latest source. Not submitted for approval');
-    if(d && !blk){ if(!d.isNew) bar += inBtn('hViva jsInDiscard', 'close', inKind(k) === 'rev' ? 'Discard Revision' : 'Discard Update'); }
-    else if(IN.ver[k] && !d && cmpReq()){   // 보기 모드 = 만들기 버튼 없음
-      var src = inSource(k, 'upd');
-      bar += inBtn('hGreen jsInCreate', 'add', 'Create Revision', 'v'+IN.ver[k]+' → v'+(IN.ver[k] + 1)+' Draft — follows '+src.cbom+' '+src.ver+' DRAFT', blk || (bd ? '' : 'The source CBOM has no Working Draft — Create Update to change Behavior · Residual'))
-           + inBtn('hGreen jsInCreate', 'add', 'Create Update', 'v'+IN.ver[k]+' → v'+(IN.ver[k] + 1)+' Draft on the same source CBOM — change Behavior · Residual · exceptions', blk || (bd ? 'The source CBOM is being revised — Create Revision so the Input follows it' : ''));
-    }
-  }
-  $('#inActBar').html(bar);
+  // 버튼 없음 — 수정 모드면 Update 가 자동으로 열리고, 원본 CBOM 수량이 바뀌면 Simulation 도 자동 (hoo 2026-12-14)
+  $('#inActBar').html('');
 }
 
 // ── Basis / Lineage — 이 Input 이 어디서 왔나 (읽기 전용, 수정 요청 10장) ──
@@ -316,7 +318,7 @@ function inRenderSel(){
   function cb(s, lbl, has){
     return has ? '<label class="mr20"><input type="checkbox" class="filled-in jsInState" data-s="'+s+'"'+(IN.states[s] ? ' checked' : '')+'/><span>'+lbl+'</span></label>' : '';
   }
-  $('#inSel').html(cb('cur', 'Current', !!IN.ver[k]) + cb('sim', 'Simulation', !!IN.sim[k]) + cb('upd', 'Update', !!IN.draft[k]));
+  $('#inSel').html('');   // 상태 체크 없음 — Current · Update 는 늘, Simulation 은 원본 CBOM 수량이 바뀌었을 때 자동 (hoo 2026-12-14)
 }
 
 // ── 넓은 표 — 맥락(작업 맥락 + 비교) × 상태 ──
@@ -574,11 +576,6 @@ function nsSubmit(){
 //   반응 구역이 보는 Input = 작업 맥락의 Update 초안(있으면) 또는 Current
 function inRxMode(){ return IN.draft[IN.wk] ? 'upd' : 'cur'; }
 function inRxRows(){ return inRows(IN.wk, inRxMode()); }
-function inRenderRxCtx(){
-  var k = IN.wk, c = bwCtx(k), d = IN.draft[k], src = inSource(k, d ? 'upd' : 'cur');
-  $('#inRxCtx').html('<span class="roundBox bdGray">'+c.plant+'</span><span class="roundBox bdGray ml5">'+src.cbom+' '+src.ver+(src.draft ? ' DRAFT' : '')+'</span>'+bwScopeChip(c, 'ml5')
-    + (d ? '<span class="roundBox bdBlue ml5">Input '+d.ver+' Update</span>' : '<span class="roundBox bdGreen ml5">Input v'+IN.ver[k]+' Current</span>'));
-}
 function inSubLink(name, code){ return code ? '<span class="matLink" data-tip="Open source material '+code+' in Raw Material Hub" data-tip-pos="bottom">'+name+'</span>' : name; }
 function inExTag(r){ return r.level === 'MANUAL' ? '<span class="roundBox bdGreen ml5" data-tip="Exception reason: '+inEsc(r.reason || '')+(r.sid ? ' · '+r.sid : '')+'">ADD</span>' : ''; }
 function inSubCell(r){ return '<div class="fontM nowrap">'+inSubLink(r.sub, r.code)+inExTag(r)+'</div><div class="font13 grey-text">'+r.cas+'</div>'; }
@@ -862,8 +859,8 @@ function inApItems(){
   var items = [];
   BW_CTX.forEach(function(c){
     var k = c.key, d = IN.draft[k];
-    if(d){
-      var n = inDiff(k), parts = [], basis = inBasisTxt(k)+(BW_DRAFT[k] && IN.ver[k] ? ' · '+inSource(k, 'upd').cbom+' '+inSource(k, 'upd').ver : '');
+    if(d && (!IN.ver[k] || inChanged(k))){   // 자동으로 열린 Update 는 고쳤을 때만
+      var n = inDiff(k), parts = [], basis = inBasisTxt(k)+(bwRev(k) && IN.ver[k] ? ' · '+inSource(k, 'upd').cbom+' '+inSource(k, 'upd').ver : '');
       if(!IN.ver[k]) parts.push(n+' substance'+(n === 1 ? '' : 's'));
       else if(n) parts.push(n+' substance'+(n > 1 ? 's' : '')+' changed');
       if(inRpChanged(k)) parts.push('Reaction Products');
@@ -884,11 +881,12 @@ function inApItems(){
 
 function inRender(){
   inSync();
-  bwRenderSel();   // Input 초안만으로도 요청이 열리고 닫히니 BOM 의 Create Revision 버튼도 다시
-  inRenderCtx(); inRenderHead(); inRenderLin(); inRenderSel(); inRenderMx(); inRenderRxCtx();
+  bwRenderSel();   // Input 초안만으로도 요청이 열리고 닫히니 BOM 의 Cancel Update 버튼도 다시
+  inRenderCtx(); inRenderHead(); inRenderLin(); inRenderSel(); inRenderMx();
   var rows = inRxRows();
   inRenderAr(rows); inRenderRp(rows); inRenderDerived();
-  $('#inExBtn').toggle(!inLocked() && !!IN.draft[IN.wk]);
+  var ex = !inLocked() && !!IN.draft[IN.wk];
+  $('#inExBtn').toggle(ex); $('#inSelRow').toggle(ex);   // 상태 체크가 없어져 이 줄엔 Add Substance Exception 만 — 없으면 줄째 숨김
   if($('#inRxModal').is(':visible')) inRenderRx();
   if(typeof itRender === 'function') itRender();
   if(typeof mnRender === 'function') mnRender();
@@ -915,12 +913,7 @@ $(function(){
     if(!this.checked && !IN.editMode && !inCtxList().some(function(c){ return c.key !== k && IN.show[c.key]; })){ this.checked = true; return; }
     IN.show[k] = this.checked; cmpAnimTable('#inMx', inRender);
   });
-  $('#inSel').on('change', '.jsInState', function(){ IN.states[$(this).data('s')] = this.checked; cmpAnimTable('#inMx', inRenderMx); });
   // 초안 · Simulation 만들기 / 버리기
-  $('#inActBar').on('click', '.jsInSimOn', function(){ IN.sim[IN.wk] = true; IN.states.sim = true; cmpAnimTable('#inMx', inRender); });
-  $('#inActBar').on('click', '.jsInSimOff', function(){ delete IN.sim[IN.wk]; cmpAnimTable('#inMx', inRender); });
-  $('#inActBar').on('click', '.jsInCreate', function(){ var k = IN.wk; cmpAnimTable('#inMx', function(){ inCreate(k); }); });
-  $('#inActBar').on('click', '.jsInDiscard', function(){ var k = IN.wk; cmpAnimTable('#inMx', function(){ inDiscard(k); }); });
   function rowOf(el){ var key = $(el).closest('tr').data('key'); return inRows(IN.wk, 'upd').find(function(r){ return r.key === key; }); }
   $('#inMx').on('change', '.jsInBeh', function(){
     var r = rowOf(this), beh = $(this).val();

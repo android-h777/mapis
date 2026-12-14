@@ -119,6 +119,7 @@ function apAct(act){
       var tg = cmpReqLbl(), nr = apNext();
       var done = items.map(function(it){ it.commit(); return it.done; });
       AP.last = AP.appr; AP.appr = null; AP.status = 'NONE'; AP.dirty = false;
+      var rk = cmpReq(); if(rk && BW_DRAFT[rk]) delete BW_DRAFT[rk];             // 수량을 안 바꿔 요청에 안 든 초안
       CMP_REQ.key = null;                                                         // 요청이 끝나면 대상도 풀림 → 다음 CBOM 을 고를 수 있음
       if(typeof refLogApproval === 'function') refLogApproval(items, nr, tg);   // Version History 계보
       tlToast({html:tg+' '+apRevLbl(nr)+' approved — '+done.join(' · '), type:'ok'});
