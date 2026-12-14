@@ -1,0 +1,254 @@
+<!DOCTYPE html lang="ko">
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>APIS MPM</title>
+    <link rel="stylesheet" type="text/css" href="css/materialize.css">
+    <link rel="stylesheet" type="text/css" href="css/mpm_common.css">
+    <link rel="stylesheet" type="text/css" href="css/aside_fold.css">
+    <link type="text/css" rel="stylesheet" href="css/animate.min.css">
+    <link rel="preload" href="mapis_lib/font/material-icons.woff2" as="font" type="font/woff2" crossorigin>
+    <link href="mapis_lib/css/material-symbols-local.css" type="text/css" rel="stylesheet">
+    <script type="text/javascript" charset="utf-8" src="js/jquery-3.3.1.min.js"></script>
+    <script type="text/javascript" charset="utf-8" src="mapis_lib/js/lib/jquery-ui-1.14.1.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/materialize.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/apis_util.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/glass_engine.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/aside_fold.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_master.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/rxn_template_data.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/rxn_template_pop.js"></script>
+
+    <script>
+        // ── Reaction Template 상세 · 작성 팝업 — 공통 껍데기(메뉴 · 스크롤 · 모달 · 토스트). 카드 로직은 js/rxn_template_pop.js ──
+        function tlToast(o){ glassToast(o.html, o.type || 'info'); }
+
+        $(document).ready(function(){
+          // 스크롤스파이 + 좌측 메뉴 (composition_pop 동일)
+          $(window).on('scroll', function() {
+            let scrollPosition = $(window).scrollTop() + parseFloat($(".contArea").css("margin-top"));
+            $('.cardBox[id]:visible').each(function(idx, o) {
+              const sectionTop = $(o).offset().top;
+              const sectionBottom = sectionTop + $(this).outerHeight() + parseFloat($(this).css("margin-top"));
+              const sectionId = $(o).attr('id');
+              if (scrollPosition >= sectionTop && scrollPosition < sectionBottom) {
+                $('.menu-item').removeClass('active');
+                $('.menu-item[data-target="' + sectionId + '"]').addClass('active');
+                return false;
+              }
+            });
+            if($(window).scrollTop() + window.innerHeight >= $(document).height() - 2){
+              $('.menu-item').removeClass('active');
+              $('.menu-item[data-target="' + $('.cardBox[id]:visible').last().attr('id') + '"]').addClass('active');
+            }
+          });
+          $('.menu-item').on('click', function() {
+            const targetId = $(this).data('target');
+            const targetElement = $('#' + targetId);
+            if (targetElement.length) {
+              let scrollTop = targetElement.offset().top - parseFloat($(".contArea").css("margin-top"));
+              $('html, body').animate({ scrollTop: scrollTop }, { queue:false, duration:500, complete:function(){
+                $('.menu-item').removeClass('active');
+                $('.menu-item[data-target="'+targetId+'"]').addClass('active');
+              }});
+            }
+          });
+          // 모달 (npdi 패턴 — modalBlur 배경)
+          $('#rtPickModal, #rtAskModal, #rtCmpModal').modal({
+            onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
+            onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
+          });
+        });
+</script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body class="popup type2 rxtPop">
+	<header class="z-depth-1">
+		<section class="titArea">
+			<div><img src="img/MAPISLogo-25.png"></div>
+			<div class="statusTit">
+				<div class="tit" id="rtTit"></div>
+				<div class="roundBox" id="rtHdrSt"></div>
+			</div>
+		</section>
+	</header>
+
+	<aside class="leftAside z-depth-1 blurArea">
+		<section>
+			<ul class="menuUl">
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor active" data-target="rtCard_1">
+					<i class="material-symbols-outlined left">inventory_2</i><span>Basic Information</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="rtCard_2">
+					<i class="material-symbols-outlined left">thermostat</i><span>Default Conditions</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="rtCard_3">
+					<i class="material-symbols-outlined left">science</i><span>Reaction Lines</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="rtCard_4">
+					<i class="material-symbols-outlined left">widgets</i><span>Expected Products</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="rtCard_5">
+					<i class="material-symbols-outlined left">account_tree</i><span>Applicability</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="rtCard_6">
+					<i class="material-symbols-outlined left">fact_check</i><span>Assessment Rules</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="rtCard_7">
+					<i class="material-symbols-outlined left">history</i><span>Version History</span>
+				</li>
+			</ul>
+		</section>
+		<section class="btnArea" id="rtBar"></section>
+	</aside>
+
+	<div class="contArea">
+		<article class="contArticle">
+
+			<!-- ── Card 1 : Basic Information — Template identity (ID · Version · Status = SYSTEM) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="rtCard_1">
+				<div class="cardTit2"><i class="material-symbols-outlined left">inventory_2</i>Basic Information</div>
+				<div id="rtIssues" style="display:none;"></div>
+				<div class="inputArea" id="rtBasic"></div>
+			</section>
+
+			<!-- ── Card 2 : Default Reaction Conditions — 기본값일 뿐, Applied Reaction 이 덮어쓸 수 있음 ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="rtCard_2">
+				<div class="cardTit2"><i class="material-symbols-outlined left">thermostat</i>Default Conditions <i class="material-icons helpTooltip" data-tip="Defaults only — copied into an Applied Reaction when it is created, and the Applied Reaction may override them without changing this master.">help</i></div>
+				<div class="inputArea" id="rtCond"></div>
+			</section>
+
+			<!-- ── Card 3 : Reaction Lines — 기대 Input 매칭 · 역할 정의 (Behavior / Residual 은 참고값) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="rtCard_3">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">science</i>Reaction Lines <i class="material-icons helpTooltip" data-tip="Expected reactants / catalysts used to match and validate the Input. Behavior and Residual here are defaults / expectations — the governed Input Behavior and Residual stay in Input Composition.">help</i></div>
+					<div class="fLine vCenter mr10" id="rtLineBar"></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:120px;"><col style="width:175px;"><col style="width:165px;"><col style="width:130px;"><col style="width:150px;"><col style="width:13%;"><col style="width:40px;"></colgroup>
+						<thead><tr><th class="al">Substance</th><th class="al">Role</th><th class="al nowrap">Functional Group / Symbol</th><th class="al nowrap">Expected Input Behavior</th><th class="ar nowrap">Default Residual %</th><th class="al nowrap">Match Requirement</th><th class="al">Notes</th><th></th></tr></thead>
+						<tbody id="rtLineTbody"></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- ── Card 4 : Expected Products — Applied Reaction 의 초기 제안 (Reference Yield ≠ Reaction Product Conc%) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="rtCard_4">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">widgets</i>Expected Products <i class="material-icons helpTooltip" data-tip="Offered as the initial proposal when an Applied Reaction is created. Reference Yield is not the Reaction Product Conc% — the governed Conc / Residual of Reaction Products is maintained by Technology.">help</i></div>
+					<div class="fLine vCenter mr10" id="rtProdBar"></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:140px;"><col style="width:130px;"><col style="width:150px;"><col style="width:190px;"><col style="width:22%;"><col style="width:40px;"></colgroup>
+						<thead><tr><th class="al">Expected Product</th><th class="al">Role</th><th class="ar nowrap">Reference Yield %</th><th class="al nowrap">Default Origin</th><th class="al nowrap">Component Type Suggestion</th><th class="al">Notes</th><th></th></tr></thead>
+						<tbody id="rtProdTbody"></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- ── Card 5 : Applicability Scope — 이 맥락에서 고를 수 있는가 (자동 적용 아님) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="rtCard_5">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">account_tree</i>Applicability <i class="material-icons helpTooltip" data-tip="Where this template can be selected. Compliance Item is the minimum scope; Plant / Material / Composition Variant only narrow it. It decides eligibility — nothing is applied automatically.">help</i></div>
+					<div class="fLine vCenter mr10" id="rtScopeBar"></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:100px;"><col style="width:120px;"><col style="width:190px;"><col style="width:130px;"><col style="width:130px;"><col style="width:18%;"><col style="width:40px;"></colgroup>
+						<thead><tr><th class="al"><span class="essential">*</span>Compliance Item</th><th class="al">Plant</th><th class="al">Material</th><th class="al nowrap">Composition Variant</th><th class="al nowrap">Effective From</th><th class="al nowrap">Effective To</th><th class="al nowrap">Priority / Note</th><th></th></tr></thead>
+						<tbody id="rtScopeTbody"></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- ── Card 6 : Technical Composition Assessment Rules — Rule · Guidance 만 (실제 결과는 Item Composition 맥락에) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="rtCard_6">
+				<div class="cardTit2"><i class="material-symbols-outlined left">fact_check</i>Assessment Rules <i class="material-icons helpTooltip" data-tip="Rules and guidance for the Technical Composition Assessment when this chemistry is used. The actual D4 concentration, SiH result and PCAA decision are recorded on the Item Composition context — never on the template.">help</i></div>
+				<div class="cardSubTitArea mt10"><div class="cardSubTit">SiH Assessment Guidance</div></div>
+				<div class="inputArea" id="rtRuleSih"></div>
+				<div class="cardSubTitArea mt20"><div class="cardSubTit">PCAA Rule <i class="material-icons helpTooltip" data-tip="When the actual Item Composition D4 falls inside this band, the PCAA questions become applicable.">help</i></div></div>
+				<div class="inputArea" id="rtRulePcaa"></div>
+				<div class="cardSubTitArea mt20"><div class="cardSubTit">Analogy Guidance</div></div>
+				<div class="inputArea" id="rtRuleAna"></div>
+			</section>
+
+			<!-- ── Card 7 : Version History — Draft → Active → Superseded → Obsolete ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="rtCard_7">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">history</i>Version History <i class="material-icons helpTooltip" data-tip="Draft → Active → Superseded → Obsolete. Activating a new version supersedes the previous Active one. An Applied Reaction keeps the template version it references — it never moves to the latest version by itself.">help</i></div>
+					<div class="fLine vCenter mr10" id="rtHistBar"></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:90px;"><col style="width:130px;"><col style="width:120px;"><col style="width:150px;"><col style="width:auto;"></colgroup>
+						<thead><tr><th class="al">Version</th><th class="al">Status</th><th class="al">Date</th><th class="al">By</th><th class="al">Change Summary</th></tr></thead>
+						<tbody id="rtHistTbody"></tbody>
+					</table>
+				</div>
+			</section>
+
+		</article>
+	</div>
+
+	<!-- MASTER SEARCH — Substance Master / Compliance Item Master (검색해서 고르기만) -->
+	<article id="rtPickModal" class="modal" style="width:860px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5 id="rtPickTit"></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="aniInput"><input type="text" class="browser-default" id="rtPickQ" autocomplete="off"><span class="focus-border"></span></div>
+			<div id="rtPickRes" style="display:none;">
+				<div class="fixedTable hBorderTable vMiddle mt10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:18%;"><col style="width:18%;"><col style="width:18%;"></colgroup>
+						<thead><tr id="rtPickHead"></tr></thead>
+						<tbody id="rtPickTbody"></tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+	</article>
+
+	<!-- 사유 · Change Summary 입력 -->
+	<article id="rtAskModal" class="modal" style="width:640px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5 id="rtAskTit"></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row">
+					<div class="col s3 ar pl0" id="rtAskLbl"></div>
+					<div class="col s9"><div class="aniInput"><textarea class="materialize-textarea" id="rtAskTxt"></textarea><span class="focus-border"></span></div></div>
+				</div>
+			</div>
+			<div class="btnArea">
+				<a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="rtAskOk"><i class="material-symbols-outlined left">check</i><span class="label">OK</span></a>
+			</div>
+		</div>
+	</article>
+
+	<!-- Compare — Active vs Draft -->
+	<article id="rtCmpModal" class="modal" style="width:1080px;max-width:96%;">
+		<div class="modal-header mochaBg">
+			<h5 id="rtCmpTit"></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="fixedTable hBorderTable vMiddle">
+				<table>
+					<colgroup><col style="width:200px;"><col style="width:auto;"><col style="width:42%;"></colgroup>
+					<thead><tr id="rtCmpHead"></tr></thead>
+					<tbody id="rtCmpTbody"></tbody>
+				</table>
+			</div>
+		</div>
+	</article>
+
+</body>
+</html>

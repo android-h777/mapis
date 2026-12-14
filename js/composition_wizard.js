@@ -1,5 +1,7 @@
-/* Start New Composition 마법사 (참조 v265 ccWizOpen · ccWizRender · ccWizNext · ccWizCreate) — 리스트 Create 버튼
- *  1 Scenario → 2 Process(Experimental · Commercial · Tolling 만) → 3 General Information → 4 Technical Setup
+/* Start New Composition 마법사 (참조 v265 ccWizOpen · ccWizRender · ccWizNext · ccWizCreate · 수정 요청 18장) — 리스트 Create 버튼
+ *  1 Scenario(5개 — MPM Commercial / Intermediate 는 리스트 → BOM Workspace 로 들어가므로 여기 없음)
+ *  → 2 Process(Experimental · Tolling 만, 나머지는 건너뜀 = Blend) → 3 General Information → 4 Technical Setup
+ *  Analogous Product · Target Compliance Item 은 검색해서 고르기만(자유 입력 없음). 만든 조성은 리스트에 시나리오와 함께 남음(cmpAddCreated)
  *  참조 동작 그대로:
  *   - 시나리오 카드 · Process 라디오는 누르면 선택만 (다음 단계는 Next)
  *   - 고르기 전엔 Next 비활성, Target Compliance Item 고르기 전엔 Create 비활성 + 안내 문구
@@ -10,7 +12,7 @@
  */
 var WZ = {};
 var WZ_STEPS = ['Scenario','Process','General Information','Technical Setup'];
-function wzReset(){ WZ = {step:1, sc:null, proc:'', use:[], appl:'', restr:'', chem:'', analog:'', ci:''}; }
+function wzReset(){ WZ = {step:1, sc:null, proc:'', use:[], appl:'', restr:'', chem:'', analog:null, ci:'', ciObj:null}; }
 function wzOpen(){ wzReset(); wzRender(); M.Modal.getInstance(document.getElementById('ccWizard')).open(); }
 function wzHasProc(){ return WZ.sc && SCN[WZ.sc].procChoice; }
 function wzNext(){
@@ -27,7 +29,7 @@ function wzBack(){
 }
 function wzSaveGi(){
   WZ.use = $('#ccBody .jsGiUse:checked').map(function(){ return this.value; }).get();
-  WZ.appl = $('#giAppl').val(); WZ.restr = $('#giRestr').val(); WZ.chem = $('#giChem').val(); WZ.analog = $('#giAnalog').val();
+  WZ.appl = $('#giAppl').val(); WZ.restr = $('#giRestr').val(); WZ.chem = $('#giChem').val();
 }
 function wzEsc(t){ return $('<div>').text(t == null ? '' : String(t)).html().replace(/"/g, '&quot;'); }
 
@@ -41,13 +43,39 @@ function wzSteps(){
 }
 function wzTit(t, tip){ return '<div class="cardSubTit mb10">'+t+(tip ? ' <i class="material-icons helpTooltip" data-tip="'+tip+'">help</i>' : '')+'</div>'; }
 function wzPick(k, on){
-  return '<div class="cmpCard ccPick'+(on ? ' ing' : '')+'" data-sc="'+k+'">'
-       // 체크 아이콘은 늘 자리를 잡아 두고 선택된 카드만 보이게 — 고를 때 카드 크기가 변하지 않게
-       +   '<div class="cmpCardTop"><span class="cmpCardName">'+SCN[k].label+'</span><i class="material-icons ccPickOk">check_circle</i></div>'
-       +   '<div class="ccPickDesc">'+SCN[k].desc+'</div>'
+  // 시나리오 5개 = 한 줄에 하나(이름 · 설명 · 체크). 체크 아이콘은 늘 자리를 잡아 두고 선택된 줄만 보이게 — 고를 때 크기가 변하지 않게
+  return '<div class="cmpCard ccPick ccRowPick'+(on ? ' ing' : '')+'" data-sc="'+k+'">'
+       +   '<span class="cmpCardName">'+SCN[k].label+'</span><span class="ccPickDesc">'+SCN[k].desc+'</span><i class="material-icons ccPickOk">check_circle</i>'
        + '</div>';
 }
-function wzRow(lbl, val){ return '<div class="row"><div class="col s3 ar pl0">'+lbl+'</div><div class="col s9 val">'+val+'</div></div>'; }
+// 검색해서 고르기 (마스터 검색 — 자유 입력 없음). 고르면 검색 칸 자리에 고른 값 한 줄, × 로 다시 고름
+function wzCiList(){
+  return COMPOSITIONS.filter(function(c){ return !c.created; }).map(function(c){ return {id:c.id, name:c.name, mat:c.mats.join(' · '), grp:'Existing'}; })
+    .concat([{id:'CI-NPI-2050', name:'New Elastomer Y', mat:'—', grp:'NPI'}]);
+}
+var WZ_FIND = {
+  giAnalog: {ph:'Search trade name / SKU / Compliance Item', list:function(){ return wzCiList().filter(function(x){ return x.grp === 'Existing'; }); }, get:function(){ return WZ.analog; }, set:function(o){ wzSaveGi(); WZ.analog = o; }},
+  giCi:     {ph:'Search the Compliance Item Master — CI ID / Name / Material', list:wzCiList, get:function(){ return WZ.ciObj; }, set:function(o){ WZ.ciObj = o; WZ.ci = o ? o.id : ''; }, npi:true}
+};
+function wzGrp(g){ return '<span class="roundBox '+(g === 'NPI' ? 'bdOrange' : 'bdGray')+'">'+(g === 'NPI' ? 'NPI / Pre-commercial' : 'Existing')+'</span>'; }
+function wzFind(id){
+  var f = WZ_FIND[id], o = f.get();
+  if(o) return '<div class="ccFind" data-find="'+id+'"><div class="fLine vCenter"><span class="fontM">'+wzEsc(o.id)+'</span><span class="ml10 ccFindNm">'+wzEsc(o.name)+'</span>'+(f.npi ? wzGrp(o.grp).replace('class="roundBox', 'class="roundBox ml10') : '')
+       + '<a href="javascript:;" class="jsWzFindClear ml10" data-tip="Choose another"><i class="material-symbols-outlined tiny">close</i></a></div></div>';
+  return '<div class="ccFind" data-find="'+id+'">'+wzInput(id+'Q', '', f.ph)+'<div class="ccFindRes"></div></div>';
+}
+function wzFindRes(id){
+  var f = WZ_FIND[id], q = $.trim($('#'+id+'Q').val()).toLowerCase();
+  var hits = q ? f.list().filter(function(x){ return (x.id+' '+x.name+' '+x.mat).toLowerCase().indexOf(q) > -1; }).slice(0, 5) : [];
+  var h = '';
+  if(q) h = '<div class="fixedTable hBorderTable vMiddle"><table><colgroup><col style="width:24%;"><col style="width:auto;"><col style="width:18%;">'+(f.npi ? '<col style="width:24%;">' : '')+'</colgroup><tbody>'
+          + (hits.length ? hits.map(function(x){ return '<tr class="cPointer jsWzFindPick" data-id="'+x.id+'"><td class="al fontM nowrap">'+x.id+'</td><td class="al">'+wzEsc(x.name)+'</td><td class="al nowrap">'+x.mat+'</td>'+(f.npi ? '<td class="al nowrap">'+wzGrp(x.grp)+'</td>' : '')+'</tr>'; }).join('')
+                         : '<tr><td class="ac grey-text" colspan="'+(f.npi ? 4 : 3)+'">No match</td></tr>')
+          + '</tbody></table></div>';
+  if(f.npi) h += '<div class="fLine flexEnd mt10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsWzNpiNew" data-tip="No Compliance Item yet — create an NPI / Pre-commercial compliance context for this composition"><i class="material-icons left">add</i><span class="label">New NPI Compliance Context</span></a></div>';
+  $('.ccFind[data-find="'+id+'"] .ccFindRes').html(h);
+}
+function wzRow(lbl, val){ return '<div class="row'+(/ccFindRes/.test(val) ? ' ccTop' : '')+'"><div class="col s3 ar pl0">'+lbl+'</div><div class="col s9 val">'+val+'</div></div>'; }
 function wzInput(id, val, ph, list){ return '<div class="aniInput"><input type="text" class="browser-default" id="'+id+'" value="'+wzEsc(val)+'" placeholder="'+ph+'"'+(list ? ' list="'+list+'"' : '')+' autocomplete="off"><span class="focus-border"></span></div>'; }
 function wzList(id, opts){ return '<datalist id="'+id+'">'+opts.map(function(o){ return '<option value="'+wzEsc(o)+'">'; }).join('')+'</datalist>'; }
 function wzSel(id, opts, cur, ph){
@@ -77,7 +105,7 @@ function wzRender(){
   var h = wzSteps(), s = WZ.sc ? SCN[WZ.sc] : null;
   if(WZ.step === 1){
     h += wzTit('Business Scenario — what are you creating?')
-       + '<div class="cmpGrid ccGrid">' + SCN_ORDER.map(function(k){ return wzPick(k, WZ.sc === k); }).join('') + '</div>';
+       + '<div class="cmpGrid ccGrid ccRows">' + SCN_ORDER.map(function(k){ return wzPick(k, WZ.sc === k); }).join('') + '</div>';
   } else if(WZ.step === 2){
     // 참조의 Blend / Partial Reaction 설명 상자는 design-note(설계 메모 — Design Notes 켤 때만 보임)라 화면엔 안 넣음
     h += wzTit('Composition Process — '+s.label)
@@ -93,17 +121,11 @@ function wzRender(){
        + wzRow('Product Application', wzInput('giAppl', WZ.appl, 'Intended / recommended use (type or pick)', 'dlAppl'))
        + wzRow('Restricted Use', wzInput('giRestr', WZ.restr, 'e.g. not for food-contact applications (optional)', 'dlRestr'))
        + wzRow('Chemical Characterisation', wzSel('giChem', GI_CHEM, WZ.chem, '— select —'))
-       + wzRow('Analogous Product', wzInput('giAnalog', WZ.analog, 'Search trade name / SKU', 'dlAnalog'))
-       + '</div>' + wzList('dlAppl', GI_APPL) + wzList('dlRestr', GI_RESTR) + wzList('dlAnalog', COMPOSITIONS.map(function(c){ return c.name; }));
+       + wzRow('Analogous Product <i class="material-icons helpTooltip" data-tip="Reference product for technical comparison — picked from the product / Compliance Item master">help</i>', wzFind('giAnalog'))
+       + '</div>' + wzList('dlAppl', GI_APPL) + wzList('dlRestr', GI_RESTR);
   } else {
     var proc = WZ.proc || 'BLEND';
-    var ci = '<select class="browser-default ccSel'+(WZ.ci ? '' : ' ccReq')+'" id="giCi"><option value="">— select Target Compliance Item —</option>'
-           + '<optgroup label="Existing Compliance Item">'
-           + COMPOSITIONS.map(function(c){ return '<option value="'+c.id+'"'+(WZ.ci === c.id ? ' selected' : '')+'>'+c.id+' · '+c.name+'</option>'; }).join('')
-           + '</optgroup><optgroup label="NPI / Pre-commercial">'
-           + '<option value="CI-NPI-2050"'+(WZ.ci === 'CI-NPI-2050' ? ' selected' : '')+'>CI-NPI-2050 · New Elastomer Y</option>'
-           + '<option value="CI-NPI-NEW"'+(WZ.ci === 'CI-NPI-NEW' ? ' selected' : '')+'>+ New NPI Compliance Context</option>'
-           + '</optgroup></select>';
+    var ci = wzFind('giCi');
     var rows = SCN_STAGES.map(function(st){
       var v = STAGE_VAL[stageVal(WZ.sc, proc, st.key)];
       return '<tr'+(v[1] === 'N/A' ? ' class="ccNa"' : '')+'><td class="al">'+st.label+'</td><td class="ac"><span class="roundBox '+v[0]+'">'+v[1]+'</span></td></tr>';
@@ -119,10 +141,11 @@ function wzRender(){
        + '<thead><tr><th class="al">Applicable Stage</th><th class="ac">This Scenario</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
        + '<div class="inputArea mt10">'
        + wzRow('Creation Basis <i class="material-icons helpTooltip" data-tip="Where the starting values come from">help</i>',
-               '<div class="ccRadios">'+BASIS_BY_CTX[s.ctx].map(function(b, i){ return wzRadio('ccBasis', b, b, i === 0); }).join('')+'</div>')
+               '<div class="ccRadios">'+scnBasis(WZ.sc).map(function(b, i){ return wzRadio('ccBasis', b, b, i === 0); }).join('')+'</div>')
        + '</div>';
   }
   $('#ccBody').html(h).scrollTop(0);
+  $('#ccBody .ccFind').each(function(){ if($(this).find('.ccFindRes').length) wzFindRes($(this).data('find')); });   // Target CI 는 고르기 전에도 New NPI 버튼이 보이게
   if(animate){ wzMorph(body, from); $(body).children().not('.cmpProg').addClass('ccFadeIn'); }
   wzFoot();
 }
@@ -147,12 +170,13 @@ function wzCreate(){
   var s = SCN[WZ.sc];
   var basis = $('#ccBody input[name="ccBasis"]:checked').val() || '';
   M.Modal.getInstance(document.getElementById('ccWizard')).close();
-  var c = COMPOSITIONS.find(function(x){ return x.id === WZ.ci; });
-  var nm = c ? '['+c.id+'] '+c.name : (WZ.ci === 'CI-NPI-2050' ? '[CI-NPI-2050] New Elastomer Y' : '[CI-NPI-NEW] New NPI Compliance Context');
+  var nm = '['+WZ.ci+'] '+WZ.ciObj.name;
   var q = {new:1, sc:WZ.sc, proc:WZ.proc || 'BLEND', ci:WZ.ci, nm:nm,
            card:(s.ctx === 'DIRECT_ITEM' ? 'pjContCard_4' : 'pjContCard_2'), basis:basis,
-           use:WZ.use.join(', '), appl:WZ.appl || '', restr:WZ.restr || '', chem:WZ.chem || '', analog:WZ.analog || ''};
-  window.open('apis_composition_pop.html?'+$.param(q), '', 'width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes');
+           use:WZ.use.join(', '), appl:WZ.appl || '', restr:WZ.restr || '', chem:WZ.chem || '', analog:WZ.analog ? WZ.analog.id+' · '+WZ.analog.name : ''};
+  var url = 'apis_composition_pop.html?'+$.param(q);
+  if(typeof cmpAddCreated === 'function') cmpAddCreated(q, WZ.ciObj, url);   // 리스트에 시나리오와 함께 남김
+  window.open(url, '', 'width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes');
 }
 
 $(function(){
@@ -168,7 +192,14 @@ $(function(){
     $(this).addClass('ing').siblings('.ccPick').removeClass('ing'); wzFoot();
   });
   $('#ccBody').on('change', 'input[name="ccProc"]', function(){ WZ.proc = this.value; wzFoot(); });
-  $('#ccBody').on('change', '#giCi', function(){ WZ.ci = this.value; wzRender(); });
+  // 검색해서 고르기 — 결과만 다시 그림(입력 포커스 유지), 고르면 그 단계를 다시 그림
+  $('#ccBody').on('input', '.ccFind input', function(){ wzFindRes($(this).closest('.ccFind').data('find')); });
+  $('#ccBody').on('click', '.jsWzFindPick', function(){
+    var id = $(this).closest('.ccFind').data('find'), f = WZ_FIND[id], pid = String($(this).data('id'));
+    f.set(f.list().find(function(x){ return x.id === pid; })); wzRender();
+  });
+  $('#ccBody').on('click', '.jsWzNpiNew', function(){ WZ_FIND.giCi.set({id:'CI-NPI-NEW', name:'New NPI Compliance Context', mat:'—', grp:'NPI'}); wzRender(); });
+  $('#ccBody').on('click', '.jsWzFindClear', function(){ var id = $(this).closest('.ccFind').data('find'); WZ_FIND[id].set(null); wzRender(); $('#'+id+'Q').focus(); });
   $('#ccFoot').on('click', '.jsWzBack', wzBack);
   $('#ccFoot').on('click', '.jsWzNext', wzNext);
   $('#ccFoot').on('click', '.jsWzCreate', wzCreate);

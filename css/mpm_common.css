@@ -5675,6 +5675,8 @@ textarea.materialize-textarea:focus:not([readonly]) {
     margin-left: 2px;
     color: #e87e05;
 }
+/* 표 머리글 안 도움말 아이콘 — 머리글 글자와 세로 중앙 (기본 baseline 이면 3.5px 위로 뜸) */
+th .material-icons.helpTooltip { vertical-align: middle; position: relative; top: -1px; }
 .material-icons.helpModal {
     cursor: pointer;
     font-size: 16px;
@@ -6123,6 +6125,21 @@ select.browser-default {
 .ccPickDesc { font-size: 13px; color: #6b5d50; margin-top: 5px; }
 .ccPickOk { font-size: 20px; line-height: 20px; color: #5a78b3; opacity: 0; transition: opacity .15s ease; }
 .ccPick.ing .ccPickOk { opacity: 1; }
+/* 시나리오 고르기 — 한 줄에 하나(이름 · 설명 · 체크) · 검색해서 고르기(Target CI · Analogous Product) */
+.ccGrid.ccRows { grid-template-columns: 1fr; }
+.ccPick.ccRowPick { display: flex; align-items: center; padding: 15px; }
+.ccRowPick .cmpCardName { flex: 0 0 310px; }
+.ccRowPick .ccPickDesc { flex: 1 1 auto; margin-top: 0; }
+.ccRowPick .ccPickOk { flex: 0 0 auto; }
+.ccFind { width: 100%; }
+.ccFind .ccFindNm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccFind .fLine { min-height: 30px; }
+.ccWizard .ccFind .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+.ccWizard .ccFind .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
+.cmpCard.na { cursor: default; }
+.ccWizard .inputArea .row.ccTop { align-items: flex-start; }               /* 검색 결과가 아래로 펼쳐져도 라벨은 검색 칸 줄에 */
+.ccWizard .inputArea .row.ccTop .col.ar { min-height: 40px; }
+.ccWizard .inputArea .row.ccTop .val { padding-top: 5px; padding-bottom: 5px; }
 .ccWizard .inputArea .row { display: flex; align-items: center; min-height: 40px; }
 .ccWizard .inputArea .row .col.ar { display: flex; align-items: center; justify-content: flex-end; }
 .ccWizard .inputArea .row .val { padding-right: 0; }
@@ -6175,7 +6192,7 @@ select.browser-default {
 /* ── Composition BOM Workspace — 비교 표 가로 스크롤(hBorderTable 의 overflow-x:hidden 을 이 표만 풂) · 초안 편집 칸 · 비활성 버튼 ── */
 .fixedTable.hBorderTable.xScroll { overflow-x: auto; max-height: 60vh; overflow-y: auto; }   /* 넓은 표: 높이 제한 → 가로 스크롤바가 늘 화면 안에 */
 #bwMx tr.bwTot td, #inMx tr.inTot td { position: sticky; bottom: 0; z-index: 2; box-shadow: inset 0 1px 0 #9a8b4e; }   /* TOTAL 줄 아래 고정 */
-#bwMx tr.bwTot td:not(.bwEditCell), #inMx tr.inTot td:not(.inEditCell) { background-color: #fff; }
+#bwMx tr.bwTot td:not(.bwEditCell), #inMx tr.inTot td:not(.inEditCell):not(.inSimCell) { background-color: #fff; }
 #bwMx tr.bwTot td.bwStick, #inMx tr.inTot td.inStick { z-index: 4; }
 .bwEditCell .bwValIn { width: 110px; margin-left: auto; }
 .bwEditCell select { display: block; width: 130px; margin-left: auto; }
@@ -6195,6 +6212,25 @@ select.browser-default {
 #bwMx .bwGs { border-left: 1px solid #d9cfc2; }
 #bwMx .bwEditCell, #bwMx th.bwEditHead { background-color: #fdf7ef; }
 .bwScrolled #bwMx .bwStickEnd { box-shadow: 5px 0 5px -5px rgba(0,0,0,.25); }
+/* 플랜트 Active CBOM 여러 개 — CBOM 마다 한 덩어리(체크 줄 + Applicability · 초안 칩 · 버튼 줄) (수정 요청 ②③, 2026-12-14) */
+.bwCbBlk .bwRevRow, .bwCbBlk .bwCbCode { padding-left: 30px; }   /* 칩 줄 · 코드 = 체크박스 글자 시작(30px)에 맞춤 */
+.bnTrail { flex-wrap: wrap; row-gap: 5px; }
+.bnTrail .roundBox { flex: 0 0 auto; white-space: nowrap; }
+#bwCovBody .bwCovLn { display: flex; align-items: center; height: 20px; }   /* Coverage 셀 줄 — 지금 적용 줄 · 새 CBOM 예정 줄 */
+#bwCovBody td[rowspan] { vertical-align: middle; border-right: 1px solid #e0d7c8; }
+#bwNewModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
+#bwNewModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+/* + New CBOM 마법사 — Start New 마법사(ccWizard) 양식 그대로, 본문 id 만 bnBody */
+.ccWizard #bnBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.ccWizard #bnBody.ccMorph { overflow: hidden; }
+.ccWizard #bnBody .ccFadeIn { animation: ccFadeIn .3s ease both; }
+.bnGrid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bnPick.bnOff { opacity: .45; cursor: not-allowed; }
+.bnArr { font-size: 16px; color: #a89a8a; margin: 0 5px; }
+.bnVal { display: flex; align-items: flex-start; gap: 10px; padding: 15px; border-radius: 10px; font-size: 14px; }
+.bnVal i { font-size: 20px; line-height: 20px; }
+.bnVal.bnOk { background: rgba(137,159,106,.14); color: #47632f; }
+.bnVal.bnBad { background: rgba(187,38,73,.08); color: #bb2649; }
 /* 소제목 옆 도움말 아이콘 — 글자 세로 중앙에 맞춤 (기본 baseline 이면 3~4px 위로 뜸) */
 .cardSubTit .material-icons.helpTooltip { vertical-align: middle; position: relative; top: -1px; }
 /* 모달 제목 옆 도움말 — 갈색 머리 위라 흰색, 제목과 세로 중앙(h5 가 fLine vCenter) */
@@ -6228,6 +6264,24 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #inRxModal .roundBox.bdOrange, #inExModal .roundBox.bdOrange, #pjContCard_3 .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
 #pjContCard_3 .roundBox.bdGreen  { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #pjContCard_3 .roundBox.bdRed    { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }
+/* Input — 맥락 표 · 상태 구분(Current / Simulation / Update) · Source Not Ready · 성분 마스터 검색 (수정 요청 6~16장) */
+#inCtxBody .inTgt { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 20px; padding: 0; }   /* 작업 맥락 표시 — 체크박스 자리 */
+#inCtxBody .inTgt i { font-size: 16px; }
+#inCtxBody tr.inCtxOn td { background-color: #fdf7ef; }   /* 작업 맥락 행 = 편집 칸과 같은 바탕 */
+#inHd { margin-left: 15px; }
+#inHd .inHdTxt { font-size: 14px; font-weight: 500; color: #000; }
+#inSel .inStOff > span { color: #b9aea2; }   /* 아직 만들지 않은 상태 */
+#pjContCard_3 .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }   /* 운영 common.css 비활성 버튼과 같은 회색 */
+#pjContCard_3 .hBtn.disabled i { color: #d2d2d2 !important; }
+#pjContCard_3 .inOff { display: inline-flex; cursor: not-allowed; }   /* 비활성 버튼 감싸개 — 이유 툴팁을 여기서 받음 */
+#inMx .inSimCell, #inMx th.inSimHead { background-color: #f3f6fb; }   /* Simulation = What-if (파랑), Update = 편집(주황) */
+#inMx .inNrIc { font-size: 18px; color: #bb2649; }
+#inSrcModal .roundBox.bdRed, #bwAddModal .roundBox.bdRed { background-color: rgba(187,38,73,.10); border-color: transparent; color: #bb2649; }
+#inSrcModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
+#inSrcModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
+#inExModal .roundBox.bdGray, #inNsModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+#inExPicked { display: flex; align-items: center; }
+.ccWizard #nsBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 
 /* ── Composition Item Composition — 넓은 표(앞 세 열 고정 · 플랜트 구분선 · 편집 칸 바탕 · Current 흐리게) ── */
 #itMx .itStick { position: sticky; background-color: #fff; z-index: 1; }
@@ -6255,12 +6309,40 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 /* 입력 행(라벨 25px 줄) 값 칸의 fLine — 칩만 있어도 줄 높이 25px 로 세로 중앙 (칩 16px 이면 위로 붙던 문제) */
 .inputArea .val > .fLine.vCenter { min-height: 25px; }
 #itStartMenu { min-width: 200px; }
+/* Item — 맥락 표 · 작업 맥락 머리 · Simulated 바탕 · Master 도출 모달 (수정 요청 16A~16J) — Input 카드와 같은 양식 */
+#itCtxBody .inTgt { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 20px; padding: 0; }
+#itCtxBody .inTgt i { font-size: 16px; }
+#itCtxBody tr.inCtxOn td { background-color: #fdf7ef; }
+#itHd { margin-left: 15px; }
+#inActBar, #itBar { flex-shrink: 0; white-space: nowrap; }   /* 머리 칩이 길어져도 버튼은 줄지 않게 */
+#itHd .inHdTxt { font-size: 14px; font-weight: 500; color: #000; }
+#pjContCard_4 .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }
+#pjContCard_4 .hBtn.disabled i { color: #d2d2d2 !important; }
+#pjContCard_4 .inOff { display: inline-flex; cursor: not-allowed; }
+#pjContCard_5 .inOff, #pjContCard_prop .inOff { display: inline-flex; cursor: not-allowed; }   /* 보기 모드 — 요청 대상 CBOM 고르기 전 */
+#pjContCard_2 .hBtn.disabled, #pjContCard_5 .hBtn.disabled, #pjContCard_prop .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }
+#pjContCard_2 .hBtn.disabled i, #pjContCard_5 .hBtn.disabled i, #pjContCard_prop .hBtn.disabled i { color: #d2d2d2 !important; }
+.bwOff { cursor: not-allowed; }
+#refVhTbody tr.refGrp td { background: #f7f6f1; }   /* Version History — CBOM 묶음 머리 */
+#itMx .itSimCell, #itMx th.itSimHead { background-color: #f3f6fb; }
+#itMx tr.itTot td.itSimCell { background-color: #f3f6fb; }
+#pjContCard_4 .roundBox.bdGray, #itMdModal .roundBox.bdGray, #itAddModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+#pjContCard_4 .roundBox.bdGreen, #itMdModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
+#itMdModal .roundBox.bdBlue { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
+#itMdModal .roundBox.bdOrange, #itAddModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
+#itMdModal .itGs { border-left: 1px solid #d9cfc2; }
+#itMdModal td.itMdMax { font-weight: 600; color: #000; background-color: #fdf7ef; }   /* Worst-case 를 준 맥락의 Upper */
+#itAddPicked { display: flex; align-items: center; }
 /* ── Composition Monomer Composition ── */
 .mnSelRow { justify-content: flex-end; min-height: 30px; }
 #mnMx .mnGs { border-left: 1px solid #d9cfc2; }
 #mnMx .mnEditCell, #mnMx th.mnEditHead { background-color: #fdf7ef; }
 #mnMx .mnNumIn { width: 90px; margin-left: auto; }
 #mnMx select.jsMnCt { width: 110px; }
+#mnMx td.mnCur { color: #7d7064; }
+#mnHd { margin-left: 15px; }
+#mnCtx select { width: 340px; }
+#mnCtx .col .material-icons.helpTooltip { vertical-align: middle; position: relative; top: -2px; }
 #mnMx .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
 #pjContCard_5 .roundBox.bdGreen  { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #pjContCard_5 .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
@@ -6286,7 +6368,7 @@ td.cmpColAnim, th.cmpColAnim { transition: padding .28s ease, opacity .28s ease;
 #bwIngModal .roundBox.bdBlue  { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 #bwIngModal .roundBox.bdRed   { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }
 #refVhTbody .refChips { gap: 5px; flex-wrap: wrap; }
-#refVhTbody tr.refOld td { color: #8a7d6e; }
+#refVhTbody tr.refOld td, #itMdVer tr.refOld td { color: #8a7d6e; }
 #pjContCard_hist .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
 /* ── Composition Properties ── */
 #prTbody .aniInput.prW110 { width: 110px; } #prTbody .aniInput.prW90 { width: 90px; } #prTbody .aniInput.prW80 { width: 80px; }
@@ -11412,3 +11494,48 @@ body.elnPopPage .fixed-action-btn .btn-floating.mochaBg:hover,body.elnPopPage .f
 	:where(body.elnListPage) .elnNbShTbl .rm i{font-size:20px;}
 	:where(body.elnListPage) .elnNbShTbl tr:hover .rm{visibility:visible;}
 	:where(body.elnListPage) .elnNbShTbl .rm:hover{color:#BE3455;}
+
+/* ── Reaction Template Master (apis_rxntpl_list.html · apis_rxntpl_pop.html · Composition 팝업의 Change Template / Save to Reaction Template) — 수정 요청 19~39장 ──
+   새 양식 없이 기존 카드 · inputArea · fixedTable · roundBox 그대로. 아래는 칸 너비 · 정렬 보정뿐 */
+.rxtPop .inputArea .row { display: flex; align-items: center; min-height: 35px; margin-bottom: 0; }
+.rxtPop .inputArea .row .col.ar { display: flex; align-items: center; justify-content: flex-end; }
+.rxtPop .inputArea .row .col .helpTooltip, .rxtPop .cardTit2 .helpTooltip, .rxtPop .cardSubTit .helpTooltip { font-size: 16px; margin-left: 5px; }
+.rxtPop .cardTit2 .helpTooltip { vertical-align: middle; }
+.rxtPop .inputArea select.browser-default, .rxtPop .fixedTable select.browser-default { width: 100%; height: 25px; font-size: 14px; border: 1px solid #d9cfc2; border-radius: 5px; padding: 0 5px; background: #fff; }
+.rxtPop .aniInput .browser-default { height: 25px; font-size: 14px; padding: 0 5px; box-sizing: border-box; }
+.rxtPop .rtRng { gap: 5px; }
+.rxtPop .rtRng .aniInput { width: 80px; flex: 0 0 auto; }
+.rxtPop .rtRng select.browser-default { width: 170px; margin-left: 10px; }
+.rxtPop .rtPick { min-height: 25px; color: #000; }
+.rxtPop .rtDate input { text-align: center; }
+.rxtPop .rtPick a { display: inline-flex; align-items: center; color: #a47764; }
+.rxtPop .fixedTable td .aniInput.rtNum { width: 70px; margin-left: auto; }
+.rxtPop .fixedTable tr.on td { background: rgba(115,145,201,.10); }
+.rxtPop .roundBox.bdGreen  { background-color: rgba(137,159,106,.20); border-color: transparent; color: #47632f; }
+.rxtPop .roundBox.bdBlue   { background-color: rgba(115,145,201,.18); border-color: transparent; color: #3a5a9a; }
+.rxtPop .roundBox.bdGray   { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+.rxtPop .roundBox.bdRed    { background-color: rgba(187,38,73,.10); border-color: transparent; color: #bb2649; }
+.rxtPop .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
+.rxtPop header .statusTit .roundBox { background-color: #fff; }
+.rxtPop aside.leftAside .btnArea .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }
+#rtIssues { margin: 0 10px 10px; padding: 10px 15px; border-radius: 10px; background: rgba(232,126,5,.08); }
+#rtIssues .rtIssue { display: flex; align-items: center; gap: 5px; min-height: 25px; color: #c46a04; font-size: 14px; cursor: pointer; }
+#rtCmpModal td.rtChg { background: rgba(115,145,201,.10); }
+#rtPickModal .fixedTable tbody tr.cPointer:hover td { background: rgba(164,119,100,.06); }
+/* Composition 팝업 — Change Template · Save to Reaction Template */
+#inTplModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+#inTplModal .roundBox.bdGreen { background-color: rgba(137,159,106,.20); border-color: transparent; color: #47632f; }
+#inTplModal tr.on td { background: rgba(115,145,201,.10); }
+#inTplModal td label { display: inline-flex; align-items: center; justify-content: center; height: 20px; }
+#inTplModal td label > span { padding-left: 20px; height: 20px; }
+#inTplModal .hBtn.disabled, #inRxModal .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }
+#inRxModal .hBtn.disabled i { color: #d2d2d2 !important; }
+#inRxModal .inOff { display: inline-block; cursor: not-allowed; }
+#inTplSaveModal td.inTplChg { background: rgba(115,145,201,.10); }
+#inTplSaveModal .ccRowPick .cmpCardName { flex: 0 0 220px; }
+/* Composition 상세 · Reaction Template 팝업 — 표 위 버튼은 NPI(Add Task)와 같은 기본 높이 30px
+   hSmall(20px) 에 24px 아이콘이 들어가 위아래가 잘려 보였음 (hoo 2026-12-14). 표 칸 안 버튼만 작게 두고 아이콘을 줄임 */
+.cmpPop .hBtn.hSmall, .rxtPop .hBtn.hSmall { height: 30px; line-height: 26px; font-size: 14px; }
+.cmpPop table .hBtn.hSmall, .rxtPop table .hBtn.hSmall { height: 25px; line-height: 21px; font-size: 13px; }
+.cmpPop table .hBtn.hSmall i, .rxtPop table .hBtn.hSmall i { font-size: 18px; }
+/* 맥락 표 Select 칸 = 비교 체크 칸 전체(행 클릭 = 작업 맥락과 구분) */

@@ -44,7 +44,7 @@ var PR_SRC = {
 };
 function prEff(){ return PR.upd || PR.cur; }
 function prEdit(){ if(!PR.upd) PR.upd = JSON.parse(JSON.stringify(PR.cur)); return PR.upd; }
-function prLocked(){ return apLocked(); }
+function prLocked(){ return apLocked() || !cmpReq(); }   // Properties 도 고른 CBOM 요청에 같이 — 고르기 전 = 보기 모드
 function prEsc(t){ return $('<div>').text(String(t == null ? '' : t)).html().replace(/"/g, '&quot;'); }
 function prToday(){ return bwNow().slice(0, 10); }
 function prDone(){ if(PR.upd && JSON.stringify(PR.upd) === JSON.stringify(PR.cur)) PR.upd = null; apDirty(); bwRender(); }

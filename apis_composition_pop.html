@@ -18,6 +18,8 @@
     <script type="text/javascript" charset="utf-8" src="js/glass_engine.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/aside_fold.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_anim.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_master.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/rxn_template_data.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_bomw.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_input.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_item.js"></script>
@@ -76,10 +78,12 @@
           });
 
           // 모달 (npdi 패턴 — modalBlur 배경)
-          $('#inRxModal, #bwIngModal, #refBomModal, #refMocModal, #bwAskModal, #bwAddModal, #inExModal, #itAddModal, #mnAddModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
+          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #bwAskModal, #bwAddModal, #bwNewModal, #inExModal, #inSrcModal, #itAddModal, #itMdModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
           });
+
+          $('#inNsModal, #inTplSaveModal').modal();   // 다른 모달 위에 겹쳐 열림(성분 예외 · Reaction Details) — 배경 흐림은 아래 모달이 이미 잡고 있음
 
           // 리스트 서머리 카드에서 진입(?card=pjContCard_N) → 해당 카드로 자동 스크롤 + 좌측 메뉴 활성
           try {
@@ -106,7 +110,7 @@
 </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
-<body class="popup type2">
+<body class="popup type2 cmpPop">
 	<header class="z-depth-1">
 		<section class="titArea">
 			<div><img src="img/MAPISLogo-25.png"></div>
@@ -161,14 +165,14 @@
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_1">
 				<div class="cardTit2"><i class="material-symbols-outlined left">inventory_2</i>Basic Data</div>
 				<div>
-					<!-- 리스트 서머리(참조 Product Context)와 같은 항목 · 값 — 2026-11-30 정리. Rev · Status 는 통합 결재가 갱신(#apRev · #apSub) -->
+					<!-- 리스트 서머리(참조 Product Context)와 같은 항목 · 값 — 2026-11-30 정리. Status 는 통합 결재가 갱신(#apSub). Rev 는 CBOM 마다라 여기선 뺌(2026-12-14) -->
 					<div class="inputArea">
 						<div class="row">
 							<div class="col s2 ar pl0">Compliance Item</div><div class="col s4 val">E14P60K-ITM-087962</div>
 							<div class="col s2 ar pl0">Material</div><div class="col s4 val">087962</div>
 						</div>
 						<div class="row">
-							<div class="col s2 ar pl0">Composition / Variant</div><div class="col s4 val">CMP-087962 / BASE · <span id="apRev">Rev.04</span></div>
+							<div class="col s2 ar pl0">Composition / Variant</div><div class="col s4 val">CMP-087962 / BASE</div>
 							<div class="col s2 ar pl0">Status</div><div class="col s4 val"><div class="fLine vCenter"><span class="roundBox bdGreen" id="apSub">Active</span></div></div>
 						</div>
 						<div class="row">
@@ -202,7 +206,8 @@
 				</div>
 
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Display Selection <i class="material-icons helpTooltip" data-tip="Choose which BOMs / plants are shown — it only changes visibility and never creates, revises or activates. An open Working Draft CBOM is always shown. Each column is a Plant + Material context. Primary Source = the plant’s Standard Manufacturing BOM.">help</i></div>
+					<div class="cardSubTit">Display Selection <i class="material-icons helpTooltip" data-tip="Choose which BOMs / plants are shown — it only changes visibility and never creates, revises or activates. An open Working Draft CBOM is always shown. Each column is a Plant + Material context. Primary Source = the plant’s Standard Manufacturing BOM. A plant can hold several Active CBOMs with different Applicability.">help</i></div>
+						<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall hBlue" id="bwNewBtn" data-tip="New CBOM identity — new ID + v1 Draft"><i class="material-symbols-outlined left">add</i><span class="label">New CBOM</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
@@ -211,6 +216,18 @@
 						<tbody id="bwSelBody"></tbody>
 					</table>
 				</div>
+
+					<!-- CBOM Coverage (수정 요청 2장) — 제조 맥락마다 실제 적용 Active CBOM · 읽기 전용 Resolver 결과 (접기 · 펼치기 버튼은 뺌 — hoo 2026-12-14) -->
+					<div class="cardSubTitArea mt30">
+						<div class="cardSubTit">CBOM Coverage <i class="material-icons helpTooltip" data-tip="Which Active CBOM actually applies to each manufacturing context (Plant + MFG BOM Variant) — read-only resolver result. Priority: BOM Variant Override → Material Override → Plant Default.">help</i></div>
+					</div>
+					<div id="bwCovWrap"><div class="fixedTable hBorderTable vMiddle mg10">
+						<table>
+							<colgroup><col style="width:13%;"><col style="width:27%;"><col style="width:30%;"><col style="width:30%;"></colgroup>
+							<thead><tr><th class="al">Plant</th><th class="al">MFG BOM Variant <i class="material-icons helpTooltip" data-tip="Manufacturing BOM / Production Version context used to find the CBOM. Primary = the plant’s standard source.">help</i></th><th class="al">Applicable Active CBOM <i class="material-icons helpTooltip" data-tip="The Active Composition BOM the resolver applies to this context. A DRAFT chip = a working revision of the same CBOM exists.">help</i></th><th class="al">Applied Scope <i class="material-icons helpTooltip" data-tip="Why this CBOM was chosen — the most specific matching rule.">help</i></th></tr></thead>
+							<tbody id="bwCovBody"></tbody>
+						</table>
+					</div></div>
 
 				<div class="mt20 mr10" id="bwAddRow"><div class="fLine flexEnd">
 					<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="bwAddBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Ingredient</span></a>
@@ -228,10 +245,29 @@
 				</div>
 
 				<!-- ① Input Composition (참조 v265 Starting-material substances) — CBOM 원료 × 성분 구성, Plants × States 넓은 표 -->
+				<!-- Input Composition Contexts (수정 요청 7장) — Input 하나 = Plant + CBOM + Applicability. 행 = 작업 맥락, 체크 = 같이 비교 -->
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Input Composition <i class="material-icons helpTooltip" data-tip="Starting-material substances — pre-filled from the Composition BOM and each source material composition. Behavior is initialized from the CBOM Ingredient Type: Blend → Remains 100%, Process Aid / Clean-up / Filter Aid → Excluded 0% (locked), Alt Ingredient / Recycle → not included. Reagent and Separates need Technology confirmation (the reaction role is only a suggestion).">help</i></div>
+					<div class="cardSubTit">Input Composition Contexts <i class="material-icons helpTooltip" data-tip="One Input Composition per Active CBOM — Plant + CBOM + Applicability. Check rows to view them side by side. While a CBOM is selected for update in BOM Workspace, its row is the one being edited (orange).">help</i></div>
 				</div>
-				<!-- 보기 고르기(플랜트 | 상태) 왼쪽 · 추가 버튼 오른쪽 한 줄 -->
+				<div id="inCtxWrap"><div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:70px;"><col style="width:8%;"><col style="width:25%;"><col style="width:24%;"><col style="width:auto;"><col style="width:17%;"></colgroup>
+						<thead><tr><th class="ac">Select</th><th class="al">Plant</th><th class="al">CBOM</th><th class="al">Applicability</th><th class="al">Input Composition</th><th class="al">Status</th></tr></thead>
+						<tbody id="inCtxBody"></tbody>
+					</table>
+				</div></div>
+
+				<!-- Basis / Lineage (수정 요청 10장) — 작업 맥락의 Input 이 어디서 왔나 · 읽기 전용 · 접기 가능 -->
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Input Composition Basis / Lineage <i class="material-icons helpTooltip" data-tip="Where the working Input Composition comes from — read-only traceability, not an editable value.">help</i></div>
+				</div>
+				<div id="inLinWrap"><div class="inputArea mt10" id="inLin"></div></div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Input Composition <i class="material-icons helpTooltip" data-tip="Starting-material substances — pre-filled from the Composition BOM and each source material composition. Current = last approved · Simulation = what-if recalculation (not submitted) · Update = governed draft (submitted for approval). Behavior is initialized from the CBOM Ingredient Type: Blend → Remains 100%, Process Aid / Clean-up / Filter Aid → Excluded 0% (locked), Alt Ingredient / Recycle → not included. Reagent and Separates need Technology confirmation (the reaction role is only a suggestion).">help</i><span id="inHd"></span></div>
+					<div class="fLine vCenter mr10" id="inActBar"></div>
+				</div>
+				<!-- 상태 보이기(Current · Simulation · Update) 왼쪽 · 추가 버튼 오른쪽 한 줄 -->
 				<div class="fLine vCenter mt10 ml10 mr10" id="inSelRow">
 					<div class="fLine vCenter" id="inSel"></div>
 					<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="inExBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance Exception</span></a>
@@ -240,10 +276,13 @@
 					<table id="inMx"><thead></thead><tbody></tbody></table>
 				</div>
 
+				<!-- 반응 구역이 따라가는 Input 맥락 (수정 요청 15장) -->
+				<div class="fLine vCenter mt30 ml10" id="inRxCtx" data-tip="Reagents · Reaction Scheme · Reaction Products · Removed Components below follow this Input" data-tip-pos="bottom"></div>
+
 				<!-- ②~④ 반응 구역 — Blend 새 조성은 숨김(참조 v265: Blend 는 Reaction details 없음) · js/composition_pop_new.js -->
 				<div class="jsRxnOnly">
-				<!-- ② Reagents (참조 v265) — Input 편집 플랜트 Update 중 Behavior = Reacts, 읽기 전용 -->
-				<div class="cardSubTitArea mt30">
+				<!-- ② Reagents (참조 v265) — 작업 맥락 Input 중 Behavior = Reacts, 읽기 전용 -->
+				<div class="cardSubTitArea mt20">
 					<div class="cardSubTit">Reagents <i class="material-icons helpTooltip" data-tip="Auto-derived from Input Composition (Behavior = Reacts) · read-only. Residual % = Input % × Residual / 100 (retained in the final product).">help</i></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
@@ -257,7 +296,7 @@
 				<!-- ③ Reaction Scheme (참조 v265 inReactionSummaryCard) — Applied Reaction 요약 · 반응 역할 vs Input Behavior · 기대 생성물. 상세는 Reaction Details 모달 -->
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Reaction Scheme <i class="material-icons helpTooltip" data-tip="Reference / reusable reaction knowledge. Input Behavior stays the governed source for substance fate; the reaction role only validates or suggests — it does not set the Input Behavior.">help</i></div>
-					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="inRxOpen"><i class="material-symbols-outlined left">science</i><span class="label">Reaction Details</span></a></div>
+					<div class="fLine vCenter mr10" id="inArBar"></div>
 				</div>
 				<div class="inputArea mt10" id="inArInfo"></div>
 				<div class="row mg0">
@@ -301,18 +340,33 @@
 
 				</section>
 
-			<!-- ── Card 4 : Item Composition (참조 v265 Wide Table · 가이드 22장) — js/composition_pop_item.js ── -->
+			<!-- ── Card 4 : Item Composition (참조 v265 Wide Table · 가이드 22장 · 수정 요청 16A~16J) — js/composition_pop_item.js ── -->
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_4">
 				<div class="cardTit2 type2">
 					<div><i class="material-symbols-outlined left">widgets</i>Item Composition</div>
 				</div>
+				<!-- Item Composition Contexts (수정 요청 16H) — Item 하나 = Plant + Active CBOM + Applicability. 행 = 작업 맥락(Input 과 같이 움직임), 체크 = 같이 비교 -->
+				<div id="itCtxSec">
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Item Composition <i class="material-icons helpTooltip" data-tip="Final technical product composition per plant. Current = committed snapshot. Simulated = calculated live from this plant’s Input &amp; Transformation (Remains + residual reactants + retained Reaction Products, Removed / Excluded taken out), identical substances combined and normalized to the retained final mass. Update = editable proposal — start from Current, Simulated, another plant or Manual. Master = worst-case Upper across plants with Conc normalized to 100% (prototype rule — the Master derivation is TBD with the client). CT / TS are shared by all plants and Master.">help</i></div>
+					<div class="cardSubTit">Item Composition Contexts <i class="material-icons helpTooltip" data-tip="One Plant Item Composition per Active CBOM — Plant + CBOM + Applicability. Check rows to view them side by side. While a CBOM is selected for update in BOM Workspace, its row is the one being edited (orange). Every applied Active plant item rolls up into the Master.">help</i></div>
 				</div>
-				<!-- 보기 고르기(플랜트 · Master | 상태) 왼쪽 · Start Update / Add Substance · Discard 오른쪽 -->
+				<div id="itCtxWrap"><div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:70px;"><col style="width:8%;"><col style="width:25%;"><col style="width:24%;"><col style="width:auto;"><col style="width:17%;"></colgroup>
+						<thead><tr><th class="ac">Select</th><th class="al">Plant</th><th class="al">Applicable Active CBOM</th><th class="al">Applicability</th><th class="al">Item Composition</th><th class="al">States</th></tr></thead>
+						<tbody id="itCtxBody"></tbody>
+					</table>
+				</div></div>
+				</div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Item Composition <i class="material-icons helpTooltip" data-tip="Final technical product composition of one context. Current = committed snapshot. Simulated = calculated live from this context’s Input &amp; Reaction Products (Remains + residual reactants + retained Reaction Products, Removed / Excluded taken out), identical substances combined and normalized to the retained final mass. Update = governed draft — it exists only after Start Update (from Current, Simulated, another context or Manual). Master = worst-case Upper per substance across the applied Active plant items, Conc = 100 × Upper / Σ Upper. CT / TS are shared by all plant items and the Master.">help</i><span id="itHd"></span></div>
+					<div class="fLine vCenter mr10" id="itBar"></div>
+				</div>
+				<!-- 상태 보이기(Current · Simulated · Update) | Master 왼쪽 · Add Substance / Master Derivation 오른쪽 -->
 				<div class="fLine vCenter mt10 ml10 mr10 itSelRow">
 					<div class="fLine vCenter" id="itSel"></div>
-					<div class="fLine vCenter" id="itBar"></div>
+					<div class="fLine vCenter" id="itTool"></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
 					<table id="itMx"><thead></thead><tbody></tbody></table>
@@ -320,7 +374,7 @@
 
 				<!-- Technical Composition Assessment — SiH · PCAA (참조 v265 · 가이드 24장, Item 다음 · Monomer 전) -->
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Technical Composition Assessment <i class="material-icons helpTooltip" data-tip="Technology confirmation after Item Composition and before Monomer. SiH: is SiH present, its band and the maximum test value. PCAA: needed when D4 is between 250 ppm and 3% — can the Partition Coefficient Analogy be followed, and which category. These are technical attributes, not Legal / REACH decisions.">help</i></div>
+					<div class="cardSubTit">Technical Composition Assessment <i class="material-icons helpTooltip" data-tip="Technology confirmation after Item Composition and before Monomer — saved with the Item context it was assessed on (no automatic Master roll-up). SiH: is SiH present, its band and the maximum test value. PCAA: needed when D4 of this Item is between 250 ppm and 3% — can the Partition Coefficient Analogy be followed, and which category. These are technical attributes, not Legal / REACH decisions.">help</i></div>
 				</div>
 				<div class="inputArea mt10" id="itTa"></div>
 			</section>
@@ -342,9 +396,11 @@
 				</div>
 
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Monomer Composition / Polymer Breakdown <i class="material-icons helpTooltip" data-tip="Technology authoring in COMPASS — Precursor and Monomer / REACH Composition, Current / Simulated / Update. The Precursor Update total must be ≥ 100%; the Monomer Update total may be any value ≥ 0. The simulation method and the REACH Component Type master are TBD with the client.">help</i></div>
+					<div class="cardSubTit">Monomer Composition / Polymer Breakdown <i class="material-icons helpTooltip" data-tip="Technology authoring in COMPASS — Precursor (precursor-side breakdown before the polymer is formed) and Monomer / REACH Composition (the Technology breakdown used downstream, not a country Legal Composition). Current = committed · Simulated = result for the selected Source CBOM · Update = governed draft, it exists only after Start Update. The Precursor Update total must be ≥ 100%; the Monomer Update total may be any value ≥ 0 and is not normalized. The simulation method and the REACH Component Type master are TBD with the client.">help</i><span id="mnHd"></span></div>
 					<div class="fLine vCenter mr10" id="mnBar"></div>
 				</div>
+				<!-- Simulation Source CBOM (수정 요청 17A) — Simulated 가 서는 원본 CBOM 버전 + 확정 버전 · Update 의 원본 계보 -->
+				<div class="inputArea mt10" id="mnCtx"></div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table id="mnMx"><thead></thead><tbody></tbody></table>
 				</div>
@@ -385,7 +441,7 @@
 				</div>
 
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="All open changes of this Composition go through one approval. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed → Properties committed. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
+					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One approval request covers one CBOM (MFG BOM) — pick it in BOM Workspace with Start Update; until then every card is view only. Its CBOM revision, Input, Item, Technical Assessment, CT / TS, Master, Monomer and Properties changes go together, one request at a time. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed → Properties committed. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
 					<div class="fLine vCenter mr10" id="apBar"></div>
 				</div>
 				<div class="font13 mt10 ml10" id="apNote"></div>
@@ -404,11 +460,11 @@
 					<div><i class="material-symbols-outlined left">history</i>Version History</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Composition Revisions <i class="material-icons helpTooltip" data-tip="One row per approved Update Request — each Composition Rev lists the card changes that were approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is shown on top. History is append-only; the previous Rev becomes Superseded.">help</i></div>
+					<div class="cardSubTit">Composition Revisions <i class="material-icons helpTooltip" data-tip="Grouped by CBOM — one row per approved Update Request of that CBOM, with the card changes approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is on top of its CBOM. History is append-only; the previous Rev of the CBOM becomes Superseded.">help</i></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
-					<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:90px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
-						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Plant</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
+					<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
+						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
 						<tbody id="refVhTbody"></tbody>
 					</table>
 				</div>
@@ -418,9 +474,9 @@
 	</div>
 
 	<!-- ── Add Substance Exception (참조 secaExModal) — 기존 원료 아래 성분 추가, 사유 필수 ── -->
-	<article id="inExModal" class="modal" style="width:720px;max-width:94%;">
+	<article id="inExModal" class="modal" style="width:860px;max-width:94%;">
 		<div class="modal-header mochaBg">
-			<h5 class="fLine vCenter">Add Substance Exception — Input<span class="ml5" id="inExPlant"></span><i class="material-icons helpTooltip ml10" data-tip="A substance-level exception / addition under an existing Leaf Material — it does not create a new Material. Materials are added only in the Composition BOM.">help</i></h5>
+			<h5 class="fLine vCenter">Add Substance Exception<span class="ml5" id="inExPlant"></span><i class="material-icons helpTooltip ml10" data-tip="A substance-level exception under an existing Leaf Material whose source is ready — it does not create a new Material and does not replace a missing Compliance Item or Composition. The substance comes from the Substance Master; a reason is mandatory.">help</i></h5>
 			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
 		</div>
 		<div class="modal-content hScroll mFit">
@@ -429,21 +485,69 @@
 					<div class="col s2 ar pl0"><span class="essential">*</span>Leaf Material</div><div class="col s10"><select class="browser-default ht25" id="inExMat"></select></div>
 				</div>
 				<div class="row">
-					<div class="col s2 ar pl0"><span class="essential">*</span>Substance</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="inExSub" placeholder="e.g., Residual monomer"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0"><span class="essential">*</span>Substance</div>
+					<div class="col s10">
+						<div id="inExFind"><div class="aniInput"><input type="text" class="browser-default" id="inExQ" placeholder="Search the Substance Master — Name / CAS / EC"><span class="focus-border"></span></div></div>
+						<div class="val" id="inExPicked" style="display:none;"></div>
+					</div>
 				</div>
+			</div>
+			<div id="inExRes" style="display:none;">
+				<div class="fixedTable hBorderTable vMiddle mt10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:18%;"><col style="width:18%;"><col style="width:18%;"></colgroup>
+						<thead><tr><th class="al">Substance</th><th class="al">CAS</th><th class="al">EC</th><th class="al">Canonical ID</th></tr></thead>
+						<tbody id="inExTbody"></tbody>
+					</table>
+				</div>
+				<div id="inExNew" style="display:none;"><div class="fLine flexEnd mt10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsInExNew" data-tip="Not in the master — ask Compliance / HazCom to create it"><i class="material-symbols-outlined left">add</i><span class="label">Request New Substance</span></a></div></div>
+			</div>
+			<div class="inputArea mt10">
 				<div class="row">
 					<div class="col s2 ar pl0">Behavior</div><div class="col s4"><select class="browser-default ht25" id="inExBeh"><option>Remains</option><option>Reacts</option><option>Removed</option></select></div>
 					<div class="col s2 ar pl0">Concentration %</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default ar" id="inExConc" placeholder="0.00"><span class="focus-border"></span></div></div>
-				</div>
-				<div class="row">
-					<div class="col s2 ar pl0">CAS</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="inExCas"><span class="focus-border"></span></div></div>
-					<div class="col s2 ar pl0">EC</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="inExEc"><span class="focus-border"></span></div></div>
 				</div>
 				<div class="row">
 					<div class="col s2 ar pl0"><span class="essential">*</span>Reason</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="inExReason" placeholder="e.g., Technical correction / analytical finding"><span class="focus-border"></span></div></div>
 				</div>
 			</div>
 			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="inExOk"><i class="material-symbols-outlined left">add</i><span class="label">Add Exception</span></a></div>
+		</div>
+	</article>
+
+	<!-- ── Request New Substance (수정 요청 13장) — 요청만 만들고 Canonical ID 는 Compliance / HazCom 검토 뒤 · js/composition_pop_input.js ns* ── -->
+	<article id="inNsModal" class="modal dashSrchModal ccWizard">
+		<div class="modal-header mochaBg">
+			<h5><i class="material-icons left">add_circle</i>Request New Substance</h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content">
+			<div id="nsBody"></div>
+			<div class="btnArea" id="nsFoot"></div>
+		</div>
+	</article>
+
+	<!-- ── Source Not Ready 자세히 (수정 요청 14장) ── -->
+	<article id="inSrcModal" class="modal" style="width:680px;max-width:94%;">
+		<div class="modal-header mochaBg">
+			<h5>Source Not Ready — <span id="inSrcTit"></span></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea" id="inSrcInfo"></div>
+			<div class="btnArea" id="inSrcBtn"></div>
+		</div>
+	</article>
+
+	<!-- ── + New CBOM (수정 요청 3장) — Applicability → Creation Basis → Validate → Create · js/composition_pop_bomw.js bn* ── -->
+	<article id="bwNewModal" class="modal dashSrchModal ccWizard">
+		<div class="modal-header mochaBg">
+			<h5><i class="material-icons left">add_circle</i>New Composition BOM</h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content">
+			<div id="bnBody"></div>
+			<div class="btnArea" id="bnFoot"></div>
 		</div>
 	</article>
 
@@ -487,40 +591,71 @@
 
 	<!-- ── BOM Workspace 코멘트 모달 (Submit 요약 · Return 사유 — 필수) ── -->
 	<!-- Item Update — Add Substance (참조 itcAddSubstance) -->
-	<article id="itAddModal" class="modal" style="width:640px;max-width:94%;">
+	<article id="itAddModal" class="modal" style="width:860px;max-width:94%;">
 		<div class="modal-header mochaBg">
-			<h5 class="fLine vCenter">Add Substance — Item Update<span class="ml5" id="itAddPlant"></span></h5>
+			<h5 class="fLine vCenter">Add Substance<span class="ml5" id="itAddPlant"></span></h5>
 			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
 		</div>
 		<div class="modal-content hScroll mFit">
 			<div class="inputArea">
 				<div class="row">
-					<div class="col s2 ar pl0"><span class="essential">*</span>Substance</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="itAddSub" placeholder="e.g., Residual catalyst"><span class="focus-border"></span></div></div>
+					<div class="col s2 ar pl0"><span class="essential">*</span>Substance</div>
+					<div class="col s10">
+						<div id="itAddFind"><div class="aniInput"><input type="text" class="browser-default" id="itAddQ" placeholder="Search the Substance Master — Name / CAS / EC"><span class="focus-border"></span></div></div>
+						<div class="val" id="itAddPicked" style="display:none;"></div>
+					</div>
 				</div>
-				<div class="row">
-					<div class="col s2 ar pl0">CAS</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="itAddCas"><span class="focus-border"></span></div></div>
+			</div>
+			<div id="itAddRes" style="display:none;">
+				<div class="fixedTable hBorderTable vMiddle mt10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:18%;"><col style="width:18%;"><col style="width:18%;"></colgroup>
+						<thead><tr><th class="al">Substance</th><th class="al">CAS</th><th class="al">EC</th><th class="al">Canonical ID</th></tr></thead>
+						<tbody id="itAddTbody"></tbody>
+					</table>
 				</div>
+				<div id="itAddNew" style="display:none;"><div class="fLine flexEnd mt10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsItAddNew" data-tip="Not in the master — ask Compliance / HazCom to create it"><i class="material-symbols-outlined left">add</i><span class="label">Request New Substance</span></a></div></div>
 			</div>
 			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="itAddOk"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance</span></a></div>
 		</div>
 	</article>
 
-	<!-- Monomer Update — Add Substance (참조 monomerAddSub) -->
-	<article id="mnAddModal" class="modal" style="width:640px;max-width:94%;">
+	<!-- Master Item Composition — 버전 이력 · Worst-case 도출 · Update Impact (수정 요청 16C · 16D) -->
+	<article id="itMdModal" class="modal" style="width:1400px;max-width:96%;">
 		<div class="modal-header mochaBg">
-			<h5>Add Substance — Monomer Composition Update</h5>
+			<h5 class="fLine vCenter">Master Item Composition<span class="ml5">·</span><span class="ml5" id="itMdTit"></span></h5>
 			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
 		</div>
 		<div class="modal-content hScroll mFit">
-			<div class="inputArea">
-				<div class="row">
-					<div class="col s2 ar pl0"><span class="essential">*</span>Substance</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="mnAddSub" placeholder="e.g., Hexamethylcyclotrisiloxane (D3)"><span class="focus-border"></span></div></div>
+			<div class="cardSubTitArea">
+				<div class="cardSubTit">Version History <i class="material-icons helpTooltip" data-tip="The Master ID stays the same. A new version is created only when the recalculated result really changes (substances, worst-case Upper, normalized Conc or the context that gives the worst case); otherwise the current version is kept. Each version keeps the plant item versions it was derived from.">help</i></div>
+			</div>
+			<div class="fixedTable hBorderTable vMiddle mt10">
+				<table>
+					<colgroup><col style="width:9%;"><col style="width:16%;"><col style="width:13%;"><col style="width:auto;"><col style="width:11%;"><col style="width:14%;"></colgroup>
+					<thead><tr><th class="al">Version</th><th class="ac">Status</th><th class="ac">Effective Date</th><th class="al">Derived From Plant Item Versions</th><th class="ac">Previous</th><th class="al">Update Request</th></tr></thead>
+					<tbody id="itMdVer"></tbody>
+				</table>
+			</div>
+			<div class="cardSubTitArea mt30">
+				<div class="cardSubTit">Worst-case Derivation <i class="material-icons helpTooltip" data-tip="Worst-case Upper = the largest Upper of each substance across the applied Active plant items — the total can exceed 100%. Normalized Conc = 100 × Worst-case Upper / Σ Worst-case Upper, so the Conc total is always 100%. Default path: Final Upper = Worst-case Upper, Final Conc = Normalized Conc. Master has no composition Source; Master Lower is not derived.">help</i></div>
+				<div class="fLine vCenter mr10" id="itMdView"></div>
+			</div>
+			<div class="fixedTable hBorderTable vMiddle xScroll mt10">
+				<table id="itMdTrace"><thead></thead><tbody></tbody></table>
+			</div>
+			<div id="itMdImpWrap">
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Update Impact <i class="material-icons helpTooltip" data-tip="The Master recalculated with the open plant Update(s), compared with the current version. No change → the Master version is kept and only the plant item is committed. Changed → the new Master version is committed in the same Update Request.">help</i></div>
+					<div class="fLine vCenter mr10" id="itMdImpSt"></div>
 				</div>
-				<div class="row">
-					<div class="col s2 ar pl0">CAS</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="mnAddCas"><span class="focus-border"></span></div></div>
+				<div class="fixedTable hBorderTable vMiddle mt10">
+					<table>
+						<thead><tr><th class="al">Substance / CAS</th><th class="ar nowrap">Current Upper</th><th class="ar nowrap">Recalculated Upper</th><th class="ar nowrap">Current Conc</th><th class="ar nowrap">Recalculated Conc</th><th class="al">From</th><th class="ac nowrap">Material Change?</th><th class="al">Version Action</th></tr></thead>
+						<tbody id="itMdImp"></tbody>
+					</table>
 				</div>
 			</div>
-			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="mnAddOk"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance</span></a></div>
 		</div>
 	</article>
 
@@ -731,6 +866,49 @@
 				<table><thead><tr><th class="al nowrap">Material / BOM line / Code</th><th class="al nowrap">Substance / CAS / EC</th><th class="al nowrap">What happens?</th><th class="ar nowrap">Input %</th><th class="al nowrap">Residual</th></tr></thead><tbody id="inRxFateTbody"></tbody></table>
 			</div>
 			<div class="font13 ml10" id="inRxSum"></div>
+		</div>
+	</article>
+
+	<!-- Change Template (수정 요청 29장) — 지금 맥락에 Applicable 한 Active Reaction Template 만 -->
+	<article id="inTplModal" class="modal" style="width:1080px;max-width:96%;">
+		<div class="modal-header mochaBg">
+			<h5>Change Template — <span id="inTplId"></span></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="inputArea">
+				<div class="row">
+					<div class="col s2 ar pl0">Current Context</div>
+					<div class="col s10 val"><div class="fLine vCenter" id="inTplCtx"></div></div>
+				</div>
+			</div>
+			<div class="fixedTable hBorderTable vMiddle mt10">
+				<table>
+					<colgroup><col style="width:90px;"><col style="width:130px;"><col style="width:auto;"><col style="width:230px;"><col style="width:120px;"><col style="width:170px;"></colgroup>
+					<thead><tr><th class="ac">Select</th><th class="al">Template</th><th class="al">Name</th><th class="al">Applicability</th><th class="ar nowrap">Default Conversion</th><th class="al nowrap">Default Conditions</th></tr></thead>
+					<tbody id="inTplTbody"></tbody>
+				</table>
+			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue disabled" id="inTplOk"><i class="material-symbols-outlined left">check</i><span class="label">Apply Template</span></a></div>
+		</div>
+	</article>
+
+	<!-- Save to Reaction Template (수정 요청 26장) — Source Template 과의 차이 미리보기 → New Version / New Template -->
+	<article id="inTplSaveModal" class="modal" style="width:960px;max-width:96%;">
+		<div class="modal-header mochaBg">
+			<h5>Save to Reaction Template</h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="cmpGrid ccGrid ccRows" id="inTplSaveOpt"></div>
+			<div class="fixedTable hBorderTable vMiddle mt20">
+				<table>
+					<colgroup><col style="width:180px;"><col style="width:auto;"><col style="width:42%;"></colgroup>
+					<thead><tr id="inTplSaveHead"></tr></thead>
+					<tbody id="inTplSaveTbody"></tbody>
+				</table>
+			</div>
+			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="inTplSaveOk"><i class="material-symbols-outlined left">arrow_forward</i><span class="label">Continue</span></a></div>
 		</div>
 	</article>
 

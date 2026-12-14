@@ -7,58 +7,79 @@
 var REF_BOM = {plant:null};
 function refBomOpen(){ REF_BOM.plant = REF_BOM.plant || bwTarget(); refBomRender(); $('#refBomModal').modal('open'); }
 function refBomRender(){
-  var c = bwCtx(REF_BOM.plant), pv = c.vars[0], others = c.vars.slice(1), d = BW_DRAFT[c.key];
-  $('#refBomPlant').html(BW_CTX.map(function(x){ return '<option value="'+x.key+'"'+(x.key === c.key ? ' selected' : '')+'>'+x.key+' · '+x.name+'</option>'; }).join(''));
+  // 이 플랜트 표준 BOM 에 실제 적용되는 CBOM (Override 가 있으면 그 CBOM — CBOM Coverage 와 같은 판정). pc = 플랜트(Plant Default 맥락)
+  var pc = bwCtx(REF_BOM.plant), c = bwApplied(REF_BOM.plant), pv = pc.vars[0], others = pc.vars.slice(1), d = BW_DRAFT[c.key];
+  $('#refBomPlant').html(bwPlantCtx().map(function(x){ return '<option value="'+x.key+'"'+(x.key === pc.key ? ' selected' : '')+'>'+x.key+' · '+x.name+'</option>'; }).join(''));
   $('#refBomVer').html('<span>'+pv.bom+' · '+pv.pv+'</span><span class="roundBox bdGreen ml10">Released</span>'
     + (others.length ? '<span class="roundBox bdGray ml5" data-tip="Other same-site variants: '+others.map(function(v){ return v.bom+' '+v.pv; }).join(', ')+' — compare them in BOM Workspace">+'+others.length+' variant'+(others.length > 1 ? 's' : '')+'</span>' : ''));
   $('#refBomCb').html(c.noActive   // 새 조성 — 대상 CI 에 Active CBOM 없음, 초안은 새 CBOM
     ? '<span class="roundBox bdRed">No Active CBOM</span>'+(d ? '<span class="roundBox bdBlue ml5">'+bwDraftId(c.key)+' draft</span>' : '')
-    : '<span>'+c.cbom+' '+c.ver+'</span><span class="roundBox bdGreen ml10">Active</span>'+(d ? '<span class="roundBox bdBlue ml5">'+d.ver+' in revision</span>' : ''));
+    : '<span>'+c.cbom+' '+c.ver+'</span><span class="roundBox bdGreen ml10">Active</span>'+(c.scope !== 'PLANT_DEFAULT' ? '<span class="roundBox bdOrange ml5">'+bwScopeTxt(c)+'</span>' : '')+(d ? '<span class="roundBox bdBlue ml5">'+d.ver+' in revision</span>' : ''));
   var tot = 0;
-  $('#refBomTbody').html(BW_ING.filter(function(i){ return i.mfg[c.key] != null; }).map(function(i){
-    tot += i.mfg[c.key];
-    return '<tr><td class="al nowrap"><span class="fontM">'+i.name+'</span><div class="font13 grey-text">'+i.cid+'</div></td><td class="al">'+i.type+'</td><td class="ar">'+i.mfg[c.key].toFixed(4)+'</td></tr>';
+  $('#refBomTbody').html(BW_ING.filter(function(i){ return i.mfg[pc.key] != null; }).map(function(i){
+    tot += i.mfg[pc.key];
+    return '<tr><td class="al nowrap"><span class="fontM">'+i.name+'</span><div class="font13 grey-text">'+i.cid+'</div></td><td class="al">'+i.type+'</td><td class="ar">'+i.mfg[pc.key].toFixed(4)+'</td></tr>';
   }).join('') + '<tr class="fontB"><td class="al fontB" colspan="2">TOTAL</td><td class="ar fontB">'+tot.toFixed(4)+'</td></tr>');
 }
 
-// ── Version History — 결재(Update Request) 한 건 = Composition Rev 한 줄 (통합 결재라서, hoo 2026-11-30) ──
-//   줄마다 그 결재에 함께 들어간 카드 변경을 칩으로(툴팁 = 대상 · 내용). 열린 요청은 맨 위(Draft · Returned · In Approval). 이력은 쌓이기만 함
-var REF_REV = [
-  {rev:4, st:'Active', plant:'LV01', at:'2026-04-28', drafter:'R. Wijnands', appr:'Charles Kim', note:'D4 / D5 ratio adjusted after the LV01 BOM update',
+// ── Version History — CBOM 마다 묶음 (결재 단위 = CBOM, hoo 2026-12-14) ──
+//   묶음 머리 = CBOM, 줄 = 그 CBOM 의 승인된 Update Request 하나(Rev 도 CBOM 마다). 그 결재에 함께 들어간 카드 변경은 칩으로(툴팁 = 대상 · 내용)
+//   열린 요청은 대상 CBOM 묶음 맨 위(Draft · Returned · In Approval). 묶음마다 가장 최근 승인 = Active, 나머지 = Superseded. 이력은 쌓이기만 함
+var REF_REV = [   // 최근 순
+  {rev:4, cb:'LV01 · CB-E14P60K-LV01-001', at:'2026-04-28', drafter:'R. Wijnands', appr:'Charles Kim', note:'D4 / D5 ratio adjusted after the LV01 BOM update',
    items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v3 → v4 · 2 ingredients changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'2 substances changed'}, {card:'pjContCard_4', target:'LV01 · Item + Master', change:'3 substances changed · Master'}]},
-  {rev:3, st:'Superseded', plant:'—', at:'2026-03-12', drafter:'R. Wijnands', appr:'Charles Kim', note:'Flash point re-measured',
+  {rev:2, cb:'TG01 · CB-E14P60K-TG01-001', at:'2026-04-06', drafter:'A. Mueller', appr:'Charles Kim', note:'TG01 filler source change',
+   items:[{card:'pjContCard_2', target:'TG01 · CB-E14P60K-TG01-001', change:'v1 → v2 · 1 ingredient changed'}, {card:'pjContCard_3', target:'TG01 · Input Composition', change:'1 substance changed'}]},
+  {rev:3, cb:'LV01 · CB-E14P60K-LV01-001', at:'2026-03-12', drafter:'R. Wijnands', appr:'Charles Kim', note:'Flash point re-measured',
    items:[{card:'pjContCard_prop', target:'Compliance Item E14P60K · v2 → v3', change:'1 property changed'}]},
-  {rev:2, st:'Superseded', plant:'LV01', at:'2026-01-20', drafter:'A. Mueller', appr:'Charles Kim', note:'KOH catalyst grade change',
+  {rev:2, cb:'LV01 · CB-E14P60K-LV01-003', at:'2026-02-09', drafter:'A. Mueller', appr:'Charles Kim', note:'PV0002 catalyst level adjusted',
+   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-003', change:'v1 → v2 · 1 ingredient changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition (PV0002)', change:'1 substance changed'}]},
+  {rev:2, cb:'LV01 · CB-E14P60K-LV01-001', at:'2026-01-20', drafter:'A. Mueller', appr:'Charles Kim', note:'KOH catalyst grade change',
    items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v2 → v3 · 1 ingredient changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'1 substance changed'}]},
-  {rev:1, st:'Superseded', plant:'LV01', at:'2025-11-10', drafter:'A. Mueller', appr:'Charles Kim', note:'Initial composition',
-   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v1'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'initial'}, {card:'pjContCard_4', target:'LV01 · Item + Master', change:'initial'}, {card:'pjContCard_5', target:'Polydimethylsiloxane breakdown', change:'initial'}]}
+  {rev:1, cb:'WTFD · CB-E14P60K-WTFD-002', at:'2026-01-12', drafter:'R. Wijnands', appr:'Charles Kim', note:'Material Override for 087962 at WTFD',
+   items:[{card:'pjContCard_2', target:'WTFD · CB-E14P60K-WTFD-002', change:'New v1 · Material Override · MAT 087962'}, {card:'pjContCard_3', target:'WTFD · Input Composition', change:'initial'}, {card:'pjContCard_4', target:'WTFD · Item', change:'initial'}]},
+  {rev:1, cb:'LV01 · CB-E14P60K-LV01-003', at:'2025-12-15', drafter:'A. Mueller', appr:'Charles Kim', note:'BOM Variant Override for PV0002',
+   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-003', change:'New v1 · BOM Variant Override · PV0002'}, {card:'pjContCard_3', target:'LV01 · Input Composition (PV0002)', change:'initial'}, {card:'pjContCard_4', target:'LV01 · Item (PV0002)', change:'initial'}]},
+  {rev:3, cb:'WTFD · CB-E14P60K-WTFD-001', at:'2025-12-01', drafter:'R. Wijnands', appr:'Charles Kim', note:'Clean-up solvent volume adjusted',
+   items:[{card:'pjContCard_2', target:'WTFD · CB-E14P60K-WTFD-001', change:'v2 → v3 · 1 ingredient changed'}, {card:'pjContCard_3', target:'WTFD · Input Composition', change:'1 substance changed'}]},
+  {rev:1, cb:'LV01 · CB-E14P60K-LV01-001', at:'2025-11-10', drafter:'A. Mueller', appr:'Charles Kim', note:'Initial composition',
+   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v1'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'initial'}, {card:'pjContCard_4', target:'LV01 · Item + Master', change:'initial'}, {card:'pjContCard_5', target:'Polydimethylsiloxane breakdown', change:'initial'}]},
+  {rev:2, cb:'WTFD · CB-E14P60K-WTFD-001', at:'2025-09-01', drafter:'R. Wijnands', appr:'Charles Kim', note:'Filter aid grade change',
+   items:[{card:'pjContCard_2', target:'WTFD · CB-E14P60K-WTFD-001', change:'v1 → v2 · 1 ingredient changed'}]},
+  {rev:1, cb:'TG01 · CB-E14P60K-TG01-001', at:'2025-07-07', drafter:'A. Mueller', appr:'Charles Kim', note:'Initial composition — TG01',
+   items:[{card:'pjContCard_2', target:'TG01 · CB-E14P60K-TG01-001', change:'v1'}, {card:'pjContCard_3', target:'TG01 · Input Composition', change:'initial'}, {card:'pjContCard_4', target:'TG01 · Item', change:'initial'}]},
+  {rev:1, cb:'WTFD · CB-E14P60K-WTFD-001', at:'2025-06-16', drafter:'R. Wijnands', appr:'Charles Kim', note:'Initial composition — WTFD',
+   items:[{card:'pjContCard_2', target:'WTFD · CB-E14P60K-WTFD-001', change:'v1'}, {card:'pjContCard_3', target:'WTFD · Input Composition', change:'initial'}, {card:'pjContCard_4', target:'WTFD · Item', change:'initial'}]}
 ];
 var REF_CARD_LBL = {pjContCard_2:'BOM', pjContCard_3:'Input', pjContCard_4:'Item', pjContCard_5:'Monomer', pjContCard_prop:'Properties'};
-// 통합 결재 마지막 승인 때 — 새 Rev 한 줄, 이전 Active 는 Superseded
-function refLogApproval(items, rev){
-  REF_REV.forEach(function(r){ if(r.st === 'Active') r.st = 'Superseded'; });
-  var plants = {}; items.forEach(function(it){ var p = it.target.split(' · ')[0]; if(/^[A-Z]{2}\d\d$|^[A-Z]{4}$/.test(p)) plants[p] = 1; });
-  REF_REV.unshift({rev:rev, st:'Active', plant:Object.keys(plants).join(' · ') || '—', at:bwNow().slice(0, 10), drafter:(AP.last[0] || {}).name || '—', appr:(AP.last[AP.last.length - 1] || {}).name || '—', note:AP.submitComment,
-                   items:items.map(function(it){ return {card:it.card, target:it.target, change:it.change}; })});
+// 통합 결재 마지막 승인 때 — 그 CBOM 묶음에 새 Rev 한 줄 (이전 줄은 그리기 때 Superseded)
+function refLogApproval(items, rev, cb){
+  REF_REV.unshift({rev:rev, cb:cb || '—', at:bwNow().slice(0, 10), drafter:(AP.last[0] || {}).name || '—', appr:(AP.last[AP.last.length - 1] || {}).name || '—', note:AP.submitComment,
+                   items:items.map(function(it){ return {card:it.card, chip:it.chip, target:it.target, change:it.change}; })});
 }
 function refChips(items){
   return '<div class="fLine vCenter refChips">'+items.map(function(it){
-    var lbl = it.card === 'pjContCard_4' && it.target === 'Technical Assessment' ? 'SiH / PCAA' : REF_CARD_LBL[it.card] || it.card;
+    var lbl = it.chip || REF_CARD_LBL[it.card] || it.card;
     return '<span class="roundBox bdGray" data-tip="'+apEsc(it.target+' — '+it.change)+'">'+lbl+'</span>';
   }).join('')+'</div>';
 }
 function refVhRender(){
   var rows = REF_REV.slice();
-  if(AP.status !== 'NONE'){   // 열린 요청 — 맨 위
-    var items = apItems(), plants = {};
-    items.forEach(function(it){ var p = it.target.split(' · ')[0]; if(/^[A-Z]{2}\d\d$|^[A-Z]{4}$/.test(p)) plants[p] = 1; });
-    rows.unshift({rev:AP.rev + 1, st:{DRAFT:'Draft', RETURNED:'Returned', IN_REVIEW:'In Approval'}[AP.status], plant:Object.keys(plants).join(' · ') || '—', at:'—', drafter:(AP.appr[0] || {}).name || '—', appr:'—', note:AP.submitComment, items:items});
-  }
+  if(AP.status !== 'NONE')   // 열린 요청 — 대상 CBOM 묶음 맨 위
+    rows.unshift({rev:apNext(), open:{DRAFT:'Draft', RETURNED:'Returned', IN_REVIEW:'In Approval'}[AP.status], cb:cmpReqLbl() || '—', at:'—', drafter:(AP.appr[0] || {}).name || '—', appr:'—', note:AP.submitComment, items:apItems()});
+  // 묶음 순서 = BOM Workspace 의 CBOM 순서, 그 밖(지금 화면에 없는 CBOM)은 뒤에
+  var order = BW_CTX.map(function(c){ return cmpCbLbl(c.key); }), cbs = [];
+  order.concat(rows.map(function(r){ return r.cb; })).forEach(function(l){ if(cbs.indexOf(l) < 0 && rows.some(function(r){ return r.cb === l; })) cbs.push(l); });
   var cls = {'Active':'bdGreen', 'Superseded':'bdGray', 'Draft':'bdBlue', 'Returned':'bdOrange', 'In Approval':'bdBlue'};
-  $('#refVhTbody').html(rows.map(function(r){
-    return '<tr'+(r.st === 'Superseded' ? ' class="refOld"' : '')+'><td class="al nowrap fontM"'+(r.note ? ' data-tip="'+apEsc(r.note)+'"' : '')+'>Rev.'+(r.rev < 10 ? '0' : '')+r.rev+'</td>'
-         + '<td class="ac"><span class="roundBox '+cls[r.st]+'">'+r.st+'</span></td><td class="al nowrap">'+r.plant+'</td>'
-         + '<td class="al">'+refChips(r.items)+'</td><td class="ac">'+r.at+'</td><td class="al nowrap">'+r.drafter+'</td><td class="al nowrap">'+r.appr+'</td></tr>';
+  $('#refVhTbody').html(!cbs.length ? '<tr><td colspan="6" class="ac grey-text">No approved Update Request yet</td></tr>' : cbs.map(function(l){
+    var c = BW_CTX.find(function(x){ return cmpCbLbl(x.key) === l; }), act = false;
+    var h = '<tr class="refGrp"><td class="al" colspan="6"><div class="fLine vCenter"><span class="fontM">'+l+'</span>'+(c ? bwScopeChip(c, 'ml10') : '')+'</div></td></tr>';
+    return h + rows.filter(function(r){ return r.cb === l; }).map(function(r){
+      var st = r.open || (act ? 'Superseded' : (act = true, 'Active'));
+      return '<tr'+(st === 'Superseded' ? ' class="refOld"' : '')+'><td class="al nowrap fontM"'+(r.note ? ' data-tip="'+apEsc(r.note)+'"' : '')+'>'+apRevLbl(r.rev)+'</td>'
+           + '<td class="ac"><span class="roundBox '+cls[st]+'">'+st+'</span></td>'
+           + '<td class="al">'+refChips(r.items)+'</td><td class="ac">'+r.at+'</td><td class="al nowrap">'+r.drafter+'</td><td class="al nowrap">'+r.appr+'</td></tr>';
+    }).join('');
   }).join(''));
 }
 
@@ -73,8 +94,9 @@ var REF_MOC_CLS = {'Composition Impact':'bdOrange', 'Revision Needed':'bdBlue', 
 function refMocOpen(){ refMocRender(); $('#refMocModal').modal('open'); }
 function refMocRender(){
   $('#refMocTbody').html(REF_MOC.map(function(r){
-    var c = bwCtx(r.plant);
-    return '<tr><td class="al nowrap">'+r.ctx+'</td><td class="al nowrap">'+(c.noActive ? '<span class="grey-text">—</span>' : c.cbom+' '+c.ver)+'</td><td class="al">'+(BW_SCOPE_LBL[c.scope] || c.scope)+'</td><td class="al">'+r.cls+'</td>'
+    // 맥락(자재 / 플랜트 / PV)에 실제 적용되는 CBOM · Scope — CBOM Coverage 와 같은 판정
+    var p = bwPlant(r.plant), pvn = r.ctx.split(' / ')[2], v = p.vars.find(function(x){ return x.pv === pvn; }) || p.vars[0], c = bwResolve(p, v);
+    return '<tr><td class="al nowrap">'+r.ctx+'</td><td class="al nowrap">'+(!c ? '<span class="grey-text">—</span>' : c.cbom+' '+c.ver)+'</td><td class="al">'+(c ? bwScopeTxt(c) : '—')+'</td><td class="al">'+r.cls+'</td>'
          + '<td class="ac"><span class="roundBox '+REF_MOC_CLS[r.dec]+'">'+r.dec+'</span></td>'
          + '<td class="ac">'+(r.dec === 'No Impact' ? '' : '<a href="javascript:;" class="link jsRefMocGo" data-tip="Review the change in BOM Workspace — revisions are made there, not in MOC">Review</a>')+'</td></tr>';
   }).join(''));

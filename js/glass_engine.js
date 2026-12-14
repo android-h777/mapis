@@ -226,9 +226,8 @@ function initGlassOverlay(container, tbodyEl) {
   container.appendChild(overlay);
   var currentRow = null;
 
-  tbodyEl.addEventListener('mouseover', function(e) {
-    var tr = e.target.closest('tbody tr');
-    if (!tr || tr === currentRow) return;
+  /* 행 자리에 overlay 맞추기 — 호버 때, 그리고 표가 다시 그려져 행 높이가 바뀌었을 때(mousemove 에서 다시 맞춤) */
+  function syncRow(tr) {
     currentRow = tr;
     var containerRect = container.getBoundingClientRect();
     var trRect = tr.getBoundingClientRect();
@@ -239,10 +238,18 @@ function initGlassOverlay(container, tbodyEl) {
     overlay.style.width = trRect.width + 'px';
     overlay.style.height = (trRect.height - 1) + 'px';
     overlay.classList.add('active');
+  }
+  tbodyEl.addEventListener('mouseover', function(e) {
+    var tr = e.target.closest('tbody tr');
+    if (!tr || tr === currentRow) return;
+    syncRow(tr);
   });
 
   var moveHandler = function(e) {
     if (!currentRow) return;
+    /* 다시 그려진 표(행이 바뀜 · 높이가 바뀜) — 포인터 밑 행으로 다시 맞춤 */
+    var under = e.target.closest && e.target.closest('tbody tr');
+    if (under && tbodyEl.contains(under) && (under !== currentRow || Math.abs(under.getBoundingClientRect().height - 1 - parseFloat(overlay.style.height)) > 1)) syncRow(under);
     var olRect = overlay.getBoundingClientRect();
     var x = ((e.clientX - olRect.left) / olRect.width) * 100;
     var yPx = e.clientY - olRect.top;

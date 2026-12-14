@@ -22,27 +22,27 @@
         //   목록 행 = Plant(s) · Current Step · Business Unit · Updated  /  상태 = 어느 플랜트든 진행 중(Draft · In Review)인 단계가 하나라도 있으면 On Going (참조는 Item Draft 만 봄 — hoo 결정)
         //   단계 = Composition BOM → Input → Item → Monomer (참조의 Regulatory 단계 = 우리 Monomer Composition 카드)
         var COMPOSITIONS = [
-          {id:'E14P60K',  name:'ELEMENT14 PDMS 60K (Polydimethylsiloxane 60,000 cSt)', type:'WITH_REACTION', bu:'Silicone Fluids', mats:['087962'], rev:'Rev.04',
+          {id:'E14P60K',  name:'ELEMENT14 PDMS 60K (Polydimethylsiloxane 60,000 cSt)', type:'WITH_REACTION', bu:'Silicone Fluids', mats:['087962'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'087962', bom:'00078827 · PV0001', cb:'CB-E14P60K-LV01-001 v4', sec:{bom:['SYNCED','2026-06-18','A. Mueller'], input:['ACTIVE','2026-06-14','A. Mueller'], item:['DRAFT','2026-06-16','L. Schmidt'], mono:['IN_REVIEW','2026-06-17','R. Wijnands']}},
                   {p:'WTFD · Momentive Waterford',    mat:'087962', bom:'00079676 · PV1',    cb:'CB-E14P60K-WTFD-001 v3', sec:{bom:['SYNCED','2026-05-30','J. Park'], input:['ACTIVE','2026-05-31','J. Park'], item:['ACTIVE','2026-06-02','J. Park'], mono:['APPROVED','2026-06-03','R. Wijnands']}},
                   {p:'TG01 · Momentive Thailand',     mat:'087962', bom:'00077409 · PV0001', cb:'CB-E14P60K-TG01-001 v2', sec:{bom:['SYNCED','2026-05-20','W. Chai'], input:['ACTIVE','2026-05-22','W. Chai'], item:['ACTIVE','2026-05-24','W. Chai'], mono:['APPROVED','2026-05-26','R. Wijnands']}}]},
-          {id:'E14P125K', name:'ELEMENT14 PDMS 12.5K', type:'WITH_REACTION', bu:'HPE', mats:['087953'], rev:'Rev.03',
+          {id:'E14P125K', name:'ELEMENT14 PDMS 12.5K', type:'WITH_REACTION', bu:'HPE', mats:['087953'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'087953', bom:'v2.1 · Var0', cb:'CB-E14P125K-LV01-001 v3', sec:{bom:['SYNCED','2026-06-10','K. Lee'], input:['ACTIVE','2026-06-11','K. Lee'], item:['ACTIVE','2026-06-12','K. Lee'], mono:['APPROVED','2026-06-13','R. Wijnands']}}]},
-          {id:'AF1270',   name:'Silicone Antifoam S-1270', type:'Blend', bu:'Specialty', mats:['053371'], rev:'Rev.01',
+          {id:'AF1270',   name:'Silicone Antifoam S-1270', type:'Blend', bu:'Specialty', mats:['053371'],
            sites:[{p:'BZ01 · Boz Factory-NL', mat:'053371', bom:'v1.4 · Var0', cb:'CB-AF1270-BZ01-001 v1', sec:{bom:['SYNCED','2026-04-20','S. Kim'], input:['ACTIVE','2026-04-22','S. Kim'], item:['ACTIVE','2026-04-25','S. Kim'], mono:['APPROVED','2026-04-27','R. Wijnands']}}]},
-          {id:'RTV133',   name:'RTV133 Cartridge', type:'WITH_REACTION', bu:'Consumer', mats:['009353','10000311'], rev:'Rev.02',
+          {id:'RTV133',   name:'RTV133 Cartridge', type:'WITH_REACTION', bu:'Consumer', mats:['009353','10000311'],
            sites:[{p:'WTFD · Momentive Waterford', mat:'009353', bom:'v2.7 · Var0', cb:'CB-RTV133-WTFD-001 v2', sec:{bom:['SYNCED','2026-06-01','M. Diaz'], input:['DRAFT','2026-06-05','M. Diaz'], item:['DRAFT','2026-06-06','M. Diaz'], mono:['DRAFT','2026-06-07','R. Wijnands']}}]},
-          {id:'E14P5A',   name:'ELEMENT14 PDMS 5-A', type:'Blend', bu:'Specialty', mats:['086702'], rev:'Rev.05',
+          {id:'E14P5A',   name:'ELEMENT14 PDMS 5-A', type:'Blend', bu:'Specialty', mats:['086702'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'086702', bom:'v5.0 · Var0', cb:'CB-E14P5A-LV01-001 v5', sec:{bom:['SYNCED','2026-03-10','A. Mueller'], input:['ACTIVE','2026-03-12','A. Mueller'], item:['ACTIVE','2026-03-15','A. Mueller'], mono:['APPROVED','2026-03-18','R. Wijnands']}}]},
-          {id:'E14P30KP', name:'ELEMENT14 PDMS 30K-P', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['092232'], rev:'Rev.01',
+          {id:'E14P30KP', name:'ELEMENT14 PDMS 30K-P', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['092232'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'092232', bom:'v1.0 · Var0', cb:'CB-E14P30KP-LV01-001 v1', sec:{bom:['SYNCED','2026-06-08','L. Schmidt'], input:['DRAFT','2026-06-09','L. Schmidt'], item:null, mono:null}}]},
-          {id:'SILAXLC',  name:'SILSOFT AX LC Fluid', type:'Blend', bu:'HPE', mats:['164488'], rev:'Rev.06',
+          {id:'SILAXLC',  name:'SILSOFT AX LC Fluid', type:'Blend', bu:'HPE', mats:['164488'],
            sites:[{p:'CH01 · Momentive India', mat:'164488', bom:'v6.1 · Var0', cb:'CB-SILAXLC-CH01-001 v6', sec:{bom:['SYNCED','2026-02-14','R. Nair'], input:['ACTIVE','2026-02-16','R. Nair'], item:['ACTIVE','2026-02-18','R. Nair'], mono:['IN_REVIEW','2026-02-20','R. Wijnands']}}]},
-          {id:'E14P10K',  name:'ELEMENT14 PDMS 10K', type:'WITH_REACTION', bu:'Consumer', mats:['092244'], rev:'Rev.03',
+          {id:'E14P10K',  name:'ELEMENT14 PDMS 10K', type:'WITH_REACTION', bu:'Consumer', mats:['092244'],
            sites:[{p:'WTFD · Momentive Waterford', mat:'092244', bom:'v3.0 · Var0', cb:'CB-E14P10K-WTFD-001 v3', sec:{bom:['SYNCED','2026-05-02','M. Diaz'], input:['ACTIVE','2026-05-04','M. Diaz'], item:['ACTIVE','2026-05-06','M. Diaz'], mono:['APPROVED','2026-05-08','R. Wijnands']}}]},
-          {id:'E14P10A',  name:'ELEMENT14 PDMS 10A', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['086704'], rev:'Rev.02',
+          {id:'E14P10A',  name:'ELEMENT14 PDMS 10A', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['086704'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'086704', bom:'v2.2 · Var0', cb:'CB-E14P10A-LV01-001 v2', sec:{bom:['SYNCED','2026-06-15','A. Mueller'], input:['DRAFT','2026-06-16','A. Mueller'], item:['DRAFT','2026-06-17','A. Mueller'], mono:null}}]},
-          {id:'SIL034',   name:'SILSOFT 034 Fluid', type:'Blend', bu:'Specialty', mats:['050467'], rev:'Rev.03',
+          {id:'SIL034',   name:'SILSOFT 034 Fluid', type:'Blend', bu:'Specialty', mats:['050467'],
            sites:[{p:'BZ01 · Boz Factory-NL', mat:'050467', bom:'v3.1 · Var0', cb:'CB-SIL034-BZ01-001 v3', sec:{bom:['SYNCED','2026-01-20','S. Kim'], input:['ACTIVE','2026-01-22','S. Kim'], item:['ACTIVE','2026-01-25','S. Kim'], mono:['APPROVED','2026-01-28','R. Wijnands']}}]}
         ];
         // 참조 MATERIALS 대표 행 값 — 서머리용
@@ -59,6 +59,19 @@
           SIL034: {ciId:'SIL034-ITM-0004418', pg:'Coatings', sector:'Optics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Fluoropolymer'}
         };
         var STAGES = [['bom','Composition BOM'], ['input','Input'], ['item','Item'], ['mono','Monomer']];
+        // Start New Composition 으로 만든 조성 — 시나리오 · Process 를 같이 남겨 리스트(단계 카드 · Current Step)와 다시 열 때 그대로 씀
+        var CMP_NEW_N = 0;
+        function cmpAddCreated(q, ci, url){
+          var s = SCN[q.sc], direct = s.ctx === 'DIRECT_ITEM', today = new Date().toISOString().slice(0, 10), by = 'R. Wijnands';
+          function st(k){ return stageVal(q.sc, q.proc, k) === 'na' ? null : ['DRAFT', today, by]; }
+          var src = COMPOSITIONS.find(function(x){ return x.id === q.ci && !x.created; });
+          COMPOSITIONS.unshift({uid:'NEW-'+(++CMP_NEW_N), created:true, direct:direct, sc:q.sc, proc:q.proc, url:url, id:q.ci, name:ci.name, type:q.proc === 'PARTIAL_REACTION' ? 'WITH_REACTION' : 'Blend',
+            bu:src ? src.bu : '—', mats:src ? src.mats : [],
+            sites:[{p:direct ? 'Direct Item · '+s.label.replace(/ \(.*/, '') : 'LV01 · Leverkusen Factory-DE', mat:src ? src.mats[0] : '—', bom:direct || stageVal(q.sc, q.proc, 'mfg') === 'na' ? '—' : '00078827 · PV0001',
+                    cb:direct ? 'ITEM-'+q.ci+'-001 v1 Draft' : 'CB-'+q.ci+'-LV01-001 v1 Draft',
+                    sec:{bom:st('cbom'), input:st('cbom') && st('input'), item:direct ? ['DRAFT', today, by] : null, mono:null}}]});
+          fnRenderList();
+        }
         function pcode(p){ return p.split(' · ')[0]; }
         // 플랜트의 진행 단계 (참조 matStep) — Draft · In Review 인 첫 단계, 없으면 —
         function siteStep(s){ for(var i = 0; i < STAGES.length; i++){ var v = (s.sec[STAGES[i][0]] || [])[0] || ''; if(/DRAFT|IN_REVIEW/.test(v)) return STAGES[i][1]; } return '—'; }
@@ -70,6 +83,8 @@
             var st = siteStep(s), oi = order.indexOf(st); if(oi >= 0){ busy++; if(oi < worst){ worst = oi; step = st; } }
             var d = (s.sec.item || [])[1]; if(d && d > last) last = d;
           });
+          // Start New Composition 으로 막 만든 조성은 Item 이 아직 없음 — 가장 최근에 손댄 단계 날짜
+          if(!last && c.created) c.sites.forEach(function(s){ STAGES.forEach(function(x){ var d = (s.sec[x[0]] || [])[1]; if(d && d > last) last = d; }); });
           if(worst === 99) step = pend ? 'Item' : 'Complete';
           return {step:step, pend:pend, total:c.sites.length, done:busy === 0 && pend === 0, last:last || '—'};
         }
@@ -172,8 +187,17 @@
           });
 
           // 상세 팝업 열기 (pjTit / 우측 타이틀 / Create)
+          //   Start New Composition 으로 만든 조성은 그 시나리오 맥락(c.url)으로 다시 엶
+          function cmpSel(){ var id = $(".mainList li.on").attr("data-id"); return COMPOSITIONS.find(function(x){ return (x.uid || x.id) === id; }); }
+          function cmpPopUrl(card){
+            var c = cmpSel();
+            if(c && c.url) return card ? c.url.replace(/([?&])card=[^&]*/, '$1card='+card) : c.url;
+            return "apis_composition_pop.html" + (card ? "?card="+card : "");
+          }
           $(document).on("click", ".pjTit, .rightSection .cardTit, #newPjBtn", function(){
-            window.open("apis_composition_pop.html", "", "width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes" );
+            var $li = $(this).closest("li[data-id]");
+            if($li.length && !$li.hasClass("on")){ $(".mainList li").removeClass("on"); $li.addClass("on"); fnSetSummary($li.attr("data-id")); }
+            window.open(cmpPopUrl(), "", "width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes" );
           });
 
           // 목록 행 선택 → 우측 서머리 갱신
@@ -186,8 +210,9 @@
           // 서머리 카드 · 플랜트 줄 클릭 → 팝업 열고 해당 카드로 자동 스크롤(?card=)
           //   (서머리 #smSecs 카드에만 — 마법사 시나리오 카드도 cmpCard 양식이라 문서 전체로 걸면 팝업이 같이 뜸)
           $(document).on("click", "#smSecs .cmpCard, .jsSite", function(){
+            if($(this).hasClass("na")) return;   // 이 시나리오에 없는 단계
             var card = $(this).attr("data-card");
-            window.open("apis_composition_pop.html" + (card ? "?card="+card : ""), "", "width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes");
+            window.open(cmpPopUrl(card), "", "width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes");
           });
           // 카드 hover 색수차 — glassTrack 커서 추적(--olx/--oly/--ol-angle → ::before conic). 리스트 카드와 동일
           if(window.glassTrack){
@@ -242,14 +267,15 @@
                 ? '<span class="roundBox cmpSub ing" data-tip="'+s.p+' — '+st+' in progress"><i class="material-symbols-outlined cmpIco">play_circle</i>'+pcode(s.p)+' · '+st+'</span>'
                 : '<div class="roundBox contVal1" data-tip="'+s.p+'">'+pcode(s.p)+'</div>';
             }).join('');
-            html += '<li class="waves-effect waves-hColor animate__animated" data-id="'+c.id+'">'
+            html += '<li class="waves-effect waves-hColor animate__animated" data-id="'+(c.uid || c.id)+'">'
                  +    '<section class="statusBox '+(cs.done ? 'type2' : 'type1')+'">'+(cs.done ? 'Completed' : 'On Going')+'</section>'
                  +    '<section class="wd100p">'
                  +      '<div class="pjTit">['+c.id+'] '+c.name+'</div>'
                  +      '<div class="subInfo"><div class="cmpMeta">'
                  +        sites
                  +        '<span class="cmpDiv"></span>'
-                 +        '<div class="roundBox contVal2">'+c.bu+'</div>'
+                 +        (c.sc ? '<div class="roundBox contVal1" data-tip="Business Scenario — Start New Composition">'+SCN[c.sc].label.replace(/ \(.*/, '')+'</div>' : '')
+                 +        (c.bu === '—' ? '' : '<div class="roundBox contVal2">'+c.bu+'</div>')
                  +        '<div class="roundBox contVal3" data-tip="Updated">'+cs.last+'</div>'
                  +      '</div></div>'+(hit.lines ? '<div class="wuLines">'+hit.lines+'</div>' : '')
                  +    '</section>'
@@ -276,16 +302,17 @@
 
         // 우측 서머리 — 참조 Product Context: 식별/제조 맥락 · 플랜트별 상태 · 단계 카드 (제품 태그 배지는 참조 흔적 화면 출신이라 뺌 — hoo 2026-11-30)
         function fnSetSummary(id){
-          var c = COMPOSITIONS.find(function(x){ return x.id===id; });
+          var c = COMPOSITIONS.find(function(x){ return (x.uid || x.id)===id; });
           if(!c) return;
-          var m = CMETA[id] || {}, rep = c.sites[0], cs = ciStatus(c);
+          var m = CMETA[c.id] || {}, rep = c.sites[0], cs = ciStatus(c);
           $("#dtTit").text('['+c.id+'] '+c.name);
           $("#smInfo").html(
               infoRow('Compliance Item',         m.ciId || '—')
-            + infoRow('Material',                c.mats.join(' · '))
-            + infoRow('Manufacturing Sites',     c.sites.map(function(s){ return pcode(s.p); }).join(' · '))
+            + infoRow('Material',                c.mats.join(' · ') || '—')
+            + infoRow('Manufacturing Sites',     c.direct ? '—' : c.sites.map(function(s){ return pcode(s.p); }).join(' · '))
+            + (c.sc ? infoRow('Business Scenario', SCN[c.sc].label) : '')
             + infoRow('Process',                 c.type === 'Blend' ? 'Blend only' : 'Reaction involved')
-            + infoRow('Composition / Variant',   'CMP-'+rep.mat+' / BASE · '+c.rev)
+            + infoRow('Composition / Variant',   (c.sc ? SCN[c.sc].ctx : 'CMP-'+rep.mat+' / BASE'))
             + infoRow('Business Unit',           c.bu)
             + infoRow('Product Group',           m.pg || '—')
             + infoRow('Sector of Use',           m.sector || '—')
@@ -299,17 +326,19 @@
             // 상태 = 진행 중인 단계 + 그 단계 상태(단계 카드와 같은 말: Draft / In Review), 없으면 Completed — "Pending · Ready" 는 우리 용어 아님(hoo)
             var st = siteStep(s), k = st === '—' ? null : STAGES.find(function(x){ return x[1] === st; })[0];
             var chip = k ? '<span class="roundBox bdBlue">'+st+' · '+secLabel(s.sec[k])+'</span>' : '<span class="roundBox bdGreen">Completed</span>';
-            return '<tr class="cPointer jsSite" data-card="pjContCard_2"><td class="al nowrap"><span class="fontM">'+pcode(s.p)+'</span><div class="font13 grey-text">'+s.p.split(' · ')[1]+'</div></td>'
+            return '<tr class="cPointer jsSite" data-card="'+(c.direct ? 'pjContCard_4' : 'pjContCard_2')+'"><td class="al nowrap"><span class="fontM">'+pcode(s.p)+'</span><div class="font13 grey-text">'+s.p.split(' · ')[1]+'</div></td>'
                  + '<td class="al nowrap">'+s.bom+'<div class="font13 grey-text">'+s.cb+'</div></td>'
                  + '<td class="ac nowrap">'+chip+'</td></tr>';
           }).join(''));
           // 단계 카드 — 대표 플랜트 기준 (BOM · INPUT · ITEM · MONOMER)
           var sec = rep.sec;
+          //   Start New Composition 으로 만든 조성은 시나리오에 없는 단계를 N/A 로 (수정 요청 18장 — 단계 적용 매트릭스)
+          function na(k){ return !!c.sc && stageVal(c.sc, c.proc, k) === 'na'; }
           $("#smSecs").html('<div class="cmpGrid">'
-            + secCard('BOM',     sec.bom,   'pjContCard_2')
-            + secCard('INPUT',   sec.input, 'pjContCard_3')
-            + secCard('ITEM',    sec.item,  'pjContCard_4')
-            + secCard('MONOMER', sec.mono,  'pjContCard_5')
+            + secCard('BOM',     sec.bom,   'pjContCard_2', na('cbom'))
+            + secCard('INPUT',   sec.input, 'pjContCard_3', na('input'))
+            + secCard('ITEM',    sec.item,  'pjContCard_4', na('item'))
+            + secCard('MONOMER', sec.mono,  'pjContCard_5', na('mono'))
             + '</div>');
           $("#smSecPlant").text(c.sites.length > 1 ? pcode(rep.p) : '');
         }
@@ -317,7 +346,8 @@
         function secState(v){ return !v ? 'none' : (/SYNCED|ACTIVE|APPROVED/.test(v[0]) ? 'done' : 'ing'); }
         function secLabel(v){ return !v ? 'Not started' : ({SYNCED:'Synced', ACTIVE:'Active', APPROVED:'Approved', DRAFT:'Draft', IN_REVIEW:'In Review'})[v[0]] || v[0]; }
         // 유리판 카드 한 장 — 이름 + 상태 pill + 날짜 · 담당(or 미등록). data-card=팝업 스크롤 대상 카드
-        function secCard(name, v, cardId){
+        function secCard(name, v, cardId, na){
+          if(na) return '<div class="cmpCard none na" data-card="'+cardId+'" data-tip="Not applicable in this Business Scenario"><div class="cmpCardTop"><span class="cmpCardName">'+name+'</span><span class="cmpCardSt">N/A</span></div><div class="cmpCardWhen"><span class="cmpCardDate">Not applicable</span></div></div>';
           var state = secState(v);
           var when = v ? '<span class="cmpCardDate"><i class="material-symbols-outlined cmpCardCal">event</i>'+v[1]+'</span><span class="cmpCardBy">'+v[2]+'</span>'
                        : '<span class="cmpCardDate">Not registered</span>';
@@ -390,6 +420,7 @@
           <li class="waves-effect waves-hColor"><a href="apis_techlib_list.html"><i class="material-icons left">menu_book</i>Tech Library</a></li>
           <li class="waves-effect waves-hColor"><a href="apis_item_list.html"><i class="material-icons left">colorize</i>Raw Material Hub​</a></li>
           <li class="waves-effect waves-hColor on"><a href="apis_composition_list.html"><i class="material-icons left">layers</i>Composition</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_rxntpl_list.html"><i class="material-icons left">science</i>Reaction Template</a></li>
           <li class="waves-effect waves-hColor"><a href="apis_fmea_list.html"><i class="material-icons left">playlist_add_check_circle</i>FMEA​</a></li>
           <li class="waves-effect waves-hColor"><a href="apis_coc.html"><i class="material-icons left">assignment_late</i>CoC​</a></li>
           <li class="waves-effect waves-hColor"><a href="apis_psa.html"><i class="material-icons left">health_and_safety</i>PSA</a></li>

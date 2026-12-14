@@ -8,7 +8,6 @@
 
 var AP = {
   status: 'NONE',        // NONE(열린 변경 없음) | DRAFT | IN_REVIEW | RETURNED
-  rev: 4,                // Composition Rev — 요청이 승인되면 +1 (CBOM · Input 버전은 카드 안에서 그대로 따로)
   dirty: false, savedAt: null,
   appr: null,            // 열린 요청의 결재선
   last: [                // 마지막으로 승인된 요청의 결재선 (열린 변경이 없을 때 보여 줌)
@@ -18,6 +17,11 @@ var AP = {
   submitComment: '', submittedAt: '', returnComment: ''
 };
 function apRevLbl(n){ return 'Rev.' + (n < 10 ? '0' : '') + n; }
+// Rev 는 CBOM 마다 따로 (결재 단위 = CBOM, hoo 2026-12-14) — 그 CBOM 의 승인된 요청 수. Basic Data 에선 뺌(조성 전체 Rev 는 애매)
+function apRevOf(lbl){ var n = 0; (typeof REF_REV !== 'undefined' ? REF_REV : []).forEach(function(r){ if(r.cb === lbl && r.rev > n) n = r.rev; }); return n; }
+function apNext(){ return apRevOf(cmpReqLbl()) + 1; }
+function apReqId(){ return cmpReqLbl()+' '+apRevLbl(apNext()); }
+function apReqShort(){ var l = cmpReqLbl(); return (l === 'Direct Item' ? 'Direct' : l.split(' · ').pop().split('-').slice(-2).join('-'))+' '+apRevLbl(apNext()); }
 function apLine(){ return [
   {type:'Author (Drafter)',  name:'R. Wijnands', date:bwNow().slice(0, 10), st:'drafted'},
   {type:'Technology Leader', name:'Charles Kim', date:'-', st:''}
@@ -33,7 +37,9 @@ function apItems(){
   if(typeof itApItems === 'function') a = a.concat(itApItems());
   if(typeof mnApItems === 'function') a = a.concat(mnApItems());
   if(typeof prApItems === 'function') a = a.concat(prApItems());
-  return a;
+  // 요청 = 고른 CBOM 하나 — 다른 CBOM 의 초안(새 조성은 플랜트마다 v1 초안)은 그 CBOM 차례에 따로 올라감
+  var r = typeof cmpReq === 'function' ? cmpReq() : null;
+  return a.filter(function(it){ return !it.key || it.key === r; });
 }
 
 function apRender(){
@@ -44,13 +50,14 @@ function apRender(){
 
   var m = {NONE:['bdGreen', 'Active'], DRAFT:['bdOrange', 'Draft'], RETURNED:['bdOrange', 'Returned'], IN_REVIEW:['bdBlue', 'In Approval']}[AP.status];
   var open = AP.status !== 'NONE';
-  var rev = open ? apRevLbl(AP.rev)+' → '+apRevLbl(AP.rev + 1) : apRevLbl(AP.rev);
   var save = !open || apLocked() ? '' : (AP.dirty ? '<span class="red-text fontM ml10">● Unsaved</span>' : '<span class="grey-text font13 ml10">✓ Saved '+AP.savedAt+'</span>');
   // 검사 결과 = 머리 칩 하나 (Ready / N issues — 툴팁에 카드별 문제). 표는 없앰(hoo 2026-11-30)
   var iss = []; items.forEach(function(it){ it.issues.forEach(function(x){ iss.push(it.cardLbl.replace('&amp;', '&')+' — '+x); }); });
   var chk = !open || apLocked() ? '' : (iss.length ? '<span class="roundBox bdRed ml10" data-tip="'+apEsc(iss.join(' / '))+'">'+iss.length+' issue'+(iss.length > 1 ? 's' : '')+'</span>' : '<span class="roundBox bdGreen ml10" data-tip="All checks passed">Ready</span>');
   // 상태 칩 하나만 (Rev · 검사 · 저장 표시는 뺌 — Rev 는 Basic Data, 검사는 Submit 때 토스트) (hoo)
-  $('#apSt').html('<span class="roundBox '+m[0]+' ml5">'+m[1]+'</span>');
+  var tg = typeof cmpReqLbl === 'function' ? cmpReqLbl() : '';
+  $('#apSt').html('<span class="roundBox '+m[0]+' ml5">'+m[1]+'</span>'
+    + (tg ? '<span class="roundBox bdGray ml5" data-tip="This Update Request covers one CBOM — the changes on every card go to approval together">'+tg+'</span>' : ''));
 
   function b(act, cls, icon, label){ return '<a href="javascript:;" class="waves-effect waves-light hBtn '+cls+' hSmall jsApAct ml10" data-act="'+act+'"><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+label+'</span></a>'; }
   $('#apBar').html(!open ? '' : apLocked()
@@ -67,9 +74,10 @@ function apRender(){
   }).join(''));
 
   apHdr();
+  // 왼쪽 아래 Save — 고칠 수 있을 때만 (보기 모드 · 결재 중엔 저장할 게 없음)
+  $('#cmpSaveBtn').toggle(!!cmpReq() && !apLocked());
   // Basic Data — Rev · 상태
-  $('#apRev').text(apRevLbl(AP.rev));
-  $('#apSub').attr('class', 'roundBox '+m[0]).text(m[1] + (open ? ' · '+apRevLbl(AP.rev + 1) : ''));
+  $('#apSub').attr('class', 'roundBox '+m[0]).text(m[1]);
 }
 // 제목 옆 진행 상태 칩 (NPI 상세 팝업 양식) — 열린 요청이 있으면 On Going(주황), 없으면 Completed(초록) — 리스트 상태와 같은 말
 function apHdr(){
@@ -82,7 +90,7 @@ function apEsc(t){ return $('<div>').text(String(t)).html().replace(/"/g, '&quot
 function apSave(){ if(AP.status !== 'NONE' && !apLocked()){ AP.dirty = false; AP.savedAt = bwNow(); } apRender(); }
 
 function apAct(act){
-  var items = apItems(), today = bwNow().slice(0, 10), id = apRevLbl(AP.rev + 1);
+  var items = apItems(), today = bwNow().slice(0, 10), id = apReqId();
   function pending(){ return AP.appr.find(function(r){ return r.st === 'pending'; }); }
   if(act === 'submit'){
     AP.dirty = false; AP.savedAt = bwNow();                       // 저장 안 했으면 같이 저장
@@ -108,10 +116,12 @@ function apAct(act){
     if(next){ next.st = 'pending'; tlToast({html:id+' step approved', type:'ok'}); }
     else {
       // 마지막 승인 — CBOM 활성화 → Input 확정 → Item 확정 순서로 한 번에
+      var tg = cmpReqLbl(), nr = apNext();
       var done = items.map(function(it){ it.commit(); return it.done; });
-      AP.last = AP.appr; AP.appr = null; AP.status = 'NONE'; AP.rev++; AP.dirty = false;
-      if(typeof refLogApproval === 'function') refLogApproval(items, AP.rev);   // Version History 계보
-      tlToast({html:apRevLbl(AP.rev)+' approved — '+done.join(' · '), type:'ok'});
+      AP.last = AP.appr; AP.appr = null; AP.status = 'NONE'; AP.dirty = false;
+      CMP_REQ.key = null;                                                         // 요청이 끝나면 대상도 풀림 → 다음 CBOM 을 고를 수 있음
+      if(typeof refLogApproval === 'function') refLogApproval(items, nr, tg);   // Version History 계보
+      tlToast({html:tg+' '+apRevLbl(nr)+' approved — '+done.join(' · '), type:'ok'});
     }
   } else if(act === 'reject'){
     bwAsk('Reject — '+id, 'Reason', 'Reject', function(rc){
@@ -130,7 +140,7 @@ function apAct(act){
 }
 // 요청 상태를 CBOM 초안 상태 칩에 맞춤 (Input · Item 은 apLocked() 를 직접 봄)
 function apSync(){
-  Object.keys(BW_DRAFT).forEach(function(k){ BW_DRAFT[k].status = AP.status === 'IN_REVIEW' ? 'IN_REVIEW' : (AP.status === 'RETURNED' ? 'RETURNED' : 'DRAFT'); });
+  Object.keys(BW_DRAFT).forEach(function(k){ if(!cmpReqOn(k)) return; BW_DRAFT[k].status = AP.status === 'IN_REVIEW' ? 'IN_REVIEW' : (AP.status === 'RETURNED' ? 'RETURNED' : 'DRAFT'); });
 }
 
 $(function(){

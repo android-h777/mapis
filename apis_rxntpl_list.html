@@ -1,0 +1,286 @@
+<!DOCTYPE html lang="ko">
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>APIS MPM</title>
+    <link rel="stylesheet" type="text/css" href="css/materialize.css">
+    <link rel="stylesheet" type="text/css" href="css/mpm_common.css">
+    <link type="text/css" rel="stylesheet" href="css/animate.min.css">
+    <link rel="preload" href="mapis_lib/font/material-icons.woff2" as="font" type="font/woff2" crossorigin>
+    <link href="mapis_lib/css/material-symbols-local.css" type="text/css" rel="stylesheet">
+    <script type="text/javascript" charset="utf-8" src="js/jquery-3.3.1.min.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/materialize.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/glass_engine.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_master.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/rxn_template_data.js"></script>
+    <script>
+        // ── Reaction Template 목록 (수정 요청 19장 — Reaction Template Master Management) ──
+        //   화면 구조는 mapis 리스트(왼쪽 목록 + 오른쪽 서머리) 그대로. 행 = Template 하나(ID 는 Version 이 올라가도 같음)
+        //   탭 = Status(All · Draft · Active · Superseded · Obsolete) — All 은 Template 의 대표 Version(Active, 없으면 마지막), 나머지는 그 Status 인 가장 최근 Version
+        //   데이터 · 수명 주기 = js/rxn_template_data.js (RXT), 상세 · 작성 = apis_rxntpl_pop.html
+        var RL = {st:'ALL', kw:'', type:'All', sel:null};
+        function rlRows(){
+          var q = $.trim(RL.kw).toLowerCase(), out = [];
+          RXT.forEach(function(t){
+            var v = RL.st === 'ALL' ? rxtHead(t) : t.vers.filter(function(x){ return x.st === RL.st; }).slice(-1)[0];
+            if(!v) return;
+            if(RL.type !== 'All' && v.type !== RL.type) return;
+            if(q && (t.id+' '+v.name+' '+v.type+' '+v.scopes.map(function(s){ return s.ci; }).join(' ')).toLowerCase().indexOf(q) < 0) return;
+            out.push({t:t, v:v});
+          });
+          return out;
+        }
+        function rlBox(st){ return ({DRAFT:'type1', ACTIVE:'type2', SUPERSEDED:'draft', OBSOLETE:'draft'})[st]; }
+        function fnRenderList(keep){
+          var rows = rlRows();
+          $(".mainList ul").html(rows.map(function(r){
+            var d = RL.st === 'ALL' && r.v.st !== 'DRAFT' ? rxtDraft(r.t) : null;
+            return '<li class="waves-effect waves-hColor animate__animated" data-id="'+r.t.id+'" data-v="'+r.v.v+'">'
+                 +   '<section class="statusBox '+rlBox(r.v.st)+'">'+RXT_ST[r.v.st][1]+'</section>'
+                 +   '<section class="wd100p">'
+                 +     '<div class="pjTit">['+r.t.id+'] '+rxtEsc(r.v.name)+'</div>'
+                 +     '<div class="subInfo"><div class="cmpMeta">'
+                 +       '<div class="roundBox contVal1" data-tip="Version">v'+r.v.v+'</div>'
+                 +       (d ? '<span class="roundBox cmpSub ing" data-tip="New Version in progress"><i class="material-symbols-outlined cmpIco">play_circle</i>v'+d.v+' · Draft</span>' : '')
+                 +       '<span class="cmpDiv"></span>'
+                 +       '<div class="roundBox contVal2" data-tip="Reaction Type">'+r.v.type+'</div>'
+                 +       '<div class="roundBox contVal1" data-tip="Applicability">'+rxtScopeN(r.v)+'</div>'
+                 +       '<div class="roundBox contVal3" data-tip="'+(r.v.st === 'DRAFT' ? 'Created' : 'Activated')+'">'+r.v.at+'</div>'
+                 +     '</div></div>'
+                 +   '</section>'
+                 + '</li>';
+          }).join('') || '<li class="cmpEmpty"><section class="wd100p ac grey-text">No reaction templates match</section></li>');
+          var $on = keep && RL.sel ? $('.mainList li[data-id="'+RL.sel+'"]') : $();
+          if(!$on.length) $on = $(".mainList li[data-id]").first();
+          if($on.length){ $on.addClass("on"); fnSetSummary($on.attr("data-id"), $on.attr("data-v")); }
+          else { RL.sel = null; $("#dtTit").text('—'); $("#smInfo, #smScopes, #smVers").html(''); }
+          if(!keep) fnSetPrjList();
+          else $(".mainList li").addClass('animate__flipInX');
+          var crit = [$.trim(RL.kw) ? rxtEsc(RL.kw) : '', RL.type !== 'All' ? RL.type : ''].filter(Boolean);
+          $('#srchChip').toggle(!!crit.length).html(crit.length ? '<span class="roundBox bdBlue cmpSrchChip">'+crit.join(' · ')+'<span class="ml10 fontM">'+rows.length+' item'+(rows.length === 1 ? '' : 's')+'</span><i class="material-icons jsSrchClear" data-tip="Clear">close</i></span>' : '');
+        }
+        function fnSetPrjList(){
+          document.querySelectorAll('.mainList ul li').forEach((li, index) => {
+            li.classList.remove('animate__flipInX');
+            setTimeout(() => { li.classList.add('animate__flipInX'); }, index * 80);
+          });
+        }
+        function infoRow(lbl, val){ return '<div class="col s6">'+lbl+'</div><div class="col s6 val">'+val+'</div>'; }
+        // 우측 서머리 — 고른 Version 의 정의 요약 · Applicability · Version History
+        function fnSetSummary(id, ver){
+          var t = rxtFind(id); if(!t) return;
+          var v = rxtVer(t, ver) || rxtHead(t); RL.sel = id;
+          $("#dtTit").text('['+t.id+'] '+v.name);
+          $("#smInfo").html(
+              infoRow('Template ID · Version', rxtLbl(t, v))
+            + infoRow('Status',               RXT_ST[v.st][1])
+            + infoRow('Reaction Type',        v.type || '—')
+            + infoRow('Default Conversion',   rxtConv(v))
+            + infoRow('Default Conditions',   rxtTemp(v)+' · '+rxtTime(v))
+            + infoRow('Catalyst / Initiator', v.cat ? rxtEsc(v.cat.name) : '—')
+            + infoRow('Reaction Lines',       v.lines.length)
+            + infoRow('Expected Products',    v.prods.length)
+            + infoRow(v.st === 'DRAFT' ? 'Created' : 'Activated', v.at+' · '+v.by)
+          );
+          $("#smScopes").html(v.scopes.map(function(s){ var c = rxtCi(s.ci);
+            return '<tr><td class="al"><span class="fontM">'+s.ci+'</span><div class="font13 grey-text">'+(c ? rxtEsc(c.name) : '')+'</div></td>'
+                 + '<td class="al nowrap">'+s.plant+'</td><td class="al nowrap">'+s.mat+'</td><td class="al nowrap">'+s.variant+'</td></tr>'; }).join('')
+            || '<tr><td colspan="4" class="ac grey-text">No applicability scope yet</td></tr>');
+          $("#smVers").html(t.vers.slice().reverse().map(function(x){
+            return '<tr class="cPointer jsVer'+(x === v ? ' on' : '')+'" data-v="'+x.v+'"><td class="al fontM nowrap">v'+x.v+'</td><td class="al nowrap">'+rxtChip(x.st)+'</td><td class="al nowrap">'+x.at+'</td><td class="al">'+rxtEsc(x.sum || '—')+'</td></tr>'; }).join(''));
+        }
+        function rlOpen(id, ver){
+          window.open('apis_rxntpl_pop.html'+(id ? '?id='+id+(ver ? '&v='+ver : '') : '?new=1'), '', 'width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes');
+        }
+        // 상세 팝업에서 저장 · Activate 했을 때 부름 — 고른 행은 그대로
+        function rxtListRefresh(){ fnRenderList(true); }
+
+        $(document).ready(function(){
+          $('.sidenav').sidenav();
+          $(document).on('click', '.sidenav-overlay, .closeBtns', function(){ $('.sidenav').sidenav('close'); });
+          // Status 탭 (SNPI newAppleTab 패턴)
+          $(document).on("click", ".newAppleTab li", function(){
+            var offset = $(this).offset().left.toFixed(0) - $(this).parent().offset().left.toFixed(0);
+            $(this).parents(".newAppleTab").find("li").removeClass("on");
+            $(this).parents(".newAppleTab").find(".tabBg").animate({left: offset-3, width: $(this).outerWidth()});
+            $(this).addClass("on");
+            RL.st = $(this).attr('cd'); fnRenderList();
+          });
+          $(document).on("click", ".mainList li[data-id]", function(){
+            $(".mainList li").removeClass("on"); $(this).addClass("on");
+            fnSetSummary($(this).attr("data-id"), $(this).attr("data-v"));
+          });
+          $(document).on("click", ".pjTit, .rightSection .cardTit", function(e){
+            var $li = $(this).closest("li[data-id]");
+            if($li.length){ $(".mainList li").removeClass("on"); $li.addClass("on"); fnSetSummary($li.attr("data-id"), $li.attr("data-v")); rlOpen($li.attr("data-id"), $li.attr("data-v")); e.stopPropagation(); }
+            else if(RL.sel) rlOpen(RL.sel, $("#smVers tr.on").attr("data-v"));
+          });
+          $(document).on("click", "#smVers .jsVer", function(){ rlOpen(RL.sel, $(this).attr("data-v")); });
+          $('#rtNewBtn').on('click', function(){ rlOpen(); });
+          // 검색 조건 모달 (S-NPI Search Filters 양식) — Keyword(Template ID · Name · Compliance Item) · Reaction Type. Status 는 위 탭
+          $('#rtSrchModal').modal();
+          $('#rsType').html('<option value="All" selected>All</option>'+RXT_TYPES.map(function(x){ return '<option>'+x+'</option>'; }).join(''));
+          function rsApply(kw, type){ $('#rsKw').val(kw); $('#rsType').val(type); $('#rtSrchModal select').formSelect({ dropdownOptions: { container: document.body } }); }
+          rsApply('', 'All');
+          $('#rsSearch').on('click', function(){
+            RL.kw = $('#rsKw').val(); RL.type = $('#rsType').val(); fnRenderList();
+            M.Modal.getInstance(document.getElementById('rtSrchModal')).close();
+            if(window.glassToast) glassToast('Filters applied', 'ok');
+          });
+          $('#rsKw').on('keydown', function(e){ if(e.which === 13) $('#rsSearch').click(); });
+          $('#rsReset').on('click', function(){ rsApply('', 'All'); });
+          $(document).on('click', '.jsSrchClear', function(){ RL.kw = ''; RL.type = 'All'; rsApply('', 'All'); fnRenderList(); });
+          fnRenderList();
+        });
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+  <header class="navbar-fixed">
+    <nav>
+      <article class="navTop">
+        <section class="leftSection">
+          <div class="menuIcon">
+            <div data-target="slide-out" class="sidenav-trigger"><i class="material-icons">menu</i></div>
+          </div>
+          <div><a href="apis_main.html"><img src="img/MAPISLogo_h30.png" class="ml20" style="height: 30px;"></a></div>
+        </section>
+        <section class="centerSection">
+          <div class="srchArea">
+            <i class="material-icons prefix">search</i>
+            <input type="text" class="browser-default" placeholder="Search" value="" id="mainSrchInput" autocomplete="off">
+          </div>
+        </section>
+        <section class="rightSection">
+          <div class="userInfo">
+            <div class="mr10">
+              <span class="mocha25-text fontM">JONGHO LEE</span>
+            </div>
+            <i class="material-icons gardenia25 mocha25-text fLine vCenter hCenter mg0">person</i>
+          </div>
+          <div class="langInfo ml10">
+            <i class="material-icons mocha25-text fLine vCenter hCenter mg0">language</i>
+          </div>
+          <div class="notiArea ml10">
+            <i class="material-icons mocha25-text fLine vCenter hCenter mg0">assignment_turned_in</i>
+            <div class="notiCnt pulse"><span class="font11">3</span></div>
+          </div>
+          <div class="notiArea ml10">
+            <i class="material-icons mocha25-text fLine vCenter hCenter mg0">format_list_bulleted</i>
+            <div class="notiCnt pulse"><span class="font11">6</span></div>
+          </div>
+        </section>
+      </article>
+    </nav>
+  </header>
+
+  <aside class="menuAside">
+    <div id="slide-out" class="sidenav glassBox">
+      <div class="userInfoArea">
+        <div class="photo"><img src="https://apis.kccworld.co.kr/selectUserPhotoAjax?EMP_NO=21510804"></div>
+        <div class="userInfo">
+          <div class="fontB">JONGHO LEE</div>
+          <div>IT Procurement/HR/R&D Team</div>
+        </div>
+      </div>
+      <div class="menuList">
+        <ul>
+          <li class="waves-effect waves-hColor"><a href="apis_main.html"><i class="material-icons left">home</i>Home</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_dash2.html"><i class="material-icons left">analytics</i>Dashboard</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_proposal_list.html"><i class="material-icons left">assistant</i>Proposal</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_npdi_list.html"><i class="material-icons left">lightbulb</i>Standard NPI</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_custom_list.html"><i class="material-icons left">integration_instructions</i>Custom NPI</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_npt_list.html"><i class="material-icons left">snippet_folder</i>NPT</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_tech_list.html"><i class="material-icons left">build</i>Tech Support</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_eln_list.html"><i class="material-icons left">edit_note</i>Lab Note</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_techlib_list.html"><i class="material-icons left">menu_book</i>Tech Library</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_item_list.html"><i class="material-icons left">colorize</i>Raw Material Hub​</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_composition_list.html"><i class="material-icons left">layers</i>Composition</a></li>
+          <li class="waves-effect waves-hColor on"><a href="apis_rxntpl_list.html"><i class="material-icons left">science</i>Reaction Template</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_fmea_list.html"><i class="material-icons left">playlist_add_check_circle</i>FMEA​</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_coc.html"><i class="material-icons left">assignment_late</i>CoC​</a></li>
+          <li class="waves-effect waves-hColor"><a href="apis_psa.html"><i class="material-icons left">health_and_safety</i>PSA</a></li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+  <article class="contArea typeList type2">
+    <div class="leftSection">
+      <section class="mainTitArea">
+        <div class="mainTit">Reaction Template List</div>
+        <div class="btnArea">
+          <div class="newAppleTab mr10" id="rtTab">
+            <ul>
+              <li class="waves-effect waves-hColor on" cd="ALL">ALL</li>
+              <li class="waves-effect waves-hColor" cd="DRAFT">Draft</li>
+              <li class="waves-effect waves-hColor" cd="ACTIVE">Active</li>
+              <li class="waves-effect waves-hColor" cd="SUPERSEDED">Superseded</li>
+              <li class="waves-effect waves-hColor" cd="OBSOLETE">Obsolete</li>
+              <div class="tabBg" style="left: 0px;"></div>
+            </ul>
+          </div>
+          <div><a href="javascript:;" id="rtNewBtn" class="waves-effect waves-light hBtn hBlue wd160px mr10" data-tip="New Reaction Template"><i class="material-icons left">add</i><span class="label">Create</span></a></div>
+          <div><a href="#rtSrchModal" id="rtSearchBtn" class="waves-effect waves-light hBtn viva wd160px modal-trigger"><i class="material-icons left">search</i><span class="label">Search</span></a></div>
+        </div>
+      </section>
+
+      <section class="mainList cardBox">
+        <div class="cmpSrchBar" id="srchChip"></div>
+        <ul class="hScroll"></ul>
+      </section>
+    </div>
+    <div class="rightSection">
+      <div class="cardBox">
+        <div class="cardTit"><span class="link" id="dtTit">—</span></div>
+        <div class="row subPjInfo" id="smInfo"></div>
+        <div class="subTit mt20 ml10">Applicability</div>
+        <div class="fixedTable hBorderTable vMiddle mg10">
+          <table>
+            <colgroup><col style="width:auto;"><col style="width:80px;"><col style="width:90px;"><col style="width:170px;"></colgroup>
+            <thead><tr><th class="al">Compliance Item</th><th class="al">Plant</th><th class="al">Material</th><th class="al">Composition Variant</th></tr></thead>
+            <tbody id="smScopes"></tbody>
+          </table>
+        </div>
+        <div class="subTit mt20 ml10">Version History</div>
+        <div class="fixedTable hBorderTable vMiddle mg10">
+          <table>
+            <colgroup><col style="width:60px;"><col style="width:110px;"><col style="width:100px;"><col style="width:auto;"></colgroup>
+            <thead><tr><th class="al">Version</th><th class="al">Status</th><th class="al">Date</th><th class="al">Change Summary</th></tr></thead>
+            <tbody id="smVers"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </article>
+  <!-- 검색 조건 (S-NPI Search Filters 양식) -->
+  <article id="rtSrchModal" class="modal dashSrchModal">
+    <div class="modal-header mochaBg">
+      <h5><i class="material-icons left">search</i>Search Filters</h5>
+      <div class="closeBtns modal-close"><i class="material-icons">close</i></div>
+    </div>
+    <div class="modal-content">
+      <div class="row mb0">
+        <div class="input-field col s6">
+          <div class="aniInput">
+            <input type="text" id="rsKw" class="browser-default" placeholder="Template ID, Name or Compliance Item">
+            <span class="focus-border"></span>
+          </div>
+          <label class="active">Keyword</label>
+        </div>
+        <div class="input-field col s6">
+          <select id="rsType"></select>
+          <label>Reaction Type</label>
+        </div>
+      </div>
+      <div class="btnArea">
+        <a href="javascript:;" id="rsReset" class="waves-effect hBtn hGrey"><i class="material-icons left">restart_alt</i><span class="label">Reset</span></a>
+        <a href="javascript:;" id="rsSearch" class="waves-effect waves-light hBtn hBlue ml10"><i class="material-icons left">search</i><span class="label">Search</span></a>
+      </div>
+    </div>
+  </article>
+  <article class="bgLayer"></article>
+</body>
+</html>

@@ -8,7 +8,7 @@
  *   - Tolling = CBOM 합계 100% 미만도 유효(부분 CBOM)
  *   - BOM Workspace 범위 = 대상 CI → 표준 BOM 마다 No Active CBOM, 열린 초안은 새 CBOM v1 (승인되면 그게 Active)
  *   - 시작 카드: Direct Item → Item Composition, 나머지 → BOM Workspace (+ 토스트)
- *  Rev · 상태 · Version History 는 그대로 (참조도 바꾸지 않음)
+ *  상태는 그대로. Version History 는 비움 — 새 CI 의 CBOM 엔 승인 이력이 없음 (2026-12-14, 결재 단위 = CBOM)
  */
 var CMP_QS = new URLSearchParams(location.search);
 var CMP_ACTIVE = null;
@@ -22,13 +22,17 @@ var CMP_ACTIVE = null;
                 gi:{use:CMP_QS.get('use'), appl:CMP_QS.get('appl'), restr:CMP_QS.get('restr'), chem:CMP_QS.get('chem'), analog:CMP_QS.get('analog')}};
   CMP_ACTIVE.direct = s.ctx === 'DIRECT_ITEM';
   // 카드 렌더 전에 정해 둘 것 — Direct Item 은 Item 표를 Master 만, N/A 카드는 결재 요청에서 빠짐
+  // 새 CI 엔 Override CBOM 도 없음 — 플랜트마다 Plant Default 맥락 하나만
+  if(typeof BW_CTX !== 'undefined') BW_CTX = bwPlantCtx();
   if(CMP_ACTIVE.direct && typeof IT !== 'undefined'){ IT.direct = true; IT.master = true; IT.show = {}; BW_CTX.forEach(function(c){ IT.show[c.key] = false; }); }
   // 작업 범위 = 대상 CI (참조 WORK_CONTEXT.targetComplianceItemId) — 이 CI 엔 Active CBOM 이 없음:
   //   표준 BOM 마다 No Active CBOM · Applicable Active CBOM 비어 있음 · 열린 초안 = 새 CBOM v1 (참조 화면 그대로)
   if(cnSv('cbom') !== 'na' && typeof BW_CTX !== 'undefined'){
-    BW_CTX.forEach(function(c){ c.noActive = true; BW_SEL[c.key].cbom = false; });
-    Object.keys(BW_DRAFT).forEach(function(k){ BW_DRAFT[k].ver = 'v1'; BW_DRAFT[k].code = 'CB-'+CMP_ACTIVE.ci+'-'+k+'-001'; });
+    BW_CTX.forEach(function(c){ c.noActive = true; BW_SEL.cb[c.key] = false; });
+    Object.keys(BW_DRAFT).forEach(function(k){ BW_DRAFT[k].ver = 'v1'; BW_DRAFT[k].code = 'CB-'+CMP_ACTIVE.ci+'-'+k+'-001';
+      if(/^Manual/.test(CMP_ACTIVE.basis)) BW_DRAFT[k].basis = 'MANUAL'; });   // Creation Basis = Manual → 표 위 Add Ingredient (bwRenderAddBtn)
   }
+  if(typeof REF_REV !== 'undefined') REF_REV = [];
   if(cnSv('cbom') === 'na') window.bwApItems = function(){ return []; };
   if(cnSv('input') === 'na') window.inApItems = function(){ return []; };
 })();
@@ -49,6 +53,7 @@ function cnBasic(){
   return '<div class="inputArea">'
        +   row2('Compliance Item', v(ci), 'Business Scenario', cnEsc(a.label))
        +   row2('Process', PROC[a.proc] ? PROC[a.proc].label : a.proc,'Technical Context', a.ctx+(a.mode ? ' · '+a.mode : ''))
+       +   row2('Creation Basis', v(a.basis), 'Next Required Stage', scnNextStage(a.sc, a.proc))
        + '</div>'
        + '<div class="cardSubTitArea mt30"><div class="cardSubTit">Applicable Stages</div></div>'
        + '<div class="cnStages mt15">'+stages+'</div>'
