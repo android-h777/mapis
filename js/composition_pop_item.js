@@ -14,7 +14,6 @@ var IT_TS  = ['Yes', 'Potential', 'No'];
 var IT = {
   ready: false, direct: false,
   show: {},                                        // [맥락 key] = 같이 비교
-  master: true,
   states: {cur:true, sim:true, upd:true},
   cur: {},                                         // [맥락 key] = {성분 key: {src:[], conc, upper}} — 확정 스냅샷(승인 때만 바뀜)
   upd: {},                                         // [맥락 key] = 같은 모양 — 열린 Update 초안
@@ -32,7 +31,7 @@ var IT = {
     '9016-00-6':  {ct:'Active',   ts:'No'}
   },
   attrUpd: {},                                     // 공통 속성 바꾼 값 — 승인 때 확정
-  m: {cur:null, ver:0, hist:[]},                   // Master — 확정 스냅샷 · 버전 · 이력
+  m: {cur:null, ver:0},                            // Master — 승인된 스냅샷 · 버전 (Master 탭)
   mdView: 'cur'
 };
 // Direct Item 의 시작값 예시 — Supplier / Vendor · Technology 분석 조성에서 가져온 값
@@ -181,17 +180,10 @@ function itMasterFrom(keys, valOf){
 }
 function itMasterCalc(upd){ return itMasterFrom(itMasterKeys(upd), upd ? function(k){ return IT.upd[k] || IT.cur[k]; } : function(k){ return IT.cur[k]; }); }
 function itMasterCur(){ return IT.m.cur || {rows:{}, upperTotal:0, total:0, keys:[], per:{}}; }   // 확정된 Master 버전(스냅샷)
-function itMasterUpd(){ return itMasterCalc(true); }                                              // Update 를 먼저 반영해 다시 계산한 후보
+function itMasterUpd(){ return itMasterCalc(false); }   // Recalculated — 승인된 Plant Item 으로 다시 계산(참고용). Master 는 Master 탭에서 사람이 검토·수정 (hoo 2026-12-15)
 // 버전을 올릴 만한 차이 — 성분 집합 · Worst-case Upper · Conc · Worst-case 를 준 맥락 · Master 로 모이는 Plant Item 구성(버전 번호만 오른 것은 제외)
 function itMasterSig(m){ return m.keys.slice().sort().join('+')+'|'+Object.keys(m.rows).sort().map(function(k){ var r = m.rows[k]; return k+':'+itNum(r.upper)+'/'+itNum(r.conc)+'@'+r.from; }).join(','); }
-// 값은 같고 모이는 Plant Item 구성만 달라졌나
-function itMasterSetOnly(){ var a = itMasterCur(), b = itMasterUpd(); return itMasterChanged() && itMasterSig({keys:[], rows:a.rows}) === itMasterSig({keys:[], rows:b.rows}); }
-function itMdN(){ var a = itMasterCur().rows, b = itMasterUpd().rows, n = 0, all = {}; Object.keys(a).concat(Object.keys(b)).forEach(function(s){ all[s] = 1; });
-  Object.keys(all).forEach(function(s){ if(!a[s] || !b[s] || itNum(a[s].upper) !== itNum(b[s].upper) || itNum(a[s].conc) !== itNum(b[s].conc) || a[s].from !== b[s].from) n++; }); return n; }
 function itMasterChanged(){ return itMasterSig(itMasterCur()) !== itMasterSig(itMasterUpd()); }
-// 후보가 서게 될 Plant Item 버전들 (초안이 있는 맥락은 다음 버전)
-function itVerSet(keys, upd){ var o = {}; keys.forEach(function(k){ o[k] = upd && IT.upd[k] ? cmpVerN(k) : (IT.ver[k] || 0); }); return o; }
-function itVerTxt(o){ return Object.keys(o).map(function(k){ return itId(k).replace('ITEM-', '')+' v'+o[k]; }).join(' · ') || '—'; }
 
 // ── Update 시작 · 버리기 (수정 요청 16E · 16F) ──
 function itStart(basis, from){
@@ -275,20 +267,14 @@ function itOpen(){ return itAnyDraft() || itAttrChanged() || Object.keys(IT.ta).
 function itCommitCtx(k){
   var d = IT.upd[k]; if(!d) return;
   var nc = {}; Object.keys(d).forEach(function(s){ var v = d[s], c = +v.conc || 0; if(c > 0) nc[s] = {src:(v.src || []).slice(), conc:itR(c), upper:itR(v.upper == null || v.upper === '' ? c : +v.upper)}; });
+  var was = IT.ver[k] || 0;
   IT.cur[k] = nc; IT.ver[k] = cmpVerN(k);
+  if(!IT.direct && typeof msNotify === 'function') msNotify(k, was, IT.ver[k]);   // 승인된 Plant Item 변경 → Master 탭 알림
   if(!IT.direct) IT.simAt[k] = itSim(k);
   delete IT.upd[k]; delete IT.basis[k];
 }
 function itCommitAttr(){ Object.keys(IT.attrUpd).forEach(function(s){ IT.attrCur[s] = itAttrEff(s); }); IT.attrUpd = {}; }
-// Master — Plant Item 이 확정된 뒤 다시 계산해서, 달라졌을 때만 새 버전(이전 버전은 Superseded). 그때의 Plant Item 버전들을 같이 남김
-function itCommitMaster(){
-  var now = itMasterCalc(false);
-  if(itMasterSig(now) === itMasterSig(itMasterCur())) return;
-  IT.m.hist.forEach(function(h){ if(h.st === 'CURRENT') h.st = 'SUPERSEDED'; });
-  IT.m.hist.push({ver:IT.m.ver + 1, st:'CURRENT', at:bwNow().slice(0, 10), from:itVerSet(now.keys, false), prev:IT.m.ver, ur:apReqShort()});
-  IT.m.ver++; IT.m.cur = now;
-}
-// 통합 결재에 내놓는 변경 — Plant Item 초안마다 한 줄 → 공통 속성 → Master(달라질 때만) → Technical Assessment
+// 통합 결재에 내놓는 변경 — Plant Item 초안마다 한 줄 → 공통 속성 → Technical Assessment (Master 는 Master 탭에서 따로)
 function itApItems(){
   if(!IT.ready) return [];
   var out = [], card = 'pjContCard_4', lbl = 'Item Composition';
@@ -303,11 +289,6 @@ function itApItems(){
     }
   });
   if(itAttrChanged()) out.push({card:card, cardLbl:lbl, chip:'CT / TS', target:'Shared attributes · CT / TS', change:itPl(itAttrDiff().length, 'substance')+' changed', issues:[], commit:itCommitAttr, done:'CT / TS committed'});
-  if(!IT.direct && itAnyDraft() && itMasterChanged()){
-    var mv = IT.m.ver;
-    out.push({card:card, cardLbl:lbl, chip:'Master', target:'Master · '+itMasterId(), change:(mv ? 'v'+mv+' → v'+(mv + 1) : 'New v1')+' · '+(itMasterSetOnly() ? 'contributing plant items changed' : itPl(itMdN(), 'substance')+(mv ? ' changed' : '')),
-              issues:[], commit:itCommitMaster, done:'Master v'+(mv + 1)+' committed'});
-  }
   itKeys().forEach(function(k){
     var chg = itTaChanged(k), live = IT.upd[k] && (!IT.ver[k] || itDiff(k)), is = live || chg ? itTaCheck(k) : [];
     if(!chg && !is.length) return;
@@ -430,24 +411,13 @@ function itRenderHead(){
   if(t && window.M && M.Dropdown){ try { M.Dropdown.init(t, {constrainWidth:false, coverTrigger:false, alignment:'right'}); } catch(e){} }
 }
 
-// ── 상태 보이기(있는 상태만) · Master + 오른쪽 도구 ──
+// ── 오른쪽 도구 — Add Substance (Master 는 Master 탭으로, hoo 2026-12-15) ──
 function itRenderSel(){
   var k = itWk();
-  function cb(cls, key, on, lbl){ return '<label class="mr20"><input type="checkbox" class="filled-in '+cls+'" data-k="'+key+'"'+(on ? ' checked' : '')+'/><span>'+lbl+'</span></label>'; }
-  var has = [[itKeys().some(function(x){ return IT.ver[x] && (x === k || IT.show[x]); }), 'cur', 'Current'], [!IT.direct, 'sim', 'Simulated'], [!!IT.upd[k], 'upd', 'Update']].filter(function(x){ return x[0]; });
-  var h = '';   // 상태 체크 없음 — Current · Update 는 늘, Simulated 는 위가 바뀌었을 때 자동 (hoo 2026-12-14)
-  if(!IT.direct && (IT.m.ver || itAnyDraft())) h += cb('jsItMaster', 'M', IT.master, 'Master').replace('class="mr20"', '');
-  $('#itSel').html(h);
-  var tool = '';
-  if(IT.upd[k] && !itLocked()) tool += itBtn('', 'add', 'Add Substance', 'Search the Substance Master', 'itAddBtn');
-  if(!IT.direct && (IT.m.ver || itAnyDraft())){
-    tool += itBtn('jsItMd', 'account_tree', 'Master Derivation', 'Worst-case Upper per substance → normalized Master Conc · version history');
-    if(itMasterChanged()) tool += itBtn('jsItMd jsItMdImp', 'compare_arrows', 'Update Impact', 'Master recalculated with the open Update — is a new Master version needed?');
-  }
-  $('#itTool').html(tool);
+  $('#itTool').html(IT.upd[k] && !itLocked() ? itBtn('', 'add', 'Add Substance', 'Search the Substance Master', 'itAddBtn') : '');
 }
 
-// ── 넓은 표 — 맥락(작업 맥락 + 비교) × 상태 + Master ──
+// ── 넓은 표 — 맥락(작업 맥락 + 비교) × 상태 ──
 function itRenderMx(){
   var wk = itWk(), st = IT.states, lock = itLocked(), $t = $('#itMx');
   var groups = [];
@@ -458,19 +428,13 @@ function itRenderMx(){
     if(k === wk && st.upd && IT.upd[k]) parts.push({mode:'upd', map:IT.upd[k]});
     if(parts.length) groups.push({k:k, parts:parts});
   });
-  var mParts = [], mc = itMasterCur(), mu = itMasterUpd(), mChg = itMasterChanged();
-  if(IT.master && !IT.direct){
-    if(st.cur && IT.m.ver) mParts.push({mode:'cur', m:mc});
-    if(st.upd && itAnyDraft() && (mChg || !IT.m.ver)) mParts.push({mode:'upd', m:mu});   // Master Update 열 = 다시 계산한 Master 가 달라질 때만 (Update 가 자동으로 열려 있어도 안 바뀌면 안 보임)
-  }
-  if(!groups.length && !mParts.length){ $t.find('thead').html(''); $t.find('tbody').html('<tr><td class="ac grey-text">'+(IT.direct ? 'No Item Composition yet' : 'No state selected')+'</td></tr>'); return; }
+  if(!groups.length){ $t.find('thead').html(''); $t.find('tbody').html('<tr><td class="ac grey-text">'+(IT.direct ? 'No Item Composition yet' : 'No state selected')+'</td></tr>'); return; }
 
   // 행 = 보이는 상태들의 성분 합집합, 큰 농도 순
   var keys = {};
   groups.forEach(function(g){ g.parts.forEach(function(p){ Object.keys(p.map || {}).forEach(function(x){ keys[x] = 1; }); }); });
-  mParts.forEach(function(p){ Object.keys(p.m.rows).forEach(function(x){ keys[x] = 1; }); });
   var w0 = groups[0] && groups[0].k === wk ? groups[0].parts : [];
-  function big(x){ for(var i = w0.length - 1; i >= 0; i--){ var v = w0[i].map[x]; if(v && +v.conc > 0) return +v.conc; } return +(mc.rows[x] || mu.rows[x] || {}).conc || 0; }
+  function big(x){ for(var i = w0.length - 1; i >= 0; i--){ var v = w0[i].map[x]; if(v && +v.conc > 0) return +v.conc; } return 0; }
   var order = Object.keys(keys).sort(function(a, b){ return big(b) - big(a); });
 
   var stCls = {cur:'', sim:' itSimHead', upd:' itEditHead'}, tdCls = {cur:' itCur', sim:' itSimCell', upd:' itEditCell'};
@@ -478,20 +442,16 @@ function itRenderMx(){
   var h1 = '<tr><th class="al nowrap" rowspan="3">Substance / CAS</th><th class="al nowrap" rowspan="3"><span data-tip="Component Type · '+attrTip+'">CT</span></th><th class="al nowrap" rowspan="3"><span data-tip="Trade Secret · '+attrTip+'">TS</span></th>'
     + groups.map(function(g){ var c = itC(g.k);
         return '<th class="ac nowrap itGs" colspan="'+(g.parts.length * 3)+'"><div class="fLine vCenter hCenter">'+(IT.direct ? itId(g.k) : c.plant+' · '+itId(g.k)+bwScopeChip(c, 'ml10'))+'</div></th>'; }).join('')
-    + (mParts.length ? '<th class="ac nowrap itGs" colspan="'+(mParts.length * 2)+'"><span data-tip="Worst-case Upper across the applied Active plant items · Conc = 100 × Upper / Σ Upper · '+itMasterId()+'">Master</span></th>' : '') + '</tr>';
+    + '</tr>';
   var h2 = '<tr>' + groups.map(function(g){ return g.parts.map(function(p){
       var t = p.mode === 'cur' ? 'Current<span class="roundBox bdGreen ml10">v'+IT.ver[g.k]+'</span>'
             : p.mode === 'sim' ? 'Simulated'+(p.info.miss || p.info.nr ? '<span class="roundBox bdOrange ml10" data-tip="'+(p.info.miss ? itPl(p.info.miss, 'Input substance')+' without a Behavior / Residual decision left out' : '')+(p.info.miss && p.info.nr ? ' · ' : '')+(p.info.nr ? itPl(p.info.nr, 'ingredient')+' not exploded (Source Not Ready)' : '')+'">PROVISIONAL</span>' : '')
             : 'Update<span class="roundBox bdBlue ml10">'+cmpVer(g.k)+' DRAFT</span>'+cmpEditChip(lock);
       return '<th class="ac nowrap itGs'+stCls[p.mode]+'" colspan="3"><div class="fLine vCenter hCenter">'+t+'</div></th>'; }).join(''); }).join('')
-    + mParts.map(function(p){
-      var t = p.mode === 'cur' ? 'Current<span class="roundBox bdGreen ml10">v'+IT.m.ver+'</span>'
-            : 'Update'+(mChg ? '<span class="roundBox bdBlue ml10" data-tip="The recalculated Master differs — a new version is committed with this request">v'+(IT.m.ver + 1)+' CANDIDATE</span>'
-                             : '<span class="roundBox bdGray ml10" data-tip="The recalculated Master is identical — v'+IT.m.ver+' stays Current">No change</span>');
-      return '<th class="ac nowrap itGs" colspan="2"><div class="fLine vCenter hCenter">'+t+'</div></th>'; }).join('') + '</tr>';
+    + '</tr>';
   var h3 = '<tr>' + groups.map(function(g){ return g.parts.map(function(p){ var c = stCls[p.mode];
       return '<th class="al nowrap itGs'+c+'"'+(p.mode === 'sim' ? ' data-tip="Calculated live from this context’s Input &amp; Reaction Products"' : '')+'>Src</th><th class="ar nowrap'+c+'">Conc</th><th class="ar nowrap'+c+'">Upper</th>'; }).join(''); }).join('')
-    + mParts.map(function(){ return '<th class="ar nowrap itGs" data-tip="Worst-case Upper">Upper</th><th class="ar nowrap" data-tip="Normalized Master Conc">Conc</th>'; }).join('') + '</tr>';
+    + '</tr>';
   $t.find('thead').html(h1 + h2 + h3);
 
   var editing = !!IT.upd[wk] && !lock && st.upd;
@@ -530,22 +490,13 @@ function itRenderMx(){
             + '<a href="javascript:;" class="jsItDel ml5" data-tip="Remove from Update"><i class="material-symbols-outlined tiny">close</i></a></div></td>';
       });
     });
-    var r1 = mc.rows[key];
-    mParts.forEach(function(p){
-      var r = p.m.rows[key];
-      if(p.mode === 'cur'){ tr += '<td class="ar itGs itCur">'+itNum(r && r.upper)+'</td><td class="ar itCur">'+itNum(r && r.conc)+'</td>'; return; }
-      function mb(f){ return r && (!r1 || n(r1[f]) !== n(r[f])) ? ' blue-text fontM' : ''; }
-      tr += '<td class="ar itGs'+mb('upper')+'"'+(r ? ' data-tip="Worst-case from '+itId(r.from)+'"' : '')+'>'+itNum(r && r.upper)+'</td><td class="ar'+mb('conc')+'">'+itNum(r && r.conc)+'</td>';
-    });
     return tr + '</tr>';
   }).join('');
   // TOTAL
   body += '<tr class="fontB itTot"><td class="al fontB" colspan="3">TOTAL</td>' + groups.map(function(g){ return g.parts.map(function(p){
     var x = tot[g.k+p.mode], cls = p.mode === 'cur' ? '' : tdCls[p.mode];
     return '<td class="itGs'+cls+'"></td><td class="ar fontB'+cls+'">'+(x ? x.c.toFixed(2) : '—')+'</td><td class="ar fontB'+cls+'">'+(x ? x.u.toFixed(2) : '—')+'</td>';
-  }).join(''); }).join('') + mParts.map(function(p){
-    return '<td class="ar fontB itGs">'+(p.m.upperTotal ? p.m.upperTotal.toFixed(2) : '—')+'</td><td class="ar fontB">'+(p.m.upperTotal ? p.m.total.toFixed(2) : '—')+'</td>';
-  }).join('') + '</tr>';
+  }).join(''); }).join('') + '</tr>';
   $t.find('tbody').html(body);
   itStick();
 }
@@ -563,60 +514,6 @@ function itStick(){
     if($f.attr('colspan') === '3') $f.addClass('itStick itStickEnd').css('left', '0px');
     else stick($(this).children('td').slice(0, 3));
   });
-}
-
-// ── Master Derivation · Update Impact · 버전 이력 (수정 요청 16C · 16D · 16I) ──
-function itMdOpen(impact){
-  var chg = itAnyDraft();
-  IT.mdView = chg && (impact || !IT.m.ver) ? 'upd' : 'cur';
-  itRenderMd();
-  $('#itMdModal').modal('open');
-  if(impact) setTimeout(function(){ var el = document.getElementById('itMdImpWrap'), sc = $('#itMdModal .modal-content')[0]; if(el && sc) sc.scrollTop = el.offsetTop - 10; }, 300);
-}
-function itRenderMd(){
-  var any = itAnyDraft(), chg = any && itMasterChanged(), mc = itMasterCur(), mu = itMasterUpd(), mv = IT.m.ver;
-  $('#itMdTit').text(itMasterId());
-  // 버전 이력 — 확정 버전 + (달라질 때만) 후보
-  var rows = IT.m.hist.slice();
-  if(chg) rows.push({ver:mv + 1, st:'UPDATE / CANDIDATE', at:'Not effective', from:itVerSet(mu.keys, true), prev:mv, ur:apReqShort()+' (open)'});
-  var stCls = {'CURRENT':'bdGreen', 'SUPERSEDED':'bdGray', 'UPDATE / CANDIDATE':'bdBlue'};
-  $('#itMdVer').html(rows.length ? rows.slice().reverse().map(function(h){
-    return '<tr'+(h.st === 'SUPERSEDED' ? ' class="refOld"' : '')+'><td class="al fontM">v'+h.ver+'</td><td class="ac"><span class="roundBox '+stCls[h.st]+'">'+h.st+'</span></td><td class="ac nowrap">'+h.at+'</td>'
-         + '<td class="al">'+itVerTxt(h.from)+'</td><td class="ac">'+(h.prev ? 'v'+h.prev : '—')+'</td><td class="al nowrap">'+h.ur+'</td></tr>'; }).join('')
-    : '<tr><td colspan="6" class="ac grey-text">No Master version yet</td></tr>');
-  // 어느 쪽을 볼지 — 후보가 있을 때만 고름
-  if(!any || !mv) IT.mdView = any ? 'upd' : 'cur';
-  var upd = IT.mdView === 'upd', m = upd ? mu : mc;
-  function rd(v, lbl){ return '<label class="mr20"><input type="radio" class="with-gap jsItMdView" name="itMdView" value="'+v+'"'+(IT.mdView === v ? ' checked' : '')+'/><span>'+lbl+'</span></label>'; }
-  $('#itMdView').html(any && mv ? rd('cur', 'Current v'+mv) + rd('upd', chg ? 'Update v'+(mv + 1)+' candidate' : 'Update (recalculated)')
-                                 : '<span class="roundBox '+(upd ? 'bdBlue' : 'bdGreen')+'">'+(upd ? 'v'+(mv + 1)+' CANDIDATE' : 'v'+mv+' CURRENT')+'</span>');
-  // Worst-case 도출 — 맥락별 Upper 비교 → Worst-case Upper → 100% 로 맞춘 Conc → 최종값
-  var ks = m.keys, subs = Object.keys(m.rows).sort(function(a, b){ return m.rows[b].upper - m.rows[a].upper; });
-  $('#itMdTrace thead').html('<tr><th class="al" rowspan="2">Substance / CAS</th><th class="ac itGs" colspan="'+Math.max(ks.length, 1)+'">Plant Item Upper Comparison</th><th class="ac itGs" colspan="3">System Derivation</th><th class="ac itGs" colspan="5">Governed Final</th></tr>'
-    + '<tr>'+(ks.length ? ks.map(function(k, i){ var c = itC(k); return '<th class="ar nowrap'+(i ? '' : ' itGs')+'" data-tip="'+itEsc(c.plant+' · '+itId(k)+' · '+bwScopeTxt(c))+'">'+itId(k).replace('ITEM-', '')+'<div class="font13 grey-text">v'+(upd && IT.upd[k] ? cmpVerN(k) : (IT.ver[k] || 0))+(upd && IT.upd[k] ? ' Update' : '')+'</div></th>'; }).join('') : '<th class="itGs"></th>')
-    + '<th class="ar nowrap itGs">Worst-case Upper</th><th class="al nowrap">From</th><th class="ar nowrap" data-tip="100 × Worst-case Upper / Σ Worst-case Upper">Normalized Conc</th>'
-    + '<th class="al nowrap itGs">Basis</th><th class="al nowrap">Basis Reference</th><th class="ar nowrap">Final Upper</th><th class="ar nowrap">Final Conc</th><th class="ac nowrap">Status</th></tr>');
-  $('#itMdTrace tbody').html(subs.length ? subs.map(function(s){
-    var r = m.rows[s], mt = IT.meta[s] || {name:s, cas:'—'};
-    return '<tr><td class="al nowrap"><span class="fontM">'+mt.name+'</span><div class="font13 grey-text">'+mt.cas+'</div></td>'
-      + ks.map(function(k, i){ var u = (m.per[s] || {})[k]; return '<td class="ar'+(i ? '' : ' itGs')+(k === r.from ? ' itMdMax' : '')+'">'+(u == null ? '—' : itNum(u))+'</td>'; }).join('')
-      + '<td class="ar itGs fontM">'+itNum(r.upper)+'</td><td class="al nowrap">'+itId(r.from).replace('ITEM-', '')+'</td><td class="ar fontM">'+itNum(r.conc)+'</td>'
-      + '<td class="al nowrap itGs">WORST-CASE</td><td class="al nowrap">'+itId(r.from)+'</td><td class="ar">'+itNum(r.upper)+'</td><td class="ar">'+itNum(r.conc)+'</td><td class="ac"><span class="roundBox bdGray" data-tip="Default path — Final Upper = Worst-case Upper, Final Conc = Normalized Conc">DEFAULT</span></td></tr>';
-  }).join('') + '<tr class="fontB"><td class="al fontB" colspan="'+(ks.length + 1)+'">TOTAL</td><td class="ar fontB itGs">'+m.upperTotal.toFixed(2)+'</td><td></td><td class="ar fontB">'+m.total.toFixed(2)+'</td><td class="itGs" colspan="2"></td><td class="ar fontB">'+m.upperTotal.toFixed(2)+'</td><td class="ar fontB">'+m.total.toFixed(2)+'</td><td></td></tr>'
-    : '<tr><td colspan="'+(ks.length + 9)+'" class="ac grey-text">No plant item to roll up</td></tr>');
-  // Update Impact — 열린 Update 를 반영해 다시 계산한 Master 와 지금 버전의 차이 → 버전을 올릴지
-  $('#itMdImpWrap').toggle(any);
-  if(!any) return;
-  var all = {}; Object.keys(mc.rows).concat(Object.keys(mu.rows)).forEach(function(s){ all[s] = 1; });
-  var act = chg ? (mv ? 'Create Master v'+(mv + 1) : 'Create Master v1') : 'Keep Master v'+mv+' Current';
-  $('#itMdImpSt').html(chg ? '<span class="roundBox bdBlue"'+(itMasterSetOnly() ? ' data-tip="The values are identical, but the set of plant items rolled up into the Master changes — '+itEsc(itVerTxt(itVerSet(mu.keys, true)))+'"' : '')+'>CHANGED · v'+(mv + 1)+' candidate</span>' : '<span class="roundBox bdGray">NO CHANGE · v'+mv+' stays Current</span>');
-  $('#itMdImp').html(Object.keys(all).sort(function(x, y){ return ((mu.rows[y] || mc.rows[y]).upper) - ((mu.rows[x] || mc.rows[x]).upper); }).map(function(s){
-    var a = mc.rows[s], b = mu.rows[s], mt = IT.meta[s] || {name:s, cas:'—'};
-    var yes = !a || !b || itNum(a.upper) !== itNum(b.upper) || itNum(a.conc) !== itNum(b.conc) || a.from !== b.from;
-    return '<tr><td class="al nowrap"><span class="fontM">'+mt.name+'</span><div class="font13 grey-text">'+mt.cas+'</div></td><td class="ar">'+itNum(a && a.upper)+'</td><td class="ar'+(yes ? ' blue-text fontM' : '')+'">'+itNum(b && b.upper)+'</td>'
-         + '<td class="ar">'+itNum(a && a.conc)+'</td><td class="ar'+(yes ? ' blue-text fontM' : '')+'">'+itNum(b && b.conc)+'</td><td class="al nowrap">'+(b ? itId(b.from).replace('ITEM-', '') : '—')+'</td>'
-         + '<td class="ac"><span class="roundBox '+(yes ? 'bdOrange' : 'bdGray')+'">'+(yes ? 'YES' : 'NO')+'</span></td><td class="al nowrap">'+act+'</td></tr>';
-  }).join(''));
 }
 
 // 없어진 맥락(새 CBOM 취소 등)의 초안 · 비교 체크 정리
@@ -643,7 +540,6 @@ function itSync(){
 function itRender(){
   if(!IT.ready) return;
   itSync(); itRenderCtx(); itRenderHead(); itRenderSel(); itRenderMx(); itRenderTa();
-  if($('#itMdModal').hasClass('open')) itRenderMd();
 }
 
 $(function(){
@@ -657,17 +553,14 @@ $(function(){
     BW_CTX.forEach(function(c){
       if(c.noActive) return;
       var rows = inRows(c.key, 'cur');
-      IT.cur[c.key] = itSimFrom(rows, itEngineRps(rows)); IT.ver[c.key] = c.key === 'LV01' ? 2 : 1; IT.simAt[c.key] = itCopy(IT.cur[c.key]);
+      IT.cur[c.key] = itSimFrom(rows, itEngineRps(rows)); IT.ver[c.key] = {LV01:4, LV01_003:3}[c.key] || 1; IT.simAt[c.key] = itCopy(IT.cur[c.key]);   // 버전 = 그 Item 이 마지막으로 승인된 CBOM Rev
       IT.ta[c.key] = {cur:{sih:'No', band:'', ppm:'', follow:'Yes', cat:'Partition coeff analogy - PDMS'}, upd:null};
     });
-    // Master — 지금 확정된 버전(스냅샷) + 이력. Composition Rev 이력과 같은 결재(Rev.01 처음 · Rev.04 LV01 Item 변경)
-    var mk = itMasterKeys(false);
-    if(mk.length){
-      var v1 = {}, v2 = itVerSet(mk, false); mk.forEach(function(k){ v1[k] = 1; });
-      IT.m = {cur:itMasterCalc(false), ver:2, hist:[
-        {ver:1, st:'SUPERSEDED', at:'2025-11-10', from:v1, prev:0, ur:'LV01-001 Rev.01'},
-        {ver:2, st:'CURRENT',    at:'2026-04-28', from:v2, prev:1, ur:'LV01-001 Rev.04'}]};
-    }
+    // Master — 승인된 버전(스냅샷). 버전 번호 = Master 요청 Rev (Master 탭, js/composition_pop_master.js)
+    //   샘플: Master v3 은 LV01-003 Item v1 기준 → 그 뒤 LV01-003 Rev.03 에서 Item v3 승인 → Master 탭에 검토 대기 알림
+    if(itMasterKeys(false).length) IT.m = {cur:itMasterCalc(false), ver:3};
+    var p3 = IT.cur.LV01_003;
+    if(p3) Object.keys(p3).sort(function(a, b){ return p3[b].upper - p3[a].upper; }).slice(0, 2).forEach(function(s){ p3[s].upper = itR(p3[s].upper * 1.1); });
   }
   IT.ready = true;
   bwRender();
@@ -684,10 +577,7 @@ $(function(){
     if(!this.checked && !IN.editMode && !itCtxList().some(function(c){ return c.key !== k && IT.show[c.key]; })){ this.checked = true; return; }
     IT.show[k] = this.checked; cmpAnimTable('#itMx', itRender);
   });
-  $('#itSel').on('change', '.jsItMaster', function(){ IT.master = this.checked; cmpAnimTable('#itMx', itRender); });
   $('#itTool').on('click', '#itAddBtn', itAddOpen);
-  $('#itTool').on('click', '.jsItMd', function(){ itMdOpen($(this).hasClass('jsItMdImp')); });
-  $('#itMdView').on('change', '.jsItMdView', function(){ IT.mdView = $(this).val(); itRenderMd(); });
   // Add Substance — 성분 마스터 검색
   $('#itAddQ').on('input', itAddList);
   $('#itAddTbody').on('click', '.jsItAddPick', function(){ var id = $(this).data('id'); IT_ADD.sel = CMP_SUBM.find(function(s){ return s.id === id; }); itAddList(); });

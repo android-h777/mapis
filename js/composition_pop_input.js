@@ -883,7 +883,7 @@ function inRender(){
   if($('#inRxModal').is(':visible')) inRenderRx();
   if(typeof itRender === 'function') itRender();
   if(typeof mnRender === 'function') mnRender();
-  if(typeof prRender === 'function') prRender();   // Properties — 잠금 · 파란 표시   // Monomer — 원본 CBOM 표시 · 잠금   // Item Simulated = 이 Input 에서 계산
+  if(typeof msRender === 'function') msRender();   // Master 탭 — Master Item Composition · Properties · Master 결재 · 이력
   apRender();   // 통합 결재
   if(typeof refVhRender === 'function') refVhRender();   // Version History 카드 — 열린 초안 · 승인 계보 — 요청에 담긴 변경 · 검사 결과 다시
 }

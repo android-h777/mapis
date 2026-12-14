@@ -1,0 +1,368 @@
+// Composition 상세 — Master 탭 (hoo 2026-12-15)
+//   Master 는 Plant Item 을 단순히 불러오는 게 아님. Plant 요청이 승인되어 Item Composition 이 바뀌면 여기로 알림이 오고,
+//   Master 담당이 검토해서 직접 고친 뒤 Master 요청을 따로 결재한다 — Plant(CBOM) 결재와 따로, 버전도 따로.
+//   Master 요청 하나 = Master Item Composition + Properties(Compliance Item 소유) + 함께 검토한 Plant 변경, 버전 번호 하나(Rev).
+//   Start Update 없음 — Governed Final · Properties 는 늘 고칠 수 있고, 바꾸면 그대로 Master 요청이 열림 (hoo 2026-12-15)
+//   Master 카드 = 옛 Master 모달 내용(Version History · Worst-case Derivation · Update Impact). 사람이 고치는 칸 = Governed Final
+//     (Basis · Basis Reference · Final Upper · Final Conc · Status — 참조 v265 ITEM_FINAL 의 Basis 종류)
+
+var MS_BASIS = {WORST_CASE:'Worst-case', TECHNOLOGY_OVERRIDE:'Tech Override', APPROVED_RANGE:'Approved range', HISTORICAL_BASIS:'Historical'};   // 참조 v265 BASIS_LABEL
+var MS = {
+  upd: null,             // Master Update — Governed Final {성분 key: {upper, conc, from, basis, ref}}, 늘 열려 있음(현재 버전 값이 기본)
+  view: 'upd',           // Worst-case Derivation 표 — upd(고치는 쪽, 기본) | cur(승인된 현재 버전)
+  ntf: [],               // Plant Item 변경 알림 (최근 순) — st: NEW | REVIEWED(by = Master 버전) | NO_IMPACT
+  ver: [],               // Master 버전 이력 (오래된 순) — {ver, at, from:{맥락:Plant Item 버전}, prev, ur}
+  ap: {status:'NONE', dirty:false, savedAt:null, appr:null, submitComment:'', submittedAt:'', returnComment:'',
+       last:[{type:'Author (Drafter)', name:'R. Wijnands', date:'2026-04-30', st:'drafted'}, {type:'Technology Leader', name:'Charles Kim', date:'2026-04-30', st:'approved'}]},
+  rev: [                 // 승인된 Master 요청 (최근 순) — Rev 번호 = 그 요청에서 바뀐 Master · Properties 의 버전
+    {rev:3, at:'2026-04-30', drafter:'R. Wijnands', appr:'Charles Kim', note:'Master reviewed after the LV01 D4 / D5 change',
+     items:[{chip:'Master', target:'Master Item Composition', change:'v1 → v3 · 3 substances changed'}, {chip:'Reviewed', target:'Plant item changes', change:'LV01-001 Item v4'}]},
+    {rev:2, at:'2026-03-12', drafter:'R. Wijnands', appr:'Charles Kim', note:'Flash point re-measured',
+     items:[{chip:'Properties', target:'Compliance Item E14P60K', change:'v1 → v2 · 1 property changed'}]},
+    {rev:1, at:'2025-11-12', drafter:'A. Mueller', appr:'Charles Kim', note:'Initial Master',
+     items:[{chip:'Master', target:'Master Item Composition', change:'New v1'}, {chip:'Properties', target:'Compliance Item E14P60K', change:'New v1'}]}
+  ]
+};
+
+function msNextN(){ return (MS.rev.length ? MS.rev[0].rev : 0) + 1; }
+function msVer(){ return 'v' + msNextN(); }
+function msApLocked(){ return MS.ap.status === 'IN_REVIEW'; }
+function msOpen(){ return MS.ap.status !== 'NONE'; }   // 바뀐 게 있어 Master 요청이 열려 있나
+function msLocked(){ return msApLocked(); }
+function msCanSave(){ return msOpen() && !msApLocked(); }
+function msDirtyOpen(){ return MS.ap.status !== 'NONE' && MS.ap.dirty && !msApLocked(); }
+function msSave(){ if(MS.ap.status !== 'NONE' && !msApLocked()){ MS.ap.dirty = false; MS.ap.savedAt = bwNow(); } }
+function msTouch(){ MS.ap.dirty = true; bwRender(); }
+function msN(v){ return v == null || v === '' ? '' : itNum(v); }
+function msPl(n, w){ return n + ' ' + w + (n === 1 ? '' : 's'); }
+function msName(s){ return (IT.meta[s] || {}).name || s; }
+function msShortId(k){ return itId(k).replace('ITEM-', ''); }
+// 승인된 Master (Governed Final) · 그때의 도출(der)
+function msCur(){ return (IT.m.cur && IT.m.cur.rows) || {}; }
+function msCurDer(){ var c = IT.m.cur; return c ? {keys:c.keys || [], rows:c.der || c.rows} : {keys:[], rows:{}}; }
+function msRec(){ return itMasterUpd(); }                                         // 지금 승인된 Plant Item 으로 다시 계산
+function msRecChanged(){ return !!IT.m.ver && itMasterSig(msCurDer()) !== itMasterSig(msRec()); }   // 도출이 달라졌나(= Plant 쪽 변경)
+function msCopy(rows, basis){ var o = {}; Object.keys(rows).forEach(function(s){ var r = rows[s]; o[s] = {upper:r.upper, conc:r.conc, from:r.from, basis:basis || r.basis || 'WORST_CASE', ref:basis ? '' : (r.ref || '')}; }); return o; }
+function msVerSet(keys){ var o = {}; keys.forEach(function(k){ o[k] = IT.ver[k] || 0; }); return o; }
+function msVerTxt(o){ return Object.keys(o || {}).map(function(k){ return msShortId(k)+' v'+o[k]; }).join(' · ') || '—'; }
+
+// 바뀐 성분 수 (Current 대비 — 값 · Basis)
+function msDiff(){
+  if(!MS.upd) return 0;
+  var a = msCur(), b = MS.upd, all = {}, n = 0;
+  Object.keys(a).concat(Object.keys(b)).forEach(function(s){ all[s] = 1; });
+  Object.keys(all).forEach(function(s){ if(!a[s] || !b[s] || msN(a[s].upper) !== msN(b[s].upper) || msN(a[s].conc) !== msN(b[s].conc) || (a[s].basis || 'WORST_CASE') !== b[s].basis) n++; });
+  return n;
+}
+function msSum(rows, f){ return Object.keys(rows).reduce(function(t, s){ var v = rows[s][f]; return t + (v == null || v === '' ? 0 : +v); }, 0); }
+function msCheck(){
+  var is = [], d = MS.upd || {};
+  Object.keys(d).forEach(function(s){
+    var r = d[s];
+    if(r.upper == null || r.upper === '' || r.conc == null || r.conc === '') is.push('Final Upper and Final Conc required ('+msName(s)+')');
+    if(r.basis !== 'WORST_CASE' && !$.trim(r.ref || '')) is.push('Basis Reference required ('+msName(s)+')');
+  });
+  var t = msSum(d, 'conc');
+  if(Object.keys(d).length && Math.abs(t - 100) > 0.005) is.push('Final Conc total must be 100.00 — now '+t.toFixed(2)+' (use Normalize)');
+  return is;
+}
+
+// ── 알림 — Plant 요청 승인 때 Item 이 바뀌면 (composition_pop_item.js itCommitCtx) ──
+function msShort(cb){ return cb.split(' · ').pop().split('-').slice(-2).join('-'); }   // 'LV01 · CB-E14P60K-LV01-003' → 'LV01-003'
+function msNotify(k, from, to){
+  var c = bwCtx(k);
+  MS.ntf.unshift({key:k, plant:c.plant, cb:cmpCbLbl(k), item:itId(k), from:from, to:to, rev:apNext(), at:bwNow().slice(0, 10), st:'NEW'});
+  MS.ping = true;   // Master 탭이 숨 쉬듯 깜빡여 알림 — 숫자는 안 띄움, Master 탭을 열면 꺼짐 (hoo 2026-12-15)
+  setTimeout(function(){ tlToast({html:'Sent to Master for review — '+itId(k)+' v'+to, type:'info'}); }, 400);
+}
+function msNew(){ return MS.ntf.filter(function(n){ return n.st === 'NEW'; }); }
+
+// ── 변경 버리기 (두 번 눌러야) — 현재 버전으로 되돌림 ──
+function msReset(){ MS.upd = msCopy(msCur()); MS.view = 'upd'; }
+function msCancel($b){
+  if(msApLocked()) return;
+  if(msApItems().length && !$b.hasClass('jsArmed')){
+    $b.addClass('jsArmed hViva').removeClass('hGrey').find('i').text('delete'); $b.find('.label').text('Discard All Changes');
+    setTimeout(function(){ if($b.hasClass('jsArmed')) msRenderBar(); }, 3000);
+    return;
+  }
+  msReset(); PR.upd = null;
+  MS.ap.status = 'NONE'; MS.ap.appr = null; MS.ap.dirty = false;
+  tlToast({html:'Master changes discarded'+(IT.m.ver ? ' — v'+IT.m.ver+' stays Current' : ''), type:'info'});
+  bwRender();
+}
+// Governed Final 도구 — Worst-case 를 시작값으로(참조 itemUseWorstAll: 확정 아님, 검토 후 결재) · Normalize · Add Substance
+function msUseWorst(){
+  MS.upd = msCopy(msRec().rows, 'WORST_CASE');
+  tlToast({html:'Governed Final seeded from the worst-case derivation — review and adjust', type:'ok'}); msTouch();
+}
+function msNormalize(){
+  var d = MS.upd, t = msSum(d, 'upper'); if(!(t > 0)) return;
+  Object.keys(d).forEach(function(s){ var u = d[s].upper; if(u != null && u !== '') d[s].conc = itR(100 * u / t); msBasisAuto(s); });
+  tlToast({html:'Final Conc normalized — 100 × Final Upper / Σ Final Upper', type:'ok'}); msTouch();
+}
+function msAddOpen(){
+  cmpSubPickOpen('· Master', function(s){
+    var key = itKey(s.cas, s.name);
+    if(MS.upd[key]){ tlToast({html:s.name+' is already in the Master Update', type:'warn'}); return false; }
+    itMeta(key, s.name, s.cas, false, true);
+    MS.upd[key] = {upper:null, conc:null, from:'', basis:'TECHNOLOGY_OVERRIDE', ref:''};
+    tlToast({html:s.name+' added to the Master Update — set Final Upper / Conc and the Basis Reference', type:'ok'}); msTouch();
+  });
+}
+// 값을 고치면 Basis 자동 — 도출값과 같으면 WORST-CASE, 다르면 TECH OVERRIDE (참조 itemEditFinal)
+function msBasisAuto(s){
+  var r = MS.upd[s], dv = msRec().rows[s];
+  if(dv && msN(r.upper) === msN(dv.upper) && msN(r.conc) === msN(dv.conc)){ r.basis = 'WORST_CASE'; r.ref = ''; }
+  else if(r.basis === 'WORST_CASE') r.basis = 'TECHNOLOGY_OVERRIDE';
+}
+
+// ── 결재에 담기는 변경 — Master → Properties → 함께 검토한 Plant 변경 ──
+function msApItems(){
+  var out = [], n = msDiff();
+  if(MS.upd && n) out.push({card:'pjContCard_master', cardLbl:'Master Item Composition', chip:'Master', target:itMasterId(),
+    change:(IT.m.ver ? 'v'+IT.m.ver+' → ' : 'New ')+msVer()+' · '+msPl(n, 'substance')+(IT.m.ver ? ' changed' : ''), issues:msCheck(), commit:msCommit, done:'Master '+msVer()+' committed'});
+  if(typeof prApItems === 'function') prApItems().forEach(function(it){ it.chip = 'Properties'; out.push(it); });
+  var nw = msNew();
+  if(out.length && nw.length) out.push({card:'pjContCard_master', cardLbl:'Plant Item Changes', chip:'Reviewed', target:'Plant item changes',
+    change:nw.map(function(x){ return msShort(x.cb)+' Item v'+x.to; }).join(' · '), issues:[],
+    commit:function(){ var by = msNextN(); nw.forEach(function(x){ x.st = 'REVIEWED'; x.by = by; }); }, done:msPl(nw.length, 'plant item change')+' reviewed'});
+  return out;
+}
+function msCommit(){
+  var d = MS.upd, rc = msRec(), nr = msNextN();
+  MS.ver.push({ver:nr, at:bwNow().slice(0, 10), from:msVerSet(rc.keys), prev:IT.m.ver, ur:'Master '+apRevLbl(nr)});
+  IT.m = {cur:{rows:msCopy(d), der:msCopy(rc.rows, 'WORST_CASE'), keys:rc.keys, per:rc.per, upperTotal:itR(msSum(d, 'upper')), total:itR(msSum(d, 'conc'))}, ver:nr};
+}
+
+// ── 결재 (Plant 결재 apAct 와 같은 흐름 · 결재선) ──
+function msApAct(act){
+  var items = msApItems(), today = bwNow().slice(0, 10), id = 'Master '+apRevLbl(msNextN());
+  function pending(){ return MS.ap.appr.find(function(r){ return r.st === 'pending'; }); }
+  if(act === 'submit'){
+    MS.ap.dirty = false; MS.ap.savedAt = bwNow();
+    var bad = items.filter(function(it){ return it.issues.length; });
+    if(bad.length){ tlToast({html:'Check failed — '+bad[0].cardLbl+' · '+bad[0].issues[0]+(bad.length > 1 || bad[0].issues.length > 1 ? ' …' : ''), type:'warn'}); bwRender(); return; }
+    bwAsk('Submit for Approval — '+id, 'Change summary / approval comment', 'Submit', function(cm){
+      MS.ap.status = 'IN_REVIEW'; MS.ap.submitComment = cm; MS.ap.submittedAt = bwNow(); MS.ap.returnComment = '';
+      MS.ap.appr.forEach(function(r, i){ if(i){ r.st = ''; r.date = '-'; } }); MS.ap.appr[0].st = 'drafted'; MS.ap.appr[0].date = today; MS.ap.appr[1].st = 'pending';
+      tlToast({html:id+' submitted for approval — the Master stays unchanged until the last approval', type:'ok'});
+      bwRender();
+    });
+    return;
+  }
+  if(act === 'approve'){
+    var p = pending(); p.st = 'approved'; p.date = today;
+    var next = MS.ap.appr.find(function(r){ return r.st === ''; });
+    if(next){ next.st = 'pending'; tlToast({html:id+' step approved', type:'ok'}); }
+    else {
+      var nr = msNextN(), done = items.map(function(it){ it.commit(); return it.done; });
+      MS.rev.unshift({rev:nr, at:today, drafter:(MS.ap.appr[0] || {}).name || '—', appr:(MS.ap.appr[MS.ap.appr.length - 1] || {}).name || '—', note:MS.ap.submitComment,
+                      items:items.map(function(it){ return {chip:it.chip, target:it.target, change:it.change}; })});
+      MS.ap.last = MS.ap.appr; MS.ap.appr = null; MS.ap.status = 'NONE'; MS.ap.dirty = false;
+      msReset();
+      tlToast({html:'Master '+apRevLbl(nr)+' approved — '+done.join(' · '), type:'ok'});
+    }
+  } else if(act === 'reject'){
+    bwAsk('Reject — '+id, 'Reason', 'Reject', function(rc){
+      var p2 = pending(); if(p2){ p2.st = 'rejected'; p2.date = today; }
+      MS.ap.status = 'RETURNED'; MS.ap.returnComment = rc;
+      tlToast({html:id+' rejected — returned to the author', type:'info'}); bwRender();
+    });
+    return;
+  } else if(act === 'recall'){
+    var p3 = pending(); if(p3) p3.st = '';
+    MS.ap.status = 'DRAFT'; tlToast({html:id+' recalled — editable again', type:'info'});
+  }
+  bwRender();
+}
+
+// ── 그리기 ──
+function msRender(){
+  if(!IT.ready) return;
+  var items = msApItems();
+  if(items.length && MS.ap.status === 'NONE'){ MS.ap.status = 'DRAFT'; MS.ap.appr = apLine(); MS.ap.savedAt = bwNow(); MS.ap.returnComment = ''; }
+  if(!items.length && MS.ap.status !== 'NONE'){ MS.ap.status = 'NONE'; MS.ap.appr = null; MS.ap.dirty = false; }
+  // 보는 쪽 — 수정 중이면 Update, 아니면 Current (다시 계산한 값은 달라졌을 때만 고를 수 있음)
+  if(!MS.upd) msReset();
+  if(MS.view === 'cur' && !IT.m.ver) MS.view = 'upd';
+  if(typeof prRender === 'function') prRender();
+  msRenderNtf(); msRenderVer(); msRenderBar(); msRenderMx(); msRenderImp(); msRenderAp(items); msRenderVh(items);
+  $('#cmpTab a[href="#cmpTabMaster"]').toggleClass('cmpPing', !!MS.ping && msNew().length > 0);
+}
+function msRenderNtf(){
+  var rows = MS.ntf.filter(function(x, i){ return x.st === 'NEW' || i < 3; });
+  $('#msNtfBody').html(!rows.length ? '<tr><td colspan="6" class="ac grey-text">No plant item change yet</td></tr>' : rows.map(function(x){
+    var c = bwCtx(x.key), i = MS.ntf.indexOf(x);
+    var st = x.st === 'NEW'
+      ? '<span class="roundBox bdOrange"'+(msOpen() ? ' data-tip="Reviewed together with this Master request — closed on its approval"' : '')+'>'+(msOpen() ? 'In Review' : 'Not Reviewed')+'</span>'
+        + (msApLocked() ? '' : '<a href="javascript:;" class="link jsMsNoImp ml10" data-i="'+i+'" data-tip="The Master does not need to change for this plant item">No Impact</a>')
+      : x.st === 'REVIEWED' ? '<span class="roundBox bdGreen">Reviewed · Master v'+x.by+'</span>'
+      : '<span class="roundBox bdGray" data-tip="'+apEsc((x.noBy || '')+' · '+(x.noAt || ''))+'">No Impact</span>';
+    return '<tr'+(x.st === 'NEW' ? '' : ' class="refOld"')+'><td class="al">'+x.plant+'</td>'
+      + '<td class="al nowrap"><div class="fLine vCenter">'+x.cb.split(' · ').pop()+(c ? bwScopeChip(c, 'ml10') : '')+'</div></td>'
+      + '<td class="al nowrap">'+x.item+' <span class="grey-text">v'+x.from+' →</span> <span class="fontM">v'+x.to+'</span></td>'
+      + '<td class="al nowrap">'+msShort(x.cb)+' '+apRevLbl(x.rev)+'</td><td class="ac nowrap">'+x.at+'</td><td class="al nowrap"><div class="fLine vCenter">'+st+'</div></td></tr>';
+  }).join(''));
+}
+// Version History — 승인된 Master 버전 + (수정 중이면) Update
+function msRenderVer(){
+  var rows = MS.ver.map(function(h, i){ return $.extend({st:i === MS.ver.length - 1 ? 'CURRENT' : 'SUPERSEDED'}, h); });
+  if(msOpen()) rows.push({ver:msNextN(), st:'UPDATE / DRAFT', at:'Not effective', from:msVerSet(msRec().keys), prev:IT.m.ver, ur:'Master '+apRevLbl(msNextN())+' (open)'});
+  var cls = {'CURRENT':'bdGreen', 'SUPERSEDED':'bdGray', 'UPDATE / DRAFT':'bdBlue'};
+  $('#msVer').html(rows.length ? rows.slice().reverse().map(function(h){
+    return '<tr'+(h.st === 'SUPERSEDED' ? ' class="refOld"' : '')+'><td class="al fontM">v'+h.ver+'</td><td class="ac"><span class="roundBox '+cls[h.st]+'">'+h.st+'</span></td><td class="ac nowrap">'+h.at+'</td>'
+         + '<td class="al">'+msVerTxt(h.from)+'</td><td class="ac">'+(h.prev ? 'v'+h.prev : '—')+'</td><td class="al nowrap">'+h.ur+'</td></tr>'; }).join('')
+    : '<tr><td colspan="6" class="ac grey-text">No Master version yet</td></tr>');
+}
+function msRenderBar(){
+  var lock = msApLocked(), opts = [];
+  opts.push(['upd', 'Update '+msVer()]);
+  if(IT.m.ver) opts.push(['cur', 'Current v'+IT.m.ver]);
+  $('#msView').html(opts.length > 1 ? opts.map(function(o){ return '<label class="mr20"><input type="radio" class="with-gap jsMsView" name="msView" value="'+o[0]+'"'+(MS.view === o[0] ? ' checked' : '')+'/><span>'+o[1]+'</span></label>'; }).join('') : '');
+  var h = '';
+  if(!lock && MS.view === 'upd'){
+    h += itBtn('jsMsWorst', 'sync', 'Use Worst-case', 'Seed every Governed Final from the worst-case derivation — still reviewed and approved');
+    h += itBtn('jsMsNorm', 'percent', 'Normalize', 'Final Conc = 100 × Final Upper / Σ Final Upper');
+    h += itBtn('jsMsAdd', 'add', 'Add Substance', 'Search the Substance Master');
+  }
+  if(!lock && msOpen()) h += itBtn('hGrey jsMsEnd', 'close', 'Discard Changes', 'Discard every change of this Master request — back to the current version');
+  $('#msBar').html(h);
+}
+// Worst-case Derivation — Plant Item Upper 비교 → System Derivation → Governed Final (옛 모달 표 그대로 + Governed Final 수정)
+function msRenderMx(){
+  var v = MS.view, $t = $('#msMx'), lock = msApLocked();
+  var der = v === 'cur' ? msCurDer() : msRec(), per = v === 'cur' ? ((IT.m.cur || {}).per || {}) : msRec().per;
+  var fin = v === 'cur' ? msCur() : v === 'upd' ? MS.upd : msCopy(msRec().rows, 'WORST_CASE');
+  var edit = v === 'upd' && !lock, cur = msCur(), ks = der.keys;
+  var all = {}; Object.keys(der.rows).concat(Object.keys(fin)).forEach(function(s){ all[s] = 1; });
+  var subs = Object.keys(all).sort(function(a, b){ function u(s){ return +((der.rows[s] || fin[s] || {}).upper) || 0; } return u(b) - u(a); });
+  var tag = v === 'cur' ? '<span class="roundBox bdGreen ml10">v'+IT.m.ver+' CURRENT</span>' : v === 'upd' ? '<span class="roundBox bdBlue ml10">'+msVer()+' DRAFT</span>'+cmpEditChip(lock) : '<span class="roundBox bdGray ml10" data-tip="Default path from the approved plant items — reference only">RECALCULATED</span>';
+  $t.find('thead').html('<tr><th class="al" rowspan="2">Substance / CAS</th><th class="ac itGs" colspan="'+Math.max(ks.length, 1)+'">Plant Item Upper Comparison</th><th class="ac itGs" colspan="3">System Derivation</th>'
+    + '<th class="ac itGs'+(v === 'upd' ? ' itEditHead' : '')+'" colspan="5"><div class="fLine vCenter hCenter">Governed Final'+tag+'</div></th></tr>'
+    + '<tr>'+(ks.length ? ks.map(function(k, i){ var c = itC(k); return '<th class="ar nowrap'+(i ? '' : ' itGs')+'" data-tip="'+itEsc(c.plant+' · '+itId(k)+' · '+bwScopeTxt(c))+'">'+msShortId(k)+'<div class="font13 grey-text">v'+(v === 'cur' ? ((MS.ver[MS.ver.length - 1] || {}).from || {})[k] || IT.ver[k] : IT.ver[k])+'</div></th>'; }).join('') : '<th class="itGs"></th>')
+    + '<th class="ar itGs">Worst-case Upper</th><th class="al nowrap">From</th><th class="ar" data-tip="100 × Worst-case Upper / Σ Worst-case Upper">Normalized Conc</th>'
+    + ['Basis', 'Basis Reference', 'Final Upper', 'Final Conc', 'Status'].map(function(x, i){ return '<th class="'+(i > 1 && i < 4 ? 'ar' : i === 4 ? 'ac' : 'al')+(i === 1 ? '' : ' nowrap')+(i ? '' : ' itGs')+(v === 'upd' ? ' itEditHead' : '')+'">'+x+'</th>'; }).join('')+'</tr>');
+  if(!subs.length){ $t.find('tbody').html('<tr><td colspan="'+(ks.length + 9)+'" class="ac grey-text">'+'No Master yet — Use Worst-case or Add Substance'+'</td></tr>'); return; }
+  function bl(s, f){ var c = cur[s], r = fin[s]; return v !== 'cur' && r && (!c || msN(c[f]) !== msN(r[f])) ? ' blue-text' : ''; }
+  function inp(s, f, val, cls){ return '<div class="aniInput inNumIn"><input type="text" class="browser-default ar jsMsNum'+cls+'" data-k="'+itEsc(s)+'" data-f="'+f+'" value="'+(val == null || val === '' ? '' : itNum(val))+'" placeholder="—"><span class="focus-border"></span></div>'; }
+  var ec = v === 'upd' ? ' itEditCell' : '';
+  $t.find('tbody').html(subs.map(function(s){
+    var d = der.rows[s], r = fin[s], mt = IT.meta[s] || {name:s, cas:'—'};
+    var tr = '<tr data-k="'+itEsc(s)+'"><td class="al msName"><span class="fontM">'+mt.name+'</span>'+(mt.svhc ? '<span class="roundBox bdRed ml5">SVHC</span>' : '')+'<div class="font13 grey-text">'+mt.cas+'</div></td>'
+      + (ks.length ? ks.map(function(k, i){ var u = (per[s] || {})[k]; return '<td class="ar'+(i ? '' : ' itGs')+(d && k === d.from ? ' itMdMax' : '')+'">'+(u == null ? '—' : itNum(u))+'</td>'; }).join('') : '<td class="itGs"></td>')
+      + (d ? '<td class="ar itGs fontM">'+itNum(d.upper)+'</td><td class="al nowrap">'+msShortId(d.from)+'</td><td class="ar fontM">'+itNum(d.conc)+'</td>' : '<td class="ar itGs grey-text">—</td><td></td><td class="ar grey-text">—</td>');
+    if(!r) return tr + '<td class="al itGs grey-text'+ec+'" colspan="5">—</td></tr>';
+    var wc = r.basis === 'WORST_CASE', st = wc ? '<span class="roundBox bdGray" data-tip="Default path — Final = worst-case derivation">DEFAULT</span>' : '<span class="roundBox bdOrange" data-tip="Set by the Master owner — '+apEsc(MS_BASIS[r.basis] || r.basis)+'">OVERRIDE</span>';
+    if(!edit) return tr + '<td class="al nowrap itGs'+ec+'">'+(MS_BASIS[r.basis] || r.basis)+'</td><td class="al nowrap'+ec+'">'+(wc ? (r.from ? msShortId(r.from) : '—') : itEsc(r.ref || '—'))+'</td>'
+      + '<td class="ar'+ec+bl(s, 'upper')+'">'+itNum(r.upper)+'</td><td class="ar'+ec+bl(s, 'conc')+'">'+itNum(r.conc)+'</td><td class="ac'+ec+'">'+st+'</td></tr>';
+    var sel = '<select class="browser-default ht25 jsMsBasis" data-k="'+itEsc(s)+'">'+Object.keys(MS_BASIS).map(function(b){ return '<option value="'+b+'"'+(b === r.basis ? ' selected' : '')+'>'+MS_BASIS[b]+'</option>'; }).join('')+'</select>';
+    var ref = wc ? (d ? msShortId(d.from) : '—') : '<div class="aniInput"><input type="text" class="browser-default jsMsRef'+($.trim(r.ref || '') ? '' : ' inNeed')+'" data-k="'+itEsc(s)+'" value="'+itEsc(r.ref || '')+'" placeholder="Reason / reference"><span class="focus-border"></span></div>';
+    return tr + '<td class="al itGs'+ec+'">'+sel+'</td><td class="al nowrap'+ec+'">'+ref+'</td>'
+      + '<td class="ar'+ec+'">'+inp(s, 'upper', r.upper, bl(s, 'upper')+(r.upper == null || r.upper === '' ? ' inNeed' : ''))+'</td>'
+      + '<td class="ar'+ec+'">'+inp(s, 'conc', r.conc, bl(s, 'conc')+(r.conc == null || r.conc === '' ? ' inNeed' : ''))+'</td>'
+      + '<td class="ac nowrap'+ec+'"><div class="fLine vCenter hCenter">'+st+'<a href="javascript:;" class="jsMsDel ml5" data-tip="Remove from Update"><i class="material-symbols-outlined tiny">close</i></a></div></td></tr>';
+  }).join('') + '<tr class="fontB"><td class="al fontB" colspan="'+(Math.max(ks.length, 1) + 1)+'">TOTAL</td><td class="ar fontB itGs">'+msSum(der.rows, 'upper').toFixed(2)+'</td><td></td><td class="ar fontB">'+msSum(der.rows, 'conc').toFixed(2)+'</td>'
+    + '<td class="itGs'+ec+'" colspan="2"></td><td class="ar fontB'+ec+'">'+msSum(fin, 'upper').toFixed(2)+'</td><td class="ar fontB'+ec+(Math.abs(msSum(fin, 'conc') - 100) > 0.005 ? ' red-text' : '')+'">'+msSum(fin, 'conc').toFixed(2)+'</td><td class="'+ec+'"></td></tr>');
+  msStick();
+}
+// 머리 두 줄 고정 — 둘째 줄은 첫째 줄 높이만큼 아래에 (안 그러면 스크롤 때 첫째 줄을 덮음, Item 표 itStick 과 같은 방식)
+function msStick(){
+  var top = 0;
+  $('#msMx thead tr').each(function(i){ if(i) $(this).children('th').css('top', top + 'px'); top += this.getBoundingClientRect().height; });
+}
+// Update Impact — 승인된 Plant Item 으로 다시 계산한 도출 vs 지금 Master 버전
+function msRenderImp(){
+  var mc = msCur(), cd = msCurDer().rows, mu = msRec().rows, chg = msRecChanged(), mv = IT.m.ver;
+  var all = {}; Object.keys(mc).concat(Object.keys(mu)).forEach(function(s){ all[s] = 1; });
+  var act = !mv ? 'Create Master v1' : chg ? 'Review in Update '+msVer() : 'Keep Master v'+mv+' Current';
+  $('#msImpSt').html(!mv ? '' : chg ? '<span class="roundBox bdBlue">CHANGED · review needed</span>' : '<span class="roundBox bdGray">NO CHANGE · v'+mv+' stays Current</span>');
+  var ks = Object.keys(all);
+  $('#msImp').html(!ks.length ? '<tr><td colspan="8" class="ac grey-text">No plant item to roll up</td></tr>' : ks.sort(function(x, y){ return ((mu[y] || mc[y]).upper) - ((mu[x] || mc[x]).upper); }).map(function(s){
+    var a = mc[s], b = mu[s], c = cd[s], mt = IT.meta[s] || {name:s, cas:'—'};
+    var yes = !c || !b || itNum(c.upper) !== itNum(b.upper) || itNum(c.conc) !== itNum(b.conc) || c.from !== b.from;
+    return '<tr><td class="al nowrap"><span class="fontM">'+mt.name+'</span><div class="font13 grey-text">'+mt.cas+'</div></td><td class="ar">'+itNum(a && a.upper)+'</td><td class="ar'+(yes ? ' blue-text fontM' : '')+'">'+itNum(b && b.upper)+'</td>'
+         + '<td class="ar">'+itNum(a && a.conc)+'</td><td class="ar'+(yes ? ' blue-text fontM' : '')+'">'+itNum(b && b.conc)+'</td><td class="al nowrap">'+(b ? msShortId(b.from) : '—')+'</td>'
+         + '<td class="ac"><span class="roundBox '+(yes ? 'bdOrange' : 'bdGray')+'">'+(yes ? 'YES' : 'NO')+'</span></td><td class="al nowrap">'+(yes ? act : 'Keep')+'</td></tr>';
+  }).join(''));
+}
+function msRenderAp(items){
+  var A = MS.ap, open = A.status !== 'NONE', lock = msApLocked();
+  var m = {NONE:['bdGreen', 'Active'], DRAFT:['bdOrange', 'Draft'], RETURNED:['bdOrange', 'Returned'], IN_REVIEW:['bdBlue', 'In Approval']}[A.status];
+  $('#msApSt').html('<span class="roundBox '+m[0]+' ml5">'+m[1]+'</span>'+(msOpen() ? '<span class="roundBox bdGray ml5" data-tip="One Master request — Master Item Composition and Properties are approved together">Master '+apRevLbl(msNextN())+'</span>' : ''));
+  function b(act, cls, icon, label){ return '<a href="javascript:;" class="waves-effect waves-light hBtn '+cls+' hSmall jsMsAct ml10" data-act="'+act+'"><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+label+'</span></a>'; }
+  $('#msApBar').html(!open ? '' : lock ? b('approve', 'hGreen', 'check', 'Approve') + b('reject', 'hGrey', 'close', 'Reject') + b('recall', 'hGrey', 'undo', 'Recall') : b('submit', 'hViva', 'send', 'Submit for Approval'));
+  var note = A.status === 'RETURNED' && A.returnComment ? '<span class="orange-text">Returned: '+apEsc(A.returnComment)+'</span>'
+           : A.status === 'IN_REVIEW' && A.submitComment ? '<span class="grey-text">Submitted '+A.submittedAt+' · '+apEsc(A.submitComment)+'</span>' : '';
+  $('#msApNote').toggle(!!note).html(note);
+  $('#msApLine').html((A.appr || A.last).map(function(r){
+    return '<tr'+(r.st === 'pending' ? ' class="active"' : '')+'><td class="al">'+r.type+'</td><td class="al">'+r.name+'</td><td class="ac">'+r.date+'</td><td class="ac">'+apprRowBadge(r.st)+'</td></tr>';
+  }).join(''));
+}
+function msRenderVh(items){
+  var rows = MS.rev.slice(), act = false;
+  if(MS.ap.status !== 'NONE') rows.unshift({rev:msNextN(), open:{DRAFT:'Draft', RETURNED:'Returned', IN_REVIEW:'In Approval'}[MS.ap.status], at:'—', drafter:(MS.ap.appr[0] || {}).name || '—', appr:'—', note:MS.ap.submitComment, items:items});
+  var cls = {'Active':'bdGreen', 'Superseded':'bdGray', 'Draft':'bdBlue', 'Returned':'bdOrange', 'In Approval':'bdBlue'};
+  $('#msVhTbody').html(!rows.length ? '<tr><td colspan="6" class="ac grey-text">No approved Master request yet</td></tr>' : rows.map(function(r){
+    var st = r.open || (act ? 'Superseded' : (act = true, 'Active'));
+    return '<tr'+(st === 'Superseded' ? ' class="refOld"' : '')+'><td class="al nowrap fontM"'+(r.note ? ' data-tip="'+apEsc(r.note)+'"' : '')+'>'+apRevLbl(r.rev)+'</td>'
+         + '<td class="ac"><span class="roundBox '+cls[st]+'">'+st+'</span></td>'
+         + '<td class="al">'+refChips(r.items)+'</td><td class="ac">'+r.at+'</td><td class="al nowrap">'+r.drafter+'</td><td class="al nowrap">'+r.appr+'</td></tr>';
+  }).join(''));
+}
+
+// ── 탭 — Master / Plant (S-NPI 상세 fnSetLeftMenu 와 같이: 메뉴 · 카드가 0.1초 간격으로 차례로 들어옴) ──
+function msTab(t, anim){
+  var m = t === 'master', $ul = $(m ? '#cmpMenuMaster' : '#cmpMenuPlant'), $cards = $('#pjContCard_1').add((m ? '#cmpTabMaster' : '#cmpTabPlant')+' > .cardBox');
+  if(m && MS.ping){ MS.ping = false; $('#cmpTab a[href="#cmpTabMaster"]').removeClass('cmpPing'); }
+  $('.jsSdsMenu').parent().toggle(m);
+  $('#cmpReqBar').toggle(!m);   // Plant 요청 대상 CBOM 줄은 Plant 탭에서만   // SDS Request 는 Master(Compliance Item) 쪽에서만 (hoo 2026-12-15)
+  $('.menuUl').not($ul).hide();
+  $ul.find('.menu-item').removeClass('active').first().addClass('active');
+  if(!anim){ $ul.show(); if(m) setTimeout(msStick, 50); return; }
+  $(window).scrollTop(0);
+  var $items = $ul.find('.menu-item').removeClass('animate__fadeInLeft').attr('style', 'display: none !important');
+  $cards = $cards.filter(function(){ return !$('.menu-item[data-target="'+this.id+'"]').hasClass('menuNa'); });   // 새 조성에서 N/A 인 카드는 그대로 숨김
+  $cards.removeClass('animate__fadeInLeft').hide();
+  $ul.show();
+  $items.each(function(i, o){ setTimeout(function(){ $(o).css('display', '').addClass('animate__fadeInLeft'); }, i * 100); });
+  $cards.each(function(i, o){ setTimeout(function(){ $(o).show().addClass('animate__fadeInLeft'); }, i * 100); });
+  setTimeout(m ? msStick : (typeof itStick === 'function' ? itStick : $.noop), $cards.length * 100 + 50);   // 숨어 있던 표는 높이가 0 — 보인 뒤 다시 잼
+}
+
+$(function(){
+  // Master 이력 · 처음 샘플 알림 — 승인된 LV01-003 Rev.03 (Item v1 → v3) 은 아직 검토 전 · LV01-001 Rev.04 는 Master v3 에서 검토됨
+  if(typeof CMP_ACTIVE !== 'undefined' && CMP_ACTIVE){ MS.rev = []; MS.ap.last = apLine().map(function(r){ r.date = '-'; r.st = ''; return r; }); }
+  else if(IT.m.cur && !IT.direct){
+    var ks = IT.m.cur.keys, v1 = {}, v3 = {}; ks.forEach(function(k){ v1[k] = 1; v3[k] = k === 'LV01' ? 4 : 1; });
+    MS.ver = [{ver:1, at:'2025-11-12', from:v1, prev:0, ur:'Master Rev.01'}, {ver:3, at:'2026-04-30', from:v3, prev:1, ur:'Master Rev.03'}];
+    IT.m.cur.der = msCopy(IT.m.cur.rows, 'WORST_CASE'); IT.m.cur.rows = msCopy(IT.m.cur.rows, 'WORST_CASE');
+    [['LV01_003', 1, 3, 3, '2026-05-12', 'NEW'], ['LV01', 1, 4, 4, '2026-04-28', 'REVIEWED']].forEach(function(a){
+      var c = bwCtx(a[0]); if(!c) return;
+      MS.ntf.push({key:a[0], plant:c.plant, cb:cmpCbLbl(a[0]), item:itId(a[0]), from:a[1], to:a[2], rev:a[3], at:a[4], st:a[5], by:3});
+    });
+  }
+  MS.upd = null;   // 위에서 고친 현재 버전으로 다시 — 고치는 쪽(Update)은 늘 현재 버전 값에서 시작
+  // 탭 — Master 가 첫 번째, 처음 열면 Plant (hoo 2026-12-15)
+  if(/^#cmpTab/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);   // 새로고침해도 처음은 Plant
+  var $tab = $('#cmpTab');
+  var quiet = false;   // 코드로 탭을 고를 땐(?card=) 애니메이션 없이 — 카드로 스크롤할 위치가 바로 잡히게
+  $tab.tabs({onShow:function(el){ msTab(el && el.id === 'cmpTabMaster' ? 'master' : 'plant', !quiet); }});
+  msTab('plant');
+  // 리스트 · 링크에서 Master 쪽 카드로 들어오면(?card=) Master 탭으로
+  var card = new URLSearchParams(location.search).get('card');
+  if(card && $('#cmpTabMaster #'+card).length){ var ti = M.Tabs.getInstance($tab[0]); quiet = true; if(ti) ti.select('cmpTabMaster'); quiet = false; msTab('master'); }
+  bwRender();
+  $(window).on('resize', msStick);
+  $('#msBar').on('click', '.jsMsEnd', function(){ msCancel($(this)); });
+  $('#msBar').on('click', '.jsMsWorst', msUseWorst);
+  $('#msBar').on('click', '.jsMsNorm', msNormalize);
+  $('#msBar').on('click', '.jsMsAdd', msAddOpen);
+  $('#msView').on('change', '.jsMsView', function(){ MS.view = $(this).val(); cmpAnimTable('#msMx', msRender); });
+  $('#msApBar').on('click', '.jsMsAct', function(){ msApAct($(this).data('act')); });
+  $('#msMx').on('change', '.jsMsNum', function(){ var s = String($(this).data('k')), raw = $(this).val().replace(/[^0-9.]/g, ''); MS.upd[s][$(this).data('f')] = raw === '' ? null : itR(parseFloat(raw)); msBasisAuto(s); msTouch(); });
+  $('#msMx').on('change', '.jsMsBasis', function(){ var s = String($(this).data('k')), r = MS.upd[s]; r.basis = $(this).val(); if(r.basis === 'WORST_CASE'){ var d = msRec().rows[s]; if(d){ r.upper = d.upper; r.conc = d.conc; r.from = d.from; } r.ref = ''; } msTouch(); });
+  $('#msMx').on('change', '.jsMsRef', function(){ MS.upd[String($(this).data('k'))].ref = $.trim($(this).val()); msTouch(); });
+  $('#msMx').on('click', '.jsMsDel', function(){ delete MS.upd[String($(this).closest('tr').data('k'))]; msTouch(); });
+  $('#msNtfBody').on('click', '.jsMsNoImp', function(){ var x = MS.ntf[+$(this).data('i')]; x.st = 'NO_IMPACT'; x.noBy = 'R. Wijnands'; x.noAt = bwNow().slice(0, 10); tlToast({html:x.item+' v'+x.to+' — No Impact on the Master', type:'info'}); bwRender(); });
+});

@@ -153,7 +153,7 @@ function bwStart(k){
   CMP_REQ.key = k; BW_TARGET = c.plant;
   if(!c.noActive && !BW_DRAFT[k]) bwNewDraft(k);
   if(typeof inFocus === 'function') inFocus(k);
-  tlToast({html:'Update started for '+cmpReqLbl()+' — '+BW_DRAFT[k].ver+' Working Draft is open; Input · Item · Monomer · Properties can be edited too', type:'ok'});
+  tlToast({html:'Update started for '+cmpReqLbl()+' — '+BW_DRAFT[k].ver+' Working Draft is open; Input · Item · Monomer can be edited too', type:'ok'});
   bwRender();
 }
 
@@ -218,7 +218,7 @@ function bwRenderSel(){
           var req = apLocked() ? '' : on
             ? '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGrey jsBwReqEnd" data-tip="Discard every change of this request — every card goes back to view mode"><i class="material-symbols-outlined left">close</i>Cancel Update</a>'
             : rq ? ''
-            : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen jsBwReq" data-ctx="'+c.key+'" data-tip="Open this CBOM as a Working Draft with its Input · Item · Monomer · Properties — one approval request per CBOM"><i class="material-symbols-outlined left">edit</i>Start Update</a>';
+            : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen jsBwReq" data-ctx="'+c.key+'" data-tip="Open this CBOM as a Working Draft with its Input · Item · Monomer — one approval request per CBOM"><i class="material-symbols-outlined left">edit</i>Start Update</a>';
           var chip = d ? '<span class="roundBox '+(BW_ST_CLS[d.status] || 'bdGray')+'" data-tip="'+(c.noActive ? (c.isNew ? 'New CBOM draft' : 'New Composition BOM draft') : 'Open revision draft')+' — edit it in the Working Draft column">'+d.ver+' '+d.status.replace('_', ' ')+'</span>' : '';
           var top;
           if(c.noActive && !d) return '<span class="grey-text">—</span>';   // 새 조성 — 이 플랜트엔 Active 도 초안도 없음

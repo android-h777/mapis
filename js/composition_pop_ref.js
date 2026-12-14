@@ -25,17 +25,19 @@ function refBomRender(){
 // ── Version History — CBOM 마다 묶음 (결재 단위 = CBOM, hoo 2026-12-14) ──
 //   묶음 머리 = CBOM, 줄 = 그 CBOM 의 승인된 Update Request 하나(Rev 도 CBOM 마다). 그 결재에 함께 들어간 카드 변경은 칩으로(툴팁 = 대상 · 내용)
 //   열린 요청은 대상 CBOM 묶음 맨 위(Draft · Returned · In Approval). 묶음마다 가장 최근 승인 = Active, 나머지 = Superseded. 이력은 쌓이기만 함
-var REF_REV = [   // 최근 순
+var REF_REV = [   // 최근 순 — 카드마다 버전 = 그 카드가 승인된 Rev (Master · Properties 는 Master 탭 이력 MS.rev)
+  {rev:3, cb:'LV01 · CB-E14P60K-LV01-003', at:'2026-05-12', drafter:'A. Mueller', appr:'Charles Kim', note:'PV0002 upper limits revised after the impurity re-test',
+   items:[{card:'pjContCard_4', target:'LV01 · Item (PV0002)', change:'v1 → v3 · 2 substances changed'}]},
   {rev:4, cb:'LV01 · CB-E14P60K-LV01-001', at:'2026-04-28', drafter:'R. Wijnands', appr:'Charles Kim', note:'D4 / D5 ratio adjusted after the LV01 BOM update',
-   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v3 → v4 · 2 ingredients changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'2 substances changed'}, {card:'pjContCard_4', target:'LV01 · Item + Master', change:'3 substances changed · Master'}]},
+   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v3 → v4 · 2 ingredients changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'2 substances changed'}, {card:'pjContCard_4', target:'LV01 · Item', change:'v1 → v4 · 3 substances changed'}]},
   {rev:2, cb:'TG01 · CB-E14P60K-TG01-001', at:'2026-04-06', drafter:'A. Mueller', appr:'Charles Kim', note:'TG01 filler source change',
    items:[{card:'pjContCard_2', target:'TG01 · CB-E14P60K-TG01-001', change:'v1 → v2 · 1 ingredient changed'}, {card:'pjContCard_3', target:'TG01 · Input Composition', change:'1 substance changed'}]},
-  {rev:3, cb:'LV01 · CB-E14P60K-LV01-001', at:'2026-03-12', drafter:'R. Wijnands', appr:'Charles Kim', note:'Flash point re-measured',
-   items:[{card:'pjContCard_prop', target:'Compliance Item E14P60K · v2 → v3', change:'1 property changed'}]},
+  {rev:3, cb:'LV01 · CB-E14P60K-LV01-001', at:'2026-03-12', drafter:'R. Wijnands', appr:'Charles Kim', note:'Solvent charge corrected',
+   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v2 → v3 · 1 ingredient changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'1 substance changed'}]},
   {rev:2, cb:'LV01 · CB-E14P60K-LV01-003', at:'2026-02-09', drafter:'A. Mueller', appr:'Charles Kim', note:'PV0002 catalyst level adjusted',
    items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-003', change:'v1 → v2 · 1 ingredient changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition (PV0002)', change:'1 substance changed'}]},
   {rev:2, cb:'LV01 · CB-E14P60K-LV01-001', at:'2026-01-20', drafter:'A. Mueller', appr:'Charles Kim', note:'KOH catalyst grade change',
-   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v2 → v3 · 1 ingredient changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'1 substance changed'}]},
+   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v1 → v2 · 1 ingredient changed'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'1 substance changed'}]},
   {rev:1, cb:'WTFD · CB-E14P60K-WTFD-002', at:'2026-01-12', drafter:'R. Wijnands', appr:'Charles Kim', note:'Material Override for 087962 at WTFD',
    items:[{card:'pjContCard_2', target:'WTFD · CB-E14P60K-WTFD-002', change:'New v1 · Material Override · MAT 087962'}, {card:'pjContCard_3', target:'WTFD · Input Composition', change:'initial'}, {card:'pjContCard_4', target:'WTFD · Item', change:'initial'}]},
   {rev:1, cb:'LV01 · CB-E14P60K-LV01-003', at:'2025-12-15', drafter:'A. Mueller', appr:'Charles Kim', note:'BOM Variant Override for PV0002',
@@ -43,7 +45,7 @@ var REF_REV = [   // 최근 순
   {rev:3, cb:'WTFD · CB-E14P60K-WTFD-001', at:'2025-12-01', drafter:'R. Wijnands', appr:'Charles Kim', note:'Clean-up solvent volume adjusted',
    items:[{card:'pjContCard_2', target:'WTFD · CB-E14P60K-WTFD-001', change:'v2 → v3 · 1 ingredient changed'}, {card:'pjContCard_3', target:'WTFD · Input Composition', change:'1 substance changed'}]},
   {rev:1, cb:'LV01 · CB-E14P60K-LV01-001', at:'2025-11-10', drafter:'A. Mueller', appr:'Charles Kim', note:'Initial composition',
-   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v1'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'initial'}, {card:'pjContCard_4', target:'LV01 · Item + Master', change:'initial'}, {card:'pjContCard_5', target:'Polydimethylsiloxane breakdown', change:'initial'}]},
+   items:[{card:'pjContCard_2', target:'LV01 · CB-E14P60K-LV01-001', change:'v1'}, {card:'pjContCard_3', target:'LV01 · Input Composition', change:'initial'}, {card:'pjContCard_4', target:'LV01 · Item', change:'initial'}, {card:'pjContCard_5', target:'Polydimethylsiloxane breakdown', change:'initial'}]},
   {rev:2, cb:'WTFD · CB-E14P60K-WTFD-001', at:'2025-09-01', drafter:'R. Wijnands', appr:'Charles Kim', note:'Filter aid grade change',
    items:[{card:'pjContCard_2', target:'WTFD · CB-E14P60K-WTFD-001', change:'v1 → v2 · 1 ingredient changed'}]},
   {rev:1, cb:'TG01 · CB-E14P60K-TG01-001', at:'2025-07-07', drafter:'A. Mueller', appr:'Charles Kim', note:'Initial composition — TG01',

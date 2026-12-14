@@ -2,7 +2,7 @@
 //   참조 v265 는 CBOM(Approve & Activate) · Input(Commit) · Item(Update Request) 을 따로 확정하지만,
 //   가이드 33장이 Input / Item 결재 경로는 "설정 가능"으로 열어 둬서 결재(경로)만 하나로 묶는다.
 //   버전 · 스냅샷 · 확정 단위는 그대로 — 마지막 승인 때 CBOM 활성화 → Input 확정 → Item 확정 순서로 한 번에 처리.
-//   카드가 요청에 넣을 변경을 내놓는 방식: bwApItems() · inApItems() · itApItems() · mnApItems()
+//   카드가 요청에 넣을 변경을 내놓는 방식: bwApItems() · inApItems() · itApItems() · mnApItems()  (Master · Properties 는 Master 탭 결재 — composition_pop_master.js)
 //     → [{card, cardLbl, target, change, issues:[], fail:function, commit:function, done:'토스트용 한마디'}]
 //   저장 = 왼쪽 아래 공통 Save. Submit 때 모든 카드 검사를 한꺼번에.
 
@@ -36,7 +36,6 @@ function apItems(){
   if(typeof inApItems === 'function') a = a.concat(inApItems());
   if(typeof itApItems === 'function') a = a.concat(itApItems());
   if(typeof mnApItems === 'function') a = a.concat(mnApItems());
-  if(typeof prApItems === 'function') a = a.concat(prApItems());
   // 요청 = 고른 CBOM 하나 — 다른 CBOM 의 초안(새 조성은 플랜트마다 v1 초안)은 그 CBOM 차례에 따로 올라감
   var r = typeof cmpReq === 'function' ? cmpReq() : null;
   return a.filter(function(it){ return !it.key || it.key === r; });
@@ -55,9 +54,9 @@ function apRender(){
   var iss = []; items.forEach(function(it){ it.issues.forEach(function(x){ iss.push(it.cardLbl.replace('&amp;', '&')+' — '+x); }); });
   var chk = !open || apLocked() ? '' : (iss.length ? '<span class="roundBox bdRed ml10" data-tip="'+apEsc(iss.join(' / '))+'">'+iss.length+' issue'+(iss.length > 1 ? 's' : '')+'</span>' : '<span class="roundBox bdGreen ml10" data-tip="All checks passed">Ready</span>');
   // 상태 칩 하나만 (Rev · 검사 · 저장 표시는 뺌 — Rev 는 Basic Data, 검사는 Submit 때 토스트) (hoo)
-  var tg = typeof cmpReqLbl === 'function' ? cmpReqLbl() : '';
-  $('#apSt').html('<span class="roundBox '+m[0]+' ml5">'+m[1]+'</span>'
-    + (tg ? '<span class="roundBox bdGray ml5" data-tip="This Update Request covers one CBOM — the changes on every card go to approval together">'+tg+'</span>' : ''));
+  // 대상 CBOM 은 탭 줄 오른쪽(#cmpReqBar)에 한 번만 — 여기선 상태 칩만
+  $('#apSt').html('<span class="roundBox '+m[0]+' ml5">'+m[1]+'</span>');
+  apReqBar(m);
 
   function b(act, cls, icon, label){ return '<a href="javascript:;" class="waves-effect waves-light hBtn '+cls+' hSmall jsApAct ml10" data-act="'+act+'"><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+label+'</span></a>'; }
   $('#apBar').html(!open ? '' : apLocked()
@@ -75,19 +74,31 @@ function apRender(){
 
   apHdr();
   // 왼쪽 아래 Save — 고칠 수 있을 때만 (보기 모드 · 결재 중엔 저장할 게 없음)
-  $('#cmpSaveBtn').toggle(!!cmpReq() && !apLocked());
+  $('#cmpSaveBtn').toggle((!!cmpReq() && !apLocked()) || (typeof msCanSave === 'function' && msCanSave()));
   // Basic Data — Rev · 상태
   $('#apSub').attr('class', 'roundBox '+m[0]).text(m[1]);
 }
+// 탭 줄 오른쪽 — 지금 Update Request: 대상 CBOM · 버전(Active → 초안) · Rev · 결재 상태. 요청이 없으면 안내 한 줄
+function apReqBar(m){
+  var r = typeof cmpReq === 'function' ? cmpReq() : null, h;
+  if(!r) h = '<span class="cmpReqLbl">Update Request</span><span class="cmpReqOff">None — Start Update in BOM Workspace</span>';
+  else {
+    var c = r === 'DIRECT' ? null : bwCtx(r), v = c ? (c.noActive ? 'New ' : 'v'+String(c.ver).replace(/\D/g, '')+' → ')+cmpVer(r) : '';
+    h = '<span class="cmpReqLbl">Update Request</span><span class="fontM">'+cmpReqLbl()+'</span>'
+      + (v ? '<span class="cmpReqVer">'+v+'</span>' : '') + '<span class="cmpReqVer">'+apRevLbl(apNext())+'</span>'
+      + (AP.status !== 'NONE' ? '<span class="roundBox '+m[0]+'">'+m[1]+'</span>' : '');
+  }
+  $('#cmpReqBar').html(h);
+}
 // 제목 옆 진행 상태 칩 (NPI 상세 팝업 양식) — 열린 요청이 있으면 On Going(주황), 없으면 Completed(초록) — 리스트 상태와 같은 말
 function apHdr(){
-  var open = AP.status !== 'NONE';
+  var open = AP.status !== 'NONE' || (typeof MS !== 'undefined' && MS.ap.status !== 'NONE');   // Plant · Master 요청 중 하나라도 열려 있으면
   $('#apHdrSt').attr('class', 'roundBox '+(open ? 'bdOrange' : 'bdGreen')).text(open ? 'On Going' : 'Completed');
 }
 function apEsc(t){ return $('<div>').text(String(t)).html().replace(/"/g, '&quot;'); }
 
 // 공통 Save(왼쪽 아래)
-function apSave(){ if(AP.status !== 'NONE' && !apLocked()){ AP.dirty = false; AP.savedAt = bwNow(); } apRender(); }
+function apSave(){ if(AP.status !== 'NONE' && !apLocked()){ AP.dirty = false; AP.savedAt = bwNow(); } if(typeof msSave === 'function') msSave(); apRender(); }
 
 function apAct(act){
   var items = apItems(), today = bwNow().slice(0, 10), id = apReqId();
@@ -147,7 +158,7 @@ function apSync(){
 $(function(){
   apRender();
   // 저장 안 한 변경이 있으면 창을 닫거나 새로고침할 때 브라우저 확인 (결재 중 · 저장됨이면 안 물음)
-  window.addEventListener('beforeunload', function(e){ if(AP.status !== 'NONE' && AP.dirty && !apLocked()){ e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function(e){ if((AP.status !== 'NONE' && AP.dirty && !apLocked()) || (typeof msDirtyOpen === 'function' && msDirtyOpen())){ e.preventDefault(); e.returnValue = ''; } });
   $('#apBar').on('click', '.jsApAct', function(){ apAct($(this).data('act')); });
   $('#cmpSaveBtn').on('click', apSave);
 });

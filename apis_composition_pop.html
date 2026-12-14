@@ -27,6 +27,7 @@
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_prop.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_ref.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_appr.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_master.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_colrsz.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_scenario.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_new.js"></script>
@@ -47,7 +48,7 @@
         $(document).ready(function(){
           // 스크롤스파이 + 좌측 메뉴 (tech_pop 동일)
           $(window).on('scroll', function() {
-            let scrollPosition = $(window).scrollTop() + parseFloat($(".contArea").css("margin-top"));
+            let scrollPosition = $(window).scrollTop() + parseFloat($(".contArea").css("margin-top")) + 1;   // +1 = 카드 높이 소수점 반올림 차이로 바로 위 카드가 잡히지 않게
             $('.cardBox[id]:visible').each(function(idx, o) {
               const sectionTop = $(o).offset().top;
               const sectionBottom = sectionTop + $(this).outerHeight() + parseFloat($(this).css("margin-top"));
@@ -78,7 +79,7 @@
           });
 
           // 모달 (npdi 패턴 — modalBlur 배경)
-          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #bwAskModal, #bwAddModal, #bwNewModal, #inExModal, #inSrcModal, #itAddModal, #itMdModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
+          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #bwAskModal, #bwAddModal, #bwNewModal, #inExModal, #inSrcModal, #itAddModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
           });
@@ -110,7 +111,7 @@
 </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
-<body class="popup type2 cmpPop">
+<body class="popup type2 cmpPop cmpTabLayout">
 	<header class="z-depth-1">
 		<section class="titArea">
 			<div><img src="img/MAPISLogo-25.png"></div>
@@ -119,11 +120,20 @@
 				<div class="roundBox bdGreen" id="apHdrSt">Completed</div>
 			</div>
 		</section>
+		<!-- Plant / Master 탭 — S-NPI 상세(npdiTabMenu) 양식. Master 는 Plant Item 승인 → 알림 → 검토·수정 → 따로 요청·버전 (hoo 2026-12-15) -->
+		<section class="npdiTabMenu">
+			<ul class="tabs" id="cmpTab">
+				<li class="tab"><a href="#cmpTabMaster">Master Composition<span class="cmpTabDot"></span></a></li>
+				<li class="tab"><a href="#cmpTabPlant" class="active">Plant Composition</a></li>
+			</ul>
+			<!-- Plant 탭 — 지금 Update Request 대상 CBOM 을 탭 줄 오른쪽에 고정으로 (카드마다 되풀이하지 않음, hoo 2026-12-15) -->
+			<div class="cmpReqBar" id="cmpReqBar"></div>
+		</section>
 	</header>
 
 	<aside class="leftAside z-depth-1 blurArea">
 		<section>
-			<ul class="menuUl">
+			<ul class="menuUl" id="cmpMenuPlant">
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor active" data-target="pjContCard_1">
 					<i class="material-symbols-outlined left">inventory_2</i><span>Basic Data</span>
 				</li>
@@ -139,13 +149,27 @@
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_5">
 					<i class="material-symbols-outlined left">hub</i><span>Monomer Composition</span>
 				</li>
-				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_prop">
-					<i class="material-symbols-outlined left">thermostat</i><span>Properties</span>
-				</li>
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_appr">
 					<i class="material-symbols-outlined left">local_library</i><span>Approval</span>
 				</li>
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_hist">
+					<i class="material-symbols-outlined left">history</i><span>Version History</span>
+				</li>
+			</ul>
+			<ul class="menuUl" id="cmpMenuMaster" style="display:none;">
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_1">
+					<i class="material-symbols-outlined left">inventory_2</i><span>Basic Data</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_master">
+					<i class="material-symbols-outlined left">workspaces</i><span>Master Item Composition</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_prop">
+					<i class="material-symbols-outlined left">thermostat</i><span>Properties</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_mappr">
+					<i class="material-symbols-outlined left">local_library</i><span>Approval</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_mhist">
 					<i class="material-symbols-outlined left">history</i><span>Version History</span>
 				</li>
 			</ul>
@@ -198,6 +222,8 @@
 					</div>
 				</div>
 			</section>
+
+			<div id="cmpTabPlant">
 
 			<!-- ── Card 2 : BOM Workspace (참조 v265 — Display Selection + 플랜트별 BOM 비교 표) ── -->
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_2">
@@ -341,7 +367,7 @@
 				<!-- Item Composition Contexts (수정 요청 16H) — Item 하나 = Plant + Active CBOM + Applicability. 행 = 작업 맥락(Input 과 같이 움직임), 체크 = 같이 비교 -->
 				<div id="itCtxSec">
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Item Composition Contexts <i class="material-icons helpTooltip" data-tip="One Plant Item Composition per Active CBOM — Plant + CBOM + Applicability. Check rows to view them side by side. While a CBOM is selected for update in BOM Workspace, its row is the one being edited (orange). Every applied Active plant item rolls up into the Master.">help</i><span class="vCenter ml20 itSelInl" id="itSel"></span></div>
+					<div class="cardSubTit">Item Composition Contexts <i class="material-icons helpTooltip" data-tip="One Plant Item Composition per Active CBOM — Plant + CBOM + Applicability. Check rows to view them side by side. While a CBOM is selected for update in BOM Workspace, its row is the one being edited (orange). Every applied Active plant item rolls up into the Master.">help</i></div>
 				</div>
 				<div id="itCtxWrap"><div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
@@ -395,6 +421,95 @@
 				</div>
 			</section>
 
+			<!-- ── Card : Approval — 통합 결재. BOM · Input · Item 의 열린 변경을 한 요청(Update Request)으로 (js/composition_pop_appr.js) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_appr">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">local_library</i>Approval</div>
+				</div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One approval request covers one CBOM (MFG BOM) — pick it in BOM Workspace with Start Update; until then every card is view only. Its CBOM revision, Input, Item, Technical Assessment, CT / TS and Monomer changes go together, one request at a time. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed. Changed plant items are then sent to the Master tab for review. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
+					<div class="fLine vCenter mr10" id="apBar"></div>
+				</div>
+				<div class="font13 mt10 ml10" id="apNote"></div>
+				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:30%;"><col style="width:140px;"><col style="width:130px;"></colgroup>
+						<thead><tr><th class="al">Approval Type</th><th class="al">Name</th><th class="ac">Date</th><th class="ac">Status</th></tr></thead>
+						<tbody id="apLine"></tbody>
+					</table>
+				</div>
+			</section>
+
+			<!-- ── Card : Version History (참조 v265 그림 23) — 객체별 버전 계보, 승인된 Update Request 가 쌓임 (js/composition_pop_ref.js) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_hist">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">history</i>Version History</div>
+				</div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Composition Revisions <i class="material-icons helpTooltip" data-tip="Grouped by CBOM — one row per approved Update Request of that CBOM, with the card changes approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is on top of its CBOM. History is append-only; the previous Rev of the CBOM becomes Superseded.">help</i></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
+						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
+						<tbody id="refVhTbody"></tbody>
+					</table>
+				</div>
+			</section>
+
+			</div>
+
+			<div id="cmpTabMaster">
+
+			<!-- ── Master Item Composition — Plant Item 승인 알림 → 검토 → Master Update(이전 버전 값이 기본) → Master Approval (js/composition_pop_master.js) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_master">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">workspaces</i>Master Item Composition</div>
+				</div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Plant Item Changes <i class="material-icons helpTooltip" data-tip="Approved plant Item Composition changes are sent here for Master review. Update the Master and approve it, or mark the change No Impact.">help</i></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:8%;"><col style="width:auto;"><col style="width:22%;"><col style="width:16%;"><col style="width:120px;"><col style="width:220px;"></colgroup>
+						<thead><tr><th class="al">Plant</th><th class="al">Applicable CBOM</th><th class="al">Item Composition</th><th class="al">Approved In</th><th class="ac">Approved</th><th class="al">Review</th></tr></thead>
+						<tbody id="msNtfBody"></tbody>
+					</table>
+				</div>
+
+				<!-- 아래 세 구역 = 옛 Master Item Composition 모달 내용 그대로 (hoo 2026-12-15) — 수정은 Governed Final 칸 -->
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Version History <i class="material-icons helpTooltip" data-tip="The Master ID stays the same. Each Master version keeps the plant item versions it was derived from. A new version is created only by an approved Master request.">help</i></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:9%;"><col style="width:16%;"><col style="width:13%;"><col style="width:auto;"><col style="width:11%;"><col style="width:14%;"></colgroup>
+						<thead><tr><th class="al">Version</th><th class="ac">Status</th><th class="ac">Effective Date</th><th class="al">Derived From Plant Item Versions</th><th class="ac">Previous</th><th class="al">Update Request</th></tr></thead>
+						<tbody id="msVer"></tbody>
+					</table>
+				</div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Worst-case Derivation <i class="material-icons helpTooltip" data-tip="Worst-case Upper = the largest Upper of each substance across the applied Active plant items — the total can exceed 100%. Normalized Conc = 100 × Worst-case Upper / Σ Worst-case Upper. Default path: Final Upper = Worst-case Upper, Final Conc = Normalized Conc. In an Update the Master owner reviews and sets the Governed Final — any other value needs a Basis and a Basis Reference. Master has no composition Source; Master Lower is not derived.">help</i></div>
+					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="msView"></div><div class="fLine vCenter" id="msBar"></div></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle xScroll mg10">
+					<table id="msMx"><thead></thead><tbody></tbody></table>
+				</div>
+
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Update Impact <i class="material-icons helpTooltip" data-tip="The Master recalculated from the approved plant items, compared with the current Master version. Changed → review the Governed Final; the edit opens the next Master version. No change → the current version is kept.">help</i></div>
+					<div class="fLine vCenter mr10" id="msImpSt"></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<thead><tr><th class="al">Substance / CAS</th><th class="ar nowrap">Current Upper</th><th class="ar nowrap">Recalculated Upper</th><th class="ar nowrap">Current Conc</th><th class="ar nowrap">Recalculated Conc</th><th class="al">From</th><th class="ac nowrap">Material Change?</th><th class="al">Version Action</th></tr></thead>
+						<tbody id="msImp"></tbody>
+					</table>
+				</div>
+			</section>
+
 			<!-- ── Card : Properties (참조 v265 pane-PROP · 가이드 26~28장) — js/composition_pop_prop.js. Compliance Item 소유(조성 버전마다가 아님) ── -->
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_prop">
 				<div class="cardTit2 type2">
@@ -423,41 +538,43 @@
 				</div>
 			</section>
 
-			<!-- ── Card : Approval — 통합 결재. BOM · Input · Item 의 열린 변경을 한 요청(Update Request)으로 (js/composition_pop_appr.js) ── -->
-			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_appr">
+						<!-- ── Master Approval — Master 요청 하나(Master Item Composition · Properties · 검토한 Plant 변경). Plant 결재와 따로 (js/composition_pop_master.js) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_mappr">
 				<div class="cardTit2 type2">
 					<div><i class="material-symbols-outlined left">local_library</i>Approval</div>
 				</div>
 
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One approval request covers one CBOM (MFG BOM) — pick it in BOM Workspace with Start Update; until then every card is view only. Its CBOM revision, Input, Item, Technical Assessment, CT / TS, Master, Monomer and Properties changes go together, one request at a time. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed → Properties committed. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
-					<div class="fLine vCenter mr10" id="apBar"></div>
+					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One Master request at a time — it opens with the first change in Master Item Composition or Properties. Master Item Composition and Properties changes, and the plant item changes reviewed with them, are approved together and share one version number. Separate from the plant (CBOM) approval.">help</i> <span id="msApSt"></span></div>
+					<div class="fLine vCenter mr10" id="msApBar"></div>
 				</div>
-				<div class="font13 mt10 ml10" id="apNote"></div>
+				<div class="font13 mt10 ml10" id="msApNote"></div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table>
 						<colgroup><col style="width:auto;"><col style="width:30%;"><col style="width:140px;"><col style="width:130px;"></colgroup>
 						<thead><tr><th class="al">Approval Type</th><th class="al">Name</th><th class="ac">Date</th><th class="ac">Status</th></tr></thead>
-						<tbody id="apLine"></tbody>
+						<tbody id="msApLine"></tbody>
 					</table>
 				</div>
 			</section>
 
-			<!-- ── Card : Version History (참조 v265 그림 23) — 객체별 버전 계보, 승인된 Update Request 가 쌓임 (js/composition_pop_ref.js) ── -->
-			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_hist">
+						<!-- ── Master Version History — Master 요청마다 한 줄 (js/composition_pop_master.js) ── -->
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_mhist">
 				<div class="cardTit2 type2">
 					<div><i class="material-symbols-outlined left">history</i>Version History</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Composition Revisions <i class="material-icons helpTooltip" data-tip="Grouped by CBOM — one row per approved Update Request of that CBOM, with the card changes approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is on top of its CBOM. History is append-only; the previous Rev of the CBOM becomes Superseded.">help</i></div>
+					<div class="cardSubTit">Master Revisions <i class="material-icons helpTooltip" data-tip="One row per approved Master request, with the changes approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is on top. History is append-only.">help</i></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
 						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
-						<tbody id="refVhTbody"></tbody>
+						<tbody id="msVhTbody"></tbody>
 					</table>
 				</div>
 			</section>
+
+			</div>
 
 		</article>
 	</div>
@@ -609,44 +726,6 @@
 		</div>
 	</article>
 
-	<!-- Master Item Composition — 버전 이력 · Worst-case 도출 · Update Impact (수정 요청 16C · 16D) -->
-	<article id="itMdModal" class="modal" style="width:1400px;max-width:96%;">
-		<div class="modal-header mochaBg">
-			<h5 class="fLine vCenter">Master Item Composition<span class="ml5">·</span><span class="ml5" id="itMdTit"></span></h5>
-			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
-		</div>
-		<div class="modal-content hScroll mFit">
-			<div class="cardSubTitArea">
-				<div class="cardSubTit">Version History <i class="material-icons helpTooltip" data-tip="The Master ID stays the same. A new version is created only when the recalculated result really changes (substances, worst-case Upper, normalized Conc or the context that gives the worst case); otherwise the current version is kept. Each version keeps the plant item versions it was derived from.">help</i></div>
-			</div>
-			<div class="fixedTable hBorderTable vMiddle mt10">
-				<table>
-					<colgroup><col style="width:9%;"><col style="width:16%;"><col style="width:13%;"><col style="width:auto;"><col style="width:11%;"><col style="width:14%;"></colgroup>
-					<thead><tr><th class="al">Version</th><th class="ac">Status</th><th class="ac">Effective Date</th><th class="al">Derived From Plant Item Versions</th><th class="ac">Previous</th><th class="al">Update Request</th></tr></thead>
-					<tbody id="itMdVer"></tbody>
-				</table>
-			</div>
-			<div class="cardSubTitArea mt30">
-				<div class="cardSubTit">Worst-case Derivation <i class="material-icons helpTooltip" data-tip="Worst-case Upper = the largest Upper of each substance across the applied Active plant items — the total can exceed 100%. Normalized Conc = 100 × Worst-case Upper / Σ Worst-case Upper, so the Conc total is always 100%. Default path: Final Upper = Worst-case Upper, Final Conc = Normalized Conc. Master has no composition Source; Master Lower is not derived.">help</i></div>
-				<div class="fLine vCenter mr10" id="itMdView"></div>
-			</div>
-			<div class="fixedTable hBorderTable vMiddle xScroll mt10">
-				<table id="itMdTrace"><thead></thead><tbody></tbody></table>
-			</div>
-			<div id="itMdImpWrap">
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Update Impact <i class="material-icons helpTooltip" data-tip="The Master recalculated with the open plant Update(s), compared with the current version. No change → the Master version is kept and only the plant item is committed. Changed → the new Master version is committed in the same Update Request.">help</i></div>
-					<div class="fLine vCenter mr10" id="itMdImpSt"></div>
-				</div>
-				<div class="fixedTable hBorderTable vMiddle mt10">
-					<table>
-						<thead><tr><th class="al">Substance / CAS</th><th class="ar nowrap">Current Upper</th><th class="ar nowrap">Recalculated Upper</th><th class="ar nowrap">Current Conc</th><th class="ar nowrap">Recalculated Conc</th><th class="al">From</th><th class="ac nowrap">Material Change?</th><th class="al">Version Action</th></tr></thead>
-						<tbody id="itMdImp"></tbody>
-					</table>
-				</div>
-			</div>
-		</div>
-	</article>
 
 	<!-- Properties — New Measured Value (참조 propSupModal) -->
 	<article id="prSupModal" class="modal" style="width:720px;max-width:94%;">

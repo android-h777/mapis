@@ -4,7 +4,7 @@
 //   Card B ITEM_STUDY_ENDPOINT — 기록형: 필요할 때 추가
 //   Key ★ = 적용값 — MEASURED > CALCULATED > ESTIMATED 순으로 자동, 직접 지정도 가능
 //   새 측정값 = 기존 값은 SUPERSEDED 로 이력에 남고 새 값이 ACTIVE. 다른 CI 에서 복사 = 그 시점 스냅샷 + 출처(라이브 연결 아님)
-//   고치면 CI 단위 Update 초안(PR.upd) → 통합 Approval 카드(prApItems) 승인 때 확정
+//   고치면 CI 단위 Update 초안(PR.upd) → Master 탭 Approval(msApItems ← prApItems) 승인 때 확정 — Plant(CBOM) 결재와 따로 (hoo 2026-12-15)
 
 var PR_STD = ['PHYSICAL_STATE', 'FLASH_POINT', 'BOILING_POINT', 'MELTING_POINT', 'DENSITY', 'PH', 'VISCOSITY', 'SOLUBILITY', 'VAPOR_PRESSURE', 'LOG_KOW'];
 var PR_BASIS = ['MEASURED', 'CALCULATED', 'ESTIMATED'];
@@ -31,7 +31,7 @@ var PR = {
       {id:'S-2', domain:'ECO_TOX', endpoint:'Acute Fish Toxicity', effect:'LC50', value:'>100 mg/L', guide:'OECD 203', reliab:'Klimisch 2', batch:'B2401', date:'2026-07-05', ref:'DMS-2026-119'}
     ],
     copy: null,          // 스냅샷 복사 출처 {ci, name, ver, by, at}
-    ver: 'v3'            // CI 물성 버전 — 승인 때 +1
+    ver: 'v2'            // CI 물성 버전 = 마지막으로 승인된 Master 요청 Rev (Master 탭, hoo 2026-12-15)
   },
   upd: null,
   seq: 100
@@ -44,10 +44,10 @@ var PR_SRC = {
 };
 function prEff(){ return PR.upd || PR.cur; }
 function prEdit(){ if(!PR.upd) PR.upd = JSON.parse(JSON.stringify(PR.cur)); return PR.upd; }
-function prLocked(){ return apLocked() || !cmpReq(); }   // Properties 도 고른 CBOM 요청에 같이 — 고르기 전 = 보기 모드
+function prLocked(){ return msLocked(); }   // Properties 는 Master 요청에 같이 — 늘 고칠 수 있고 결재 중에만 잠김 (hoo 2026-12-15)
 function prEsc(t){ return $('<div>').text(String(t == null ? '' : t)).html().replace(/"/g, '&quot;'); }
 function prToday(){ return bwNow().slice(0, 10); }
-function prDone(){ if(PR.upd && JSON.stringify(PR.upd) === JSON.stringify(PR.cur)) PR.upd = null; apDirty(); bwRender(); }
+function prDone(){ if(PR.upd && JSON.stringify(PR.upd) === JSON.stringify(PR.cur)) PR.upd = null; msTouch(); }
 function prCurRow(id){ return PR.cur.props.find(function(r){ return r.id === id; }); }
 function prCurStudy(id){ return PR.cur.studies.find(function(s){ return s.id === id; }); }
 
@@ -152,14 +152,14 @@ function prDiff(){
   return {p:p, s:s};
 }
 function prChanged(){ return !!PR.upd; }
-function prCommit(){ var n = parseInt(PR.cur.ver.replace(/\D/g, ''), 10) + 1; PR.cur = PR.upd; PR.cur.ver = 'v'+n; PR.upd = null; }
+function prCommit(){ PR.cur = PR.upd; PR.cur.ver = msVer(); PR.upd = null; }
 function prApItems(){
   if(!PR.upd) return [];
   var d = prDiff(), parts = [];
   if(d.p) parts.push(d.p+' propert'+(d.p > 1 ? 'ies' : 'y')+' changed');
   if(d.s) parts.push(d.s+' study endpoint'+(d.s > 1 ? 's' : ''));
   if(PR.upd.copy && (!PR.cur.copy || PR.upd.copy.at !== PR.cur.copy.at)) parts.push('snapshot from '+PR.upd.copy.ci);
-  return [{card:'pjContCard_prop', cardLbl:'Properties', target:'Compliance Item '+PR_CI+' · '+PR.cur.ver+' → v'+(parseInt(PR.cur.ver.replace(/\D/g, ''), 10) + 1), change:parts.join(' · ') || 'no changes yet',
+  return [{card:'pjContCard_prop', cardLbl:'Properties', target:'Compliance Item '+PR_CI+' · '+PR.cur.ver+' → '+msVer(), change:parts.join(' · ') || 'no changes yet',
            issues:prMissing(PR.upd).map(function(t){ return 'Required property unresolved ('+t+')'; }), commit:prCommit, done:'Properties '+PR_CI+' committed'}];
 }
 

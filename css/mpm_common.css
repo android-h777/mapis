@@ -6326,12 +6326,12 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #refVhTbody tr.refGrp td { background: #f7f6f1; }   /* Version History — CBOM 묶음 머리 */
 #itMx .itSimCell, #itMx th.itSimHead { background-color: #f3f6fb; }
 #itMx tr.itTot td.itSimCell { background-color: #f3f6fb; }
-#pjContCard_4 .roundBox.bdGray, #itMdModal .roundBox.bdGray, #itAddModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
-#pjContCard_4 .roundBox.bdGreen, #itMdModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
-#itMdModal .roundBox.bdBlue { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
-#itMdModal .roundBox.bdOrange, #itAddModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
-#itMdModal .itGs { border-left: 1px solid #d9cfc2; }
-#itMdModal td.itMdMax { font-weight: 600; color: #000; background-color: #fdf7ef; }   /* Worst-case 를 준 맥락의 Upper */
+#pjContCard_4 .roundBox.bdGray, #pjContCard_master .roundBox.bdGray, #itAddModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+#pjContCard_4 .roundBox.bdGreen, #pjContCard_master .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
+#pjContCard_master .roundBox.bdBlue { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
+#pjContCard_master .roundBox.bdOrange, #itAddModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
+#pjContCard_master .itGs { border-left: 1px solid #d9cfc2; }
+#pjContCard_master td.itMdMax { font-weight: 600; color: #000; background-color: #fdf7ef; }   /* Worst-case 를 준 맥락의 Upper */
 #itAddPicked { display: flex; align-items: center; }
 /* ── Composition Monomer Composition ── */
 .mnSelRow { justify-content: flex-end; min-height: 30px; }
@@ -6367,8 +6367,8 @@ td.cmpColAnim, th.cmpColAnim { transition: padding .28s ease, opacity .28s ease;
 #bwIngModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #bwIngModal .roundBox.bdBlue  { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 #bwIngModal .roundBox.bdRed   { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }
-#refVhTbody .refChips { gap: 5px; flex-wrap: wrap; }
-#refVhTbody tr.refOld td, #itMdVer tr.refOld td { color: #8a7d6e; }
+#refVhTbody .refChips, #msVhTbody .refChips { gap: 5px; flex-wrap: wrap; }
+#refVhTbody tr.refOld td, #msVhTbody tr.refOld td, #msNtfBody tr.refOld td { color: #8a7d6e; }
 #pjContCard_hist .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
 /* ── Composition Properties ── */
 #prTbody .aniInput.prW110 { width: 110px; } #prTbody .aniInput.prW90 { width: 90px; } #prTbody .aniInput.prW80 { width: 80px; }
@@ -11540,3 +11540,26 @@ body.elnPopPage .fixed-action-btn .btn-floating.mochaBg:hover,body.elnPopPage .f
 .cmpPop table .hBtn.hSmall i, .rxtPop table .hBtn.hSmall i { font-size: 18px; }
 /* 맥락 표 Select 칸 = 비교 체크 칸 전체(행 클릭 = 작업 맥락과 구분) */
 #inLin .val { display: flex; align-items: center; }   /* Lineage 값 칸 — 칩만 있는 칸도 라벨과 세로 중앙 */
+/* Composition 상세 — Plant / Master 탭 줄 (S-NPI npdiTabMenu 양식, 머리 50 + 탭 줄 45) (hoo 2026-12-15) */
+.popup.cmpTabLayout aside.leftAside { top: 96px; height: calc(100vh - 95px); }
+.popup.cmpTabLayout .contArea { margin-top: 110px; }
+/* Plant 에서 Item 이 바뀌어 승인되면 Master 탭이 제자리에서 빛 고리로 숨 쉼 — 숫자 배지 없음, Master 탭을 열면 꺼짐 (hoo 2026-12-15) */
+.popup header .npdiTabMenu .tabs .tab a .cmpTabDot { display: none; position: absolute; right: 15px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #fff; }   /* 탭 폭은 그대로 — 옆 탭이 밀리지 않게 */
+.popup header .npdiTabMenu .tabs .tab a.active .cmpTabDot { background: #a47764; }
+.popup header .npdiTabMenu .tabs .tab a.cmpPing { position: relative; border-radius: 20px; animation: cmpPing 1.6s ease-out infinite; }
+.popup header .npdiTabMenu .tabs .tab a.cmpPing .cmpTabDot { display: inline-block; animation: cmpPingDot 1.6s ease-out infinite; }
+@keyframes cmpPing { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.75); } 70% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); } }
+/* 탭 줄 오른쪽 — Plant Update Request 대상 CBOM (고정, 카드마다 되풀이하지 않음) */
+.popup header .npdiTabMenu { position: relative; }
+.popup header .npdiTabMenu .cmpReqBar { position: absolute; top: 0; right: 20px; height: 45px; display: flex; align-items: center; gap: 10px; color: #fff; font-size: 13px; white-space: nowrap; }
+.popup header .npdiTabMenu .cmpReqBar .cmpReqLbl, .popup header .npdiTabMenu .cmpReqBar .cmpReqOff { color: rgba(255, 255, 255, 0.7); }
+.popup header .npdiTabMenu .cmpReqBar .cmpReqVer { padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, 0.35); line-height: 15px; }
+@keyframes cmpPingDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+/* Master 카드 Worst-case Derivation — Item 표와 같은 편집 칸 · 입력 크기 (옛 Master 모달 표, hoo 2026-12-15) */
+#msMx .itEditCell, #msMx th.itEditHead { background-color: #fdf7ef; }
+#msMx .inNumIn { width: 60px; margin-left: auto; }
+#msMx select.jsMsBasis { width: 110px; }
+#msMx .jsMsRef { width: 95px; }
+#msMx td.msName { width: 180px; min-width: 180px; }
+#msMx td .roundBox { padding: 0 10px; }   /* Governed Final Status 칩 — 13칸 표가 카드 안에 들어오게 */
+#msMx .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
