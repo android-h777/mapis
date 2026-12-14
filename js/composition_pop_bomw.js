@@ -418,35 +418,43 @@ function bwCancelRev(k, quiet){
   bwRender();
 }
 
-// ── + New CBOM 마법사 (수정 요청 3장 · ①⑦) — 1 Applicability → 2 Creation Basis → 3 Validate → 4 Create ──
-//   새 CBOM = 새 ID + v1 Draft (Revision 아님). 같은 정확한 Applicability Key 에 Active CBOM 이 있으면 막고 Start Update 로 안내
+// ── + New CBOM (수정 요청 3장 · ①⑦) — 한 화면 (hoo 2026-12-15: 4단계 마법사 → 하나로) ──
+//   새 CBOM = 새 ID + v1 Draft (Revision 아님). 어디에 적용할지만 고르면 됨:
+//   · 복사 대상 = 고른 맥락에 지금 적용되는 Active CBOM (없으면 MFG BOM) — 따로 고르지 않음
+//   · 같은 정확한 Applicability Key 의 CBOM 이 이미 있는 선택지는 처음부터 못 고름 (Validate 단계 대신)
 var BN = {};
-var BN_STEPS = ['Where does it apply?', 'What should it copy?', 'Validate', 'Create'];
 var BN_SCOPES = [
   ['PLANT_DEFAULT', 'Plant Default', 'Default composition of the plant'],
   ['MATERIAL_OVERRIDE', 'Material Override', 'Only this material (SKU) differs within the plant'],
   ['BOM_VARIANT_OVERRIDE', 'BOM Variant Override', 'Applies to one MFG BOM Variant only']
 ];
-var BN_BASIS = [
-  ['applicable', 'Applicable Active CBOM', 'Copy the CBOM that applies to this context today'],
-  ['other', 'Another Plant / CBOM', 'Copy an existing Active CBOM from any plant'],
-  ['mfg', 'Manufacturing BOM', 'Start from the MFG BOM quantities']
-];
+// 같은 정확한 Key(플랜트 + Scope + Material/Variant)의 CBOM — Active 든 열린 새 CBOM 이든 있으면 못 고름
+function bnTaken(plant, scope, skey){ return BW_CTX.find(function(c){ return c.plant === plant && c.scope === scope && c.skey === skey; }); }
+function bnFreeVars(plant){ return bwPlant(plant).vars.filter(function(v){ return !bnTaken(plant, 'BOM_VARIANT_OVERRIDE', v.vid); }); }
+function bnScopeFree(plant, scope){ return scope === 'BOM_VARIANT_OVERRIDE' ? bnFreeVars(plant).length > 0 : !bnTaken(plant, scope, scope === 'MATERIAL_OVERRIDE' ? bwPlant(plant).mat : undefined); }
+function bnPlantFree(plant){ return BN_SCOPES.some(function(s){ return bnScopeFree(plant, s[0]); }); }
+function bnTakenTip(c){ return c.cbom+' '+(c.noActive ? (BW_DRAFT[c.key] || {}).ver+' DRAFT' : c.ver)+' already covers this — '+(c.noActive || BW_DRAFT[c.key] ? 'edit its Working Draft' : 'change it with Start Update'); }
+// 막힌 선택이면 그 플랜트에서 고를 수 있는 첫 Scope · Variant 로
+function bnFix(){
+  if(!bnPlantFree(BN.plant)) BN.plant = (BW_PLANTS.find(function(x){ return bnPlantFree(x.key); }) || {key:BN.plant}).key;
+  if(!BN.scope || !bnScopeFree(BN.plant, BN.scope)) BN.scope = (BN_SCOPES.find(function(s){ return bnScopeFree(BN.plant, s[0]); }) || [null])[0];
+  var fv = bnFreeVars(BN.plant);
+  if(BN.scope === 'BOM_VARIANT_OVERRIDE' && !fv.some(function(v){ return v.vid === BN.vid; })) BN.vid = fv[0].vid;
+}
 function bnOpen(){
   if(cmpReq() || apLocked()) return;   // 요청은 한 번에 하나만 — 새 CBOM 이 곧 새 요청의 대상
-  BN = {step:1, scope:'PLANT_DEFAULT', plant:BW_TARGET || 'LV01', vid:'', basis:'applicable', src:''};
+  BN = {scope:'PLANT_DEFAULT', plant:BW_TARGET || 'LV01', vid:''};
   bnRender(); $('#bwNewModal').modal('open');
 }
 function bnPlant(){ return bwPlant(BN.plant); }
 function bnVar(){ var p = bnPlant(); return BN.scope === 'BOM_VARIANT_OVERRIDE' ? (p.vars.find(function(v){ return v.vid === BN.vid; }) || p.vars[0]) : p.vars[0]; }
 function bnSkey(){ return BN.scope === 'MATERIAL_OVERRIDE' ? bnPlant().mat : (BN.scope === 'BOM_VARIANT_OVERRIDE' ? bnVar().vid : undefined); }
 function bnScopeCtx(){ return {scope:BN.scope, skey:bnSkey()}; }
-// 같은 정확한 Key(플랜트 + Scope + Material/Variant)의 CBOM — Active 든 열린 새 CBOM 이든 있으면 충돌
-function bnConflict(){ var sk = bnSkey(); return BW_CTX.find(function(c){ return c.plant === BN.plant && c.scope === BN.scope && c.skey === sk; }); }
+// 복사 대상 — 고른 맥락에 지금 적용되는 Active CBOM, 없으면 MFG BOM 수량
 function bnSource(){
-  if(BN.basis === 'mfg') return {lbl:'MFG BOM '+bnVar().bom+' '+bnVar().pv};
-  var c = BN.basis === 'other' ? bwCtx(BN.src) : bwResolve(bnPlant(), bnVar());
-  return c ? {ctx:c, lbl:c.cbom+' '+c.ver} : null;
+  var c = bwResolve(bnPlant(), bnVar());
+  BN.basis = c ? 'applicable' : 'mfg';
+  return c ? {ctx:c, lbl:c.cbom+' '+c.ver} : {lbl:'MFG BOM '+bnVar().bom+' '+bnVar().pv};
 }
 function bnNextId(){
   var used = BW_CTX.filter(function(c){ return c.plant === BN.plant; }).map(function(c){ return parseInt(c.cbom.slice(-3), 10); });
@@ -456,94 +464,32 @@ function bnNextId(){
 function bnScopeTxt(){ return bwScopeTxt(bnScopeCtx()); }
 function bnRow(lbl, val){ return '<div class="row"><div class="col s4 ar pl0">'+lbl+'</div><div class="col s8 val">'+val+'</div></div>'; }
 function bnPick(k, on, lbl, desc, off){
-  return '<div class="cmpCard ccPick bnPick'+(on ? ' ing' : '')+(off ? ' bnOff' : '')+'" data-v="'+k+'"'+(off ? ' data-tip="'+off+'"' : '')+'>'
+  return '<div class="cmpCard ccPick bnPick'+(on ? ' ing' : '')+(off ? ' bnOff' : '')+'" data-v="'+k+'"'+(off ? ' data-tip="'+apEsc(off)+'"' : '')+'>'
        +   '<div class="cmpCardTop"><span class="cmpCardName">'+lbl+'</span><i class="material-icons ccPickOk">check_circle</i></div>'
        +   '<div class="ccPickDesc">'+desc+'</div></div>';
-}
-function bnSteps(){
-  return '<div class="cmpProg mb20">' + BN_STEPS.map(function(t, i){
-    var n = i + 1, done = n < BN.step, cur = n === BN.step;
-    return (i > 0 ? '<span class="ln'+(n <= BN.step ? ' done' : '')+'"></span>' : '')
-         + '<span class="st off'+(done ? ' done' : (cur ? ' ing cur' : ''))+'"><i class="material-icons">'+(done ? 'check_circle' : (cur ? 'play_circle_outline' : 'radio_button_unchecked'))+'</i>'+n+'. '+t+'</span>';
-  }).join('') + '</div>';
 }
 // 미리보기 — CI → 플랜트 → Applicability 칩 한 줄
 function bnTrail(){ return '<span class="roundBox bdGray">CI E14P60K</span><i class="material-icons bnArr">arrow_forward</i><span class="roundBox bdGray">'+BN.plant+'</span><i class="material-icons bnArr">arrow_forward</i>'+bwScopeChip(bnScopeCtx()); }
 function bnRender(){
-  var body = document.getElementById('bnBody'), animate = $('#bwNewModal').hasClass('open') && BN._shown !== BN.step;
-  var from = body.getBoundingClientRect().height;
-  BN._shown = BN.step;
-  var p = bnPlant(), h = bnSteps();
-  if(BN.step === 1){
-    var plantSel = '<select class="browser-default ccSel" id="bnPlant">'+BW_PLANTS.map(function(x){ return '<option value="'+x.key+'"'+(x.key === BN.plant ? ' selected' : '')+'>'+x.key+' · '+x.name+'</option>'; }).join('')+'</select>';
-    var key = BN.scope === 'MATERIAL_OVERRIDE' ? bnRow('Material', '<span class="fontM">'+p.mat+'</span>')
-            : BN.scope === 'BOM_VARIANT_OVERRIDE' ? bnRow('MFG BOM Variant', '<select class="browser-default ccSel" id="bnVar">'+p.vars.map(function(v){ return '<option value="'+v.vid+'"'+(v.vid === bnVar().vid ? ' selected' : '')+'>'+v.bom+' '+v.pv+'</option>'; }).join('')+'</select>')
-            : '';
-    h += '<div class="cmpGrid ccGrid bnGrid3">' + BN_SCOPES.map(function(s){ return bnPick(s[0], BN.scope === s[0], s[1], s[2]); }).join('') + '</div>'
-       + '<div class="inputArea mt20">' + bnRow('Plant', plantSel) + key
-       + bnRow('Applicability', '<div class="fLine vCenter bnTrail">'+bnTrail()+'</div>') + '</div>';
-  } else if(BN.step === 2){
-    var ap = bwResolve(p, bnVar());
-    var others = BW_CTX.filter(function(c){ return !c.noActive && (!ap || c.key !== ap.key); });
-    if(BN.basis === 'other' && !BN.src) BN.src = (others[0] || {}).key || '';
-    var src = bnSource();
-    h += '<div class="cmpGrid ccGrid bnGrid3">'
-       + bnPick('applicable', BN.basis === 'applicable', BN_BASIS[0][1], BN_BASIS[0][2], ap ? '' : 'No Active CBOM applies to this context')
-       + bnPick('other', BN.basis === 'other', BN_BASIS[1][1], BN_BASIS[1][2])
-       + bnPick('mfg', BN.basis === 'mfg', BN_BASIS[2][1], BN_BASIS[2][2]) + '</div>'
-       + '<div class="inputArea mt20">'
-       + (BN.basis === 'other' ? bnRow('Source CBOM', '<select class="browser-default ccSel" id="bnSrc">'+others.map(function(c){ return '<option value="'+c.key+'"'+(c.key === BN.src ? ' selected' : '')+'>'+c.plant+' · '+c.cbom+' '+c.ver+' · '+bwScopeTxt(c)+'</option>'; }).join('')+'</select>')
-                                : bnRow('Source', '<span class="fontM">'+(src ? src.lbl : '—')+'</span>'+(src && src.ctx ? bwScopeChip(src.ctx, 'ml10') : '')))
-       + bnRow('New CBOM', '<div class="fLine vCenter bnTrail">'+bnTrail()+'</div>')
-       + '</div>';
-  } else if(BN.step === 3){
-    var cf = bnConflict();
-    h += (cf
-         ? '<div class="bnVal bnBad"><i class="material-icons">block</i><div><div class="fontM">'+(cf.noActive ? 'A new CBOM draft' : 'An Active CBOM')+' already uses this exact Applicability Key</div><div class="font13 mt5">'+cf.cbom+(cf.noActive ? ' '+BW_DRAFT[cf.key].ver+' DRAFT' : ' '+cf.ver)+' · '+bwScopeTxt(cf)
-           // 상황에 맞는 다음 행동 — 새 CBOM 초안이 이미 있음 / 개정 초안이 이미 열려 있음 / 개정을 새로 만들면 됨
-           + (cf.noActive ? ' — edit that draft in the Working Draft column'
-              : BW_DRAFT[cf.key] ? ' — its revision '+BW_DRAFT[cf.key].ver+' is already open, edit it in the Working Draft column'
-              : ' — change it with Start Update instead of a new CBOM')+'</div></div></div>'
-         : '<div class="bnVal bnOk"><i class="material-icons">check_circle</i><div><div class="fontM">No conflict found</div><div class="font13 mt5">No Active CBOM uses this exact Applicability Key — a new CBOM can be created</div></div></div>')
-       + '<div class="inputArea mt20">'
-       + bnRow('Compliance Item', 'E14P60K') + bnRow('Plant', BN.plant)
-       + bnRow('Scope Type', BW_SCOPE_LBL[BN.scope])
-       + bnRow('Material / BOM Variant', BN.scope === 'MATERIAL_OVERRIDE' ? p.mat : (BN.scope === 'BOM_VARIANT_OVERRIDE' ? bnVar().bom+' '+bnVar().pv : '—'))
-       + '</div>';
-  } else {
-    var id = bnNextId();
-    h += '<div class="inputArea">'
-       + bnRow('CBOM ID', '<span class="fontM">'+id.code+'</span>')
-       + bnRow('Version · Status', 'v1<span class="roundBox bdBlue ml10">DRAFT</span>')
-       + bnRow('Applicability', '<div class="fLine vCenter bnTrail">'+bnTrail()+'</div>')
-       + bnRow('Creation Basis', bnSource().lbl)
-       + '</div>';
+  bnFix();
+  var p = bnPlant(), ok = !!BN.scope;
+  var plantSel = '<select class="browser-default ccSel" id="bnPlant">'+BW_PLANTS.map(function(x){ var f = bnPlantFree(x.key); return '<option value="'+x.key+'"'+(x.key === BN.plant ? ' selected' : '')+(f ? '' : ' disabled')+'>'+x.key+' · '+x.name+(f ? '' : ' — every scope already has a CBOM')+'</option>'; }).join('')+'</select>';
+  var key = BN.scope === 'MATERIAL_OVERRIDE' ? bnRow('Material', '<span class="fontM">'+p.mat+'</span>')
+          : BN.scope === 'BOM_VARIANT_OVERRIDE' ? bnRow('MFG BOM Variant', '<select class="browser-default ccSel" id="bnVar">'+p.vars.map(function(v){ var t = bnTaken(BN.plant, 'BOM_VARIANT_OVERRIDE', v.vid); return '<option value="'+v.vid+'"'+(v.vid === BN.vid ? ' selected' : '')+(t ? ' disabled' : '')+'>'+v.bom+' '+v.pv+(t ? ' — '+t.cbom+' already applies' : '')+'</option>'; }).join('')+'</select>')
+          : '';
+  var h = '<div class="cmpGrid ccGrid bnGrid3">' + BN_SCOPES.map(function(s){
+      var off = '';
+      if(!bnScopeFree(BN.plant, s[0])) off = s[0] === 'BOM_VARIANT_OVERRIDE' ? 'Every MFG BOM Variant of '+BN.plant+' already has its own CBOM' : bnTakenTip(bnTaken(BN.plant, s[0], s[0] === 'MATERIAL_OVERRIDE' ? p.mat : undefined));
+      return bnPick(s[0], BN.scope === s[0], s[1], s[2], off); }).join('') + '</div>'
+    + '<div class="inputArea mt20">' + bnRow('Plant', plantSel) + key;
+  if(ok){
+    var src = bnSource(), id = bnNextId();
+    h += bnRow('Applicability', '<div class="fLine vCenter bnTrail">'+bnTrail()+'</div>')
+       + bnRow('Copies From', '<div class="fLine vCenter"><span class="fontM">'+src.lbl+'</span>'+(src.ctx ? bwScopeChip(src.ctx, 'ml10') : '')+'</div>')
+       + bnRow('New CBOM', '<div class="fLine vCenter"><span class="fontM">'+id.code+' v1</span><span class="roundBox bdBlue ml10">DRAFT</span></div>');
   }
-  $('#bnBody').html(h).scrollTop(0);
-  if(animate){ bnMorph(body, from); $(body).children().not('.cmpProg').addClass('ccFadeIn'); }
-  bnFoot();
-}
-function bnFoot(){
-  var f = '';
-  if(BN.step > 1) f += '<a href="javascript:;" class="waves-effect hBtn hGrey jsBnBack"><i class="material-icons left">arrow_back</i><span class="label">Back</span></a>';
-  if(BN.step === 3 && bnConflict() && !bnConflict().noActive && !BW_DRAFT[bnConflict().key])
-    f += '<a href="javascript:;" class="waves-effect waves-light hBtn hGreen ml10 jsBnRev"><i class="material-icons left">add</i><span class="label">Start Update</span></a>';
-  if(BN.step < 4){
-    var off = (BN.step === 2 && !bnSource()) || (BN.step === 3 && !!bnConflict());
-    f += '<a href="javascript:;" class="waves-effect waves-light hBtn hViva ml10 jsBnNext'+(off ? ' disabled' : '')+'"><span class="label ml10 mr5">Next</span><i class="material-icons mr0">arrow_forward</i></a>';
-  } else f += '<a href="javascript:;" class="waves-effect waves-light hBtn hBlue ml10 jsBnCreate"><i class="material-icons left">add</i><span class="label">Create CBOM</span></a>';
-  $('#bnFoot').html(f);
-}
-var BN_MORPH_MS = 300;
-function bnMorph(body, from){   // 단계 사이 높이 — 지난 높이에서 이어서 (Start New 마법사 wzMorph 와 같은 모션)
-  clearTimeout(body._bnT);
-  $(body).css({transition:'none', height:''});
-  var to = body.getBoundingClientRect().height;
-  if(Math.abs(to - from) < 2){ $(body).removeClass('ccMorph'); return; }
-  $(body).addClass('ccMorph').css({transition:'none', height:from+'px'});
-  body.offsetHeight;
-  $(body).css({transition:'height '+BN_MORPH_MS+'ms cubic-bezier(.2,.8,.2,1)', height:to+'px'});
-  body._bnT = setTimeout(function(){ $(body).removeClass('ccMorph').css({transition:'', height:''}); }, BN_MORPH_MS + 20);
+  $('#bnBody').html(h + '</div>').scrollTop(0);
+  $('#bnFoot').html('<a href="javascript:;" class="waves-effect waves-light hBtn hBlue jsBnCreate'+(ok ? '' : ' disabled')+'"><i class="material-icons left">add</i><span class="label">Create CBOM</span></a>');
 }
 function bnCreate(){
   var id = bnNextId(), src = bnSource(), lines = {};
@@ -680,24 +626,10 @@ $(function(){
   $('#bwSelBody').on('change', '.jsBwCbom', function(){ BW_SEL.cb[$(this).data('ctx')] = this.checked; cmpAnimTable('#bwMx', bwRenderMx); });
   // + New CBOM 마법사
   $('#bwNewBtn').on('click', bnOpen);
-  $('#bnBody').on('click', '.bnPick:not(.bnOff)', function(){
-    var v = $(this).data('v');
-    if(BN.step === 1){ BN.scope = v; if(v === 'BOM_VARIANT_OVERRIDE' && !BN.vid) BN.vid = (bnPlant().vars[1] || bnPlant().vars[0]).vid; }
-    else BN.basis = v;
-    BN._shown = null; bnRender(); BN._shown = BN.step;
-  });
-  $('#bnBody').on('change', '#bnPlant', function(){ BN.plant = this.value; BN.vid = ''; if(BN.scope === 'BOM_VARIANT_OVERRIDE') BN.vid = (bnPlant().vars[1] || bnPlant().vars[0]).vid; bnRender(); });
+  $('#bnBody').on('click', '.bnPick:not(.bnOff)', function(){ BN.scope = $(this).data('v'); bnRender(); });
+  $('#bnBody').on('change', '#bnPlant', function(){ BN.plant = this.value; bnRender(); });
   $('#bnBody').on('change', '#bnVar', function(){ BN.vid = this.value; bnRender(); });
-  $('#bnBody').on('change', '#bnSrc', function(){ BN.src = this.value; bnRender(); });
-  $('#bnFoot').on('click', '.jsBnBack', function(){ BN.step--; bnRender(); });
-  $('#bnFoot').on('click', '.jsBnNext', function(){
-    if(BN.step === 1 && BN.basis === 'applicable' && !bwResolve(bnPlant(), bnVar())) BN.basis = 'mfg';
-    BN.step++; bnRender();
-  });
-  $('#bnFoot').on('click', '.jsBnCreate', bnCreate);
-  $('#bnFoot').on('click', '.jsBnRev', function(){   // 충돌 — 같은 Key 의 Active CBOM 을 Start Update 로
-    var k = bnConflict().key; $('#bwNewModal').modal('close'); bwStart(k);
-  });
+  $('#bnFoot').on('click', '.jsBnCreate:not(.disabled)', bnCreate);
   if(window.glassTrack){
     $('#bnBody').on('mousemove', '.bnPick', glassTrack);
     $('#bnBody').on('mouseleave', '.bnPick', function(){ if(typeof glassClear === 'function') glassClear(this); });
