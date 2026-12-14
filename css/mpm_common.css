@@ -6253,7 +6253,6 @@ select.browser-default {
 /* 표 열 너비 조절(js/composition_pop_colrsz.js) — 끄는 동안 커서 고정 · 글자 선택 막기, 좁힌 칸은 말줄임 */
 body.crsDragging, body.crsDragging * { cursor: col-resize !important; user-select: none; }
 table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFixed > tfoot > tr > td { overflow: hidden; text-overflow: ellipsis; }
-#inSelRow { justify-content: space-between; min-height: 30px; }
 #inSel .inTgt { display: inline-flex; align-items: center; height: 25px; padding: 0 15px 0 10px; font-weight: 600 !important; }   /* 편집 플랜트 칩 — 체크 + 플랜트, 옆 체크박스 줄 높이 */
 #inSel .inTgt i { font-size: 16px; margin-right: 5px; }
 #inSel .inSelDiv { width: 1px; height: 20px; background-color: #e0d7c8; margin-right: 20px; }   /* Display 한 줄 — 플랜트 | 상태 구분선 */
@@ -6299,7 +6298,8 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #itMx tr.itTot td { position: sticky; bottom: 0; background-color: #fff; z-index: 2; }
 #itMx tr.itTot td.itStick { z-index: 4; }
 #itMx tr.itTot td.itEditCell { background-color: #fdf7ef; }
-.itSelRow { justify-content: space-between; min-height: 30px; }
+.itSelInl { display: inline-flex; vertical-align: middle; }   /* 제목과 한 줄 — fLine(flex) 이 블록이라 줄이 내려가던 것 */
+.itSelInl label span { font-weight: 400; }   /* Contexts 제목 옆 Master 체크 — 제목 굵기 안 물려받게 */
 #itSel .inSelDiv { width: 1px; height: 20px; background-color: #e0d7c8; margin-right: 20px; }
 #itSel .inTgt { display: inline-flex; align-items: center; height: 25px; padding: 0 15px 0 10px; font-weight: 600 !important; }
 #itSel .inTgt i { font-size: 16px; margin-right: 5px; }
@@ -11539,3 +11539,4 @@ body.elnPopPage .fixed-action-btn .btn-floating.mochaBg:hover,body.elnPopPage .f
 .cmpPop table .hBtn.hSmall, .rxtPop table .hBtn.hSmall { height: 25px; line-height: 21px; font-size: 13px; }
 .cmpPop table .hBtn.hSmall i, .rxtPop table .hBtn.hSmall i { font-size: 18px; }
 /* 맥락 표 Select 칸 = 비교 체크 칸 전체(행 클릭 = 작업 맥락과 구분) */
+#inLin .val { display: flex; align-items: center; }   /* Lineage 값 칸 — 칩만 있는 칸도 라벨과 세로 중앙 */

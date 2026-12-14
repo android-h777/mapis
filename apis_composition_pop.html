@@ -265,12 +265,8 @@
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Input Composition <i class="material-icons helpTooltip" data-tip="Starting-material substances — pre-filled from the Composition BOM and each source material composition. Current = last approved · Simulation = what-if recalculation (not submitted) · Update = governed draft (submitted for approval). Behavior is initialized from the CBOM Ingredient Type: Blend → Remains 100%, Process Aid / Clean-up / Filter Aid → Excluded 0% (locked), Alt Ingredient / Recycle → not included. Reagent and Separates need Technology confirmation (the reaction role is only a suggestion).">help</i><span id="inHd"></span></div>
-					<div class="fLine vCenter mr10" id="inActBar"></div>
-				</div>
-				<!-- 상태 보이기(Current · Simulation · Update) 왼쪽 · 추가 버튼 오른쪽 한 줄 -->
-				<div class="fLine vCenter mt10 ml10 mr10" id="inSelRow">
-					<div class="fLine vCenter" id="inSel"></div>
-					<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="inExBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance Exception</span></a>
+					<!-- 버튼은 제목 줄 오른쪽 한 줄에 (hoo 2026-12-14 — 상태 체크가 없어져 줄을 따로 둘 필요 없음) -->
+					<div class="fLine vCenter mr10" id="inActBar"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="inExBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance Exception</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
 					<table id="inMx"><thead></thead><tbody></tbody></table>
@@ -345,7 +341,7 @@
 				<!-- Item Composition Contexts (수정 요청 16H) — Item 하나 = Plant + Active CBOM + Applicability. 행 = 작업 맥락(Input 과 같이 움직임), 체크 = 같이 비교 -->
 				<div id="itCtxSec">
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Item Composition Contexts <i class="material-icons helpTooltip" data-tip="One Plant Item Composition per Active CBOM — Plant + CBOM + Applicability. Check rows to view them side by side. While a CBOM is selected for update in BOM Workspace, its row is the one being edited (orange). Every applied Active plant item rolls up into the Master.">help</i></div>
+					<div class="cardSubTit">Item Composition Contexts <i class="material-icons helpTooltip" data-tip="One Plant Item Composition per Active CBOM — Plant + CBOM + Applicability. Check rows to view them side by side. While a CBOM is selected for update in BOM Workspace, its row is the one being edited (orange). Every applied Active plant item rolls up into the Master.">help</i><span class="vCenter ml20 itSelInl" id="itSel"></span></div>
 				</div>
 				<div id="itCtxWrap"><div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
@@ -358,12 +354,8 @@
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Item Composition <i class="material-icons helpTooltip" data-tip="Final technical product composition of one context. Current = committed snapshot. Simulated = calculated live from this context’s Input &amp; Reaction Products (Remains + residual reactants + retained Reaction Products, Removed / Excluded taken out), identical substances combined and normalized to the retained final mass. Update = governed draft — it exists only after Start Update (from Current, Simulated, another context or Manual). Master = worst-case Upper per substance across the applied Active plant items, Conc = 100 × Upper / Σ Upper. CT / TS are shared by all plant items and the Master.">help</i><span id="itHd"></span></div>
-					<div class="fLine vCenter mr10" id="itBar"></div>
-				</div>
-				<!-- 상태 보이기(Current · Simulated · Update) | Master 왼쪽 · Add Substance / Master Derivation 오른쪽 -->
-				<div class="fLine vCenter mt10 ml10 mr10 itSelRow">
-					<div class="fLine vCenter" id="itSel"></div>
-					<div class="fLine vCenter" id="itTool"></div>
+					<!-- 버튼은 제목 줄 오른쪽 한 줄에 · Master 체크는 Contexts 제목 옆으로 (hoo 2026-12-14) -->
+					<div class="fLine vCenter mr10" id="itBar"><div class="fLine vCenter" id="itTool"></div></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
 					<table id="itMx"><thead></thead><tbody></tbody></table>

@@ -69,7 +69,7 @@ function mnStart(basis){
   MN.upd = basis === 'manual' ? [] : MN.subs.map(function(s){ return {sid:s.sid, name:s.name, cas:s.cas, ct:s.ct, p:basis === 'cur' ? s.pCur : mnSim(s.cas, 0), m:basis === 'cur' ? s.mCur : mnSim(s.cas, 1)}; });
   MN.updBasis = {cur:'Copy Current', sim:'Copy Simulated'+(src ? ' · '+src.id : ''), manual:'Manual'}[basis];
   MN.updSrc = basis === 'sim' && src ? {key:src.key, draft:src.draft, id:src.id} : null;
-  tlToast({html:'Monomer Composition v'+(MN.ver + 1)+' Draft started — '+MN.updBasis, type:'ok'});
+  tlToast({html:'Monomer Composition '+cmpVer()+' Draft started — '+MN.updBasis, type:'ok'});
   apDirty(); bwRender();
 }
 // 수정 모드 = Monomer Update 도 자동으로 열림(이전 버전 값 그대로, 사용자는 고치기만) · 수정 모드가 끝나면 정리 (hoo 2026-12-14)
@@ -110,7 +110,7 @@ function mnDiff(){
 function mnCommit(){
   var src = mnSrcSel();
   MN.subs = MN.upd.map(function(u){ return {sid:u.sid, name:u.name, cas:u.cas, ct:u.ct, pCur:+u.p || 0, mCur:+u.m || 0}; });
-  MN.ver++; MN.curSrc = src ? src.id : MN.curSrc;
+  MN.ver = cmpVerN(); MN.curSrc = src ? src.id : MN.curSrc;
   MN.upd = null; MN.updBasis = ''; MN.updSrc = null;
 }
 function mnApItems(){
@@ -118,8 +118,8 @@ function mnApItems(){
   if(!MN.upd || (MN.ver ? !mnDiff() : !MN.upd.length)) return [];   // 자동으로 열린 Update 는 고쳤을 때만
   var n = mnDiff();
   return [{card:'pjContCard_5', cardLbl:'Monomer Composition', target:'Monomer Composition / Polymer Breakdown',
-           change:(MN.ver ? 'v'+MN.ver+' → v'+(MN.ver + 1)+' · '+(n ? n+' substance'+(n > 1 ? 's' : '')+' changed' : 'no changes yet') : 'New v1 · '+MN.upd.length+' substance'+(MN.upd.length === 1 ? '' : 's')),
-           issues:mnCheck(), commit:mnCommit, done:'Monomer Composition v'+(MN.ver + 1)+' committed'}];
+           change:(MN.ver ? 'v'+MN.ver+' → '+cmpVer()+' · '+(n ? n+' substance'+(n > 1 ? 's' : '')+' changed' : 'no changes yet') : 'New v1 · '+MN.upd.length+' substance'+(MN.upd.length === 1 ? '' : 's')),
+           issues:mnCheck(), commit:mnCommit, done:'Monomer Composition '+cmpVer()+' committed'}];
 }
 
 // ── 그리기 ──
@@ -137,7 +137,7 @@ function mnRenderCtx(){
             + (has ? '' : '<span class="roundBox bdGray ml10" data-tip="No simulation result has been received for this CBOM version — the calculation rule is TBD with the client">No simulation result</span>')+'</div>';
   $('#mnCtx').html('<div class="row"><div class="col s2 ar pl0">Simulation Source CBOM <i class="material-icons helpTooltip" data-tip="The governed CBOM version the Simulated columns are based on — Active or Working Draft. While a CBOM is selected for update, only that CBOM can be chosen.">help</i></div><div class="col s4 val">'+sel+'</div>'
     + '<div class="col s2 ar pl0">Current Source</div><div class="col s4 val">'+(MN.ver ? MN.curSrc || '—' : '—')+'</div></div>');
-  $('#mnHd').html((MN.ver && !MN.upd ? '<span class="roundBox bdGreen">Current v'+MN.ver+'</span>' : '') + (MN.upd ? '<span class="roundBox bdBlue">v'+(MN.ver + 1)+' DRAFT</span>' : ''));
+  $('#mnHd').html((MN.ver && !MN.upd ? '<span class="roundBox bdGreen">Current v'+MN.ver+'</span>' : '') + (MN.upd ? '<span class="roundBox bdBlue">'+cmpVer()+' DRAFT</span>' : ''));
 }
 function mnRenderBar(){
   // 버튼은 Add Substance 만 — Update 는 수정 모드에서 자동으로 열림 (hoo 2026-12-14)

@@ -203,7 +203,7 @@ function inBasisTxt(k){
 function inBlocked(k){ return !!cmpReqBlk(k); }
 function inCreate(k){
   var c = bwCtx(k); if(IN.draft[k] || inBlocked(k) || inLocked()) return;
-  IN.draft[k] = {ver:'v'+((IN.ver[k] || 0) + 1)};
+  IN.draft[k] = {ver:cmpVer(k)};
   BW_TARGET = c.plant; IN.states.upd = true; inDirty();
   tlToast({html:inId(c)+' '+IN.draft[k].ver+' Draft created'+(bwRev(k) ? ' — follows '+inSource(k, 'upd').cbom+' '+inSource(k, 'upd').ver+' DRAFT' : ' — edit Behavior · Residual in the Update columns'), type:'ok'});
   bwRender();
@@ -221,7 +221,7 @@ function inDiscard(k, quiet){
 function inAuto(){
   var r = cmpReq();
   Object.keys(IN.draft).forEach(function(k){ if(k !== r && !IN.draft[k].isNew) inDiscard(k, true); });
-  if(r && !apLocked() && bwCtx(r) && IN.ver[r] && !IN.draft[r]) IN.draft[r] = {ver:'v'+(IN.ver[r] + 1)};
+  if(r && !apLocked() && bwCtx(r) && IN.ver[r] && !IN.draft[r]) IN.draft[r] = {ver:cmpVer(r)};
   BW_CTX.forEach(function(c){ if(bwRev(c.key)) IN.sim[c.key] = true; else delete IN.sim[c.key]; });
 }
 // 새 CBOM 초안 ↔ Input v1 초안을 맞춤 — 새 CBOM 이 생기면 Input v1 도 같이, 새 CBOM 이 취소되면 같이 없어짐 (수정 요청 9장)
@@ -269,8 +269,8 @@ function inRenderCtx(){
     var k = c.key, on = !!IN.editMode && k === IN.wk, bd = bwRev(k) && BW_DRAFT[k], d = IN.draft[k], nr = inNotReady(k).length, p = bwPlant(c.plant);
     var sel = on ? '<span class="roundBox bdOrange inTgt" data-tip="Update Request target — edited here; check other rows to compare"><i class="material-symbols-outlined">check</i></span>'
                  : '<label class="chkCenter" data-tip="Compare side by side"><input type="checkbox" class="filled-in jsInShow" data-k="'+k+'"'+(IN.show[k] ? ' checked' : '')+'/><span></span></label>';
-    var cbom = c.noActive ? (bd.code || c.cbom)+'<span class="roundBox bdGray ml10">'+bd.ver+' DRAFT</span>'
-                          : c.cbom+' '+c.ver+(bd ? '<span class="roundBox bdGray ml10" data-tip="Working revision exists">'+bd.ver+' DRAFT</span>' : '');
+    var cbom = c.noActive ? (bd.code || c.cbom)+'<span class="roundBox bdBlue ml10">'+bd.ver+' DRAFT</span>'
+                          : c.cbom+' '+c.ver+(bd ? '<span class="roundBox bdBlue ml10" data-tip="Working revision exists">'+bd.ver+' DRAFT</span>' : '');
     var appl = bwScopeChip(c) + (!c.noActive && !bwUsed(c) ? '<span class="roundBox bdGray ml5" data-tip="Active, but not applied to Mat '+p.mat+' — a more specific Override covers every MFG BOM Variant (see CBOM Coverage)">Not applied</span>' : '');
     var inp = inId(c)+(IN.ver[k] ? ' v'+IN.ver[k] : '')+(d ? '<span class="roundBox bdBlue ml10">'+d.ver+' DRAFT</span>' : '');
     var st = [];
@@ -295,7 +295,6 @@ function inRenderHead(){
     + (d ? '<span class="roundBox bdBlue ml5">'+d.ver+' DRAFT</span>' : '')
     + (nr ? '<span class="roundBox bdRed ml5" data-tip="Total and completeness are provisional until every ingredient can be exploded — the Update Request cannot be submitted">NOT READY · '+nr+' Source Issue'+(nr > 1 ? 's' : '')+'</span>' : ''));
   // 버튼 없음 — 수정 모드면 Update 가 자동으로 열리고, 원본 CBOM 수량이 바뀌면 Simulation 도 자동 (hoo 2026-12-14)
-  $('#inActBar').html('');
 }
 
 // ── Basis / Lineage — 이 Input 이 어디서 왔나 (읽기 전용, 수정 요청 10장) ──
@@ -304,7 +303,7 @@ function inRenderLin(){
   var f = [['Input Composition', inId(c)+' '+(d ? d.ver+'<span class="roundBox bdBlue ml10">DRAFT</span>' : 'v'+IN.ver[k]+'<span class="roundBox bdGreen ml10">ACTIVE</span>')],
            ['Plant', c.plant+' · '+p.name],
            ['Source CBOM', src.cbom],
-           ['CBOM Version', src.ver+(src.draft ? '<span class="roundBox bdGray ml10">DRAFT</span>' : '')],
+           ['CBOM Version', src.ver+(src.draft ? '<span class="roundBox bdBlue ml10">DRAFT</span>' : '')],
            ['Composition Variant', bwScopeChip(c)],
            ['Creation Basis', inBasisTxt(k)]];
   var h = '';
@@ -313,13 +312,7 @@ function inRenderLin(){
 }
 
 // ── 상태 보이기 — Current / Simulation / Update (만들어진 상태만 — 없는 건 위 버튼으로 만듦) ──
-function inRenderSel(){
-  var k = IN.wk;
-  function cb(s, lbl, has){
-    return has ? '<label class="mr20"><input type="checkbox" class="filled-in jsInState" data-s="'+s+'"'+(IN.states[s] ? ' checked' : '')+'/><span>'+lbl+'</span></label>' : '';
-  }
-  $('#inSel').html('');   // 상태 체크 없음 — Current · Update 는 늘, Simulation 은 원본 CBOM 수량이 바뀌었을 때 자동 (hoo 2026-12-14)
-}
+function inRenderSel(){}   // 상태 체크 없음 — Current · Update 는 늘, Simulation 은 원본 CBOM 수량이 바뀌었을 때 자동 (hoo 2026-12-14)
 
 // ── 넓은 표 — 맥락(작업 맥락 + 비교) × 상태 ──
 var IN_NR = {CI:['CI MISSING', 'No Compliance Item is linked — this ingredient cannot be exploded to substance level'],
@@ -358,7 +351,7 @@ function inRenderMx(){
   var stHead = {
     cur:function(g){ return 'Current<span class="roundBox bdGreen ml10">v'+IN.ver[g.k]+' ACTIVE</span>'; },
     sim:function(){ return 'Simulation<span class="roundBox bdBlue ml10" data-tip="Recalculated from the latest source — read-only, not submitted for approval">WHAT-IF</span>'; },
-    upd:function(g){ return 'Update<span class="roundBox bdGray ml10">'+IN.draft[g.k].ver+' DRAFT</span>'+cmpEditChip(lock); }
+    upd:function(g){ return 'Update<span class="roundBox bdBlue ml10">'+IN.draft[g.k].ver+' DRAFT</span>'+cmpEditChip(lock); }
   };
   var stCls = {cur:'', sim:' inSimHead', upd:' inEditHead'}, tdCls = {cur:' inCur', sim:' inSimCell', upd:' inEditCell'};
   var h1 = '<tr><th class="al nowrap" rowspan="3">Ingredient</th><th class="al nowrap" rowspan="3">Substance / CAS / EC</th><th class="al nowrap" rowspan="3">CT</th>'
@@ -886,7 +879,7 @@ function inRender(){
   var rows = inRxRows();
   inRenderAr(rows); inRenderRp(rows); inRenderDerived();
   var ex = !inLocked() && !!IN.draft[IN.wk];
-  $('#inExBtn').toggle(ex); $('#inSelRow').toggle(ex);   // 상태 체크가 없어져 이 줄엔 Add Substance Exception 만 — 없으면 줄째 숨김
+  $('#inExBtn').toggle(ex);
   if($('#inRxModal').is(':visible')) inRenderRx();
   if(typeof itRender === 'function') itRender();
   if(typeof mnRender === 'function') mnRender();

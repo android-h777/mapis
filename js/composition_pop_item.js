@@ -190,7 +190,7 @@ function itMdN(){ var a = itMasterCur().rows, b = itMasterUpd().rows, n = 0, all
   Object.keys(all).forEach(function(s){ if(!a[s] || !b[s] || itNum(a[s].upper) !== itNum(b[s].upper) || itNum(a[s].conc) !== itNum(b[s].conc) || a[s].from !== b[s].from) n++; }); return n; }
 function itMasterChanged(){ return itMasterSig(itMasterCur()) !== itMasterSig(itMasterUpd()); }
 // 후보가 서게 될 Plant Item 버전들 (초안이 있는 맥락은 다음 버전)
-function itVerSet(keys, upd){ var o = {}; keys.forEach(function(k){ o[k] = (IT.ver[k] || 0) + (upd && IT.upd[k] ? 1 : 0); }); return o; }
+function itVerSet(keys, upd){ var o = {}; keys.forEach(function(k){ o[k] = upd && IT.upd[k] ? cmpVerN(k) : (IT.ver[k] || 0); }); return o; }
 function itVerTxt(o){ return Object.keys(o).map(function(k){ return itId(k).replace('ITEM-', '')+' v'+o[k]; }).join(' · ') || '—'; }
 
 // ── Update 시작 · 버리기 (수정 요청 16E · 16F) ──
@@ -202,7 +202,7 @@ function itStart(basis, from){
   IT.basis[k] = {cur:'Copy Current', sim:'Copy Simulated', ex:'Copy Existing · '+(from ? itId(from).replace('ITEM-', '')+' v'+IT.ver[from] : ''), manual:'Manual'}[basis];
   if(!IT.direct) BW_TARGET = itC(k).plant;
   IT.states.upd = true;
-  tlToast({html:itId(k)+' v'+((IT.ver[k] || 0) + 1)+' Draft started — '+IT.basis[k]+(si && si.miss ? ' · '+itPl(si.miss, 'Input substance')+' without a decision left out' : ''), type:'ok'});
+  tlToast({html:itId(k)+' '+cmpVer(k)+' Draft started — '+IT.basis[k]+(si && si.miss ? ' · '+itPl(si.miss, 'Input substance')+' without a decision left out' : ''), type:'ok'});
   apDirty(); bwRender();
 }
 function itDiscard(){
@@ -275,7 +275,7 @@ function itOpen(){ return itAnyDraft() || itAttrChanged() || Object.keys(IT.ta).
 function itCommitCtx(k){
   var d = IT.upd[k]; if(!d) return;
   var nc = {}; Object.keys(d).forEach(function(s){ var v = d[s], c = +v.conc || 0; if(c > 0) nc[s] = {src:(v.src || []).slice(), conc:itR(c), upper:itR(v.upper == null || v.upper === '' ? c : +v.upper)}; });
-  IT.cur[k] = nc; IT.ver[k] = (IT.ver[k] || 0) + 1;
+  IT.cur[k] = nc; IT.ver[k] = cmpVerN(k);
   if(!IT.direct) IT.simAt[k] = itSim(k);
   delete IT.upd[k]; delete IT.basis[k];
 }
@@ -295,8 +295,8 @@ function itApItems(){
   itKeys().forEach(function(k){
     if(IT.upd[k] && (!IT.ver[k] || itDiff(k))){   // 자동으로 열린 Update 는 고쳤을 때만
       var v = IT.ver[k] || 0, n = itDiff(k), cnt = Object.keys(IT.upd[k]).filter(function(s){ return +IT.upd[k][s].conc > 0; }).length;
-      out.push({key:k, card:card, cardLbl:lbl, target:itTgt(k), change:v ? 'v'+v+' → v'+(v + 1)+' · '+(n ? itPl(n, 'substance')+' changed' : 'no changes yet') : 'New v1 · '+itPl(cnt, 'substance'),
-                issues:itCheck(k), commit:function(){ itCommitCtx(k); }, done:itId(k)+' v'+(v + 1)+' committed'});
+      out.push({key:k, card:card, cardLbl:lbl, target:itTgt(k), change:v ? 'v'+v+' → '+cmpVer(k)+' · '+(n ? itPl(n, 'substance')+' changed' : 'no changes yet') : 'New v1 · '+itPl(cnt, 'substance'),
+                issues:itCheck(k), commit:function(){ itCommitCtx(k); }, done:itId(k)+' '+cmpVer(k)+' committed'});
     } else if(itNeed(k)){
       out.push({key:k, card:card, cardLbl:lbl, target:itTgt(k), change:'Item Composition v1 required',
                 issues:['The new CBOM '+bwDraftId(k)+' needs '+itId(k)+' v1 — Start Update'], commit:function(){}, done:itId(k)});
@@ -368,7 +368,7 @@ function itRenderTa(){
   function row(a, b){ return '<div class="row">'+a+(b || '<div class="col s6"></div>')+'</div>'; }
   function f(lbl, val){ return '<div class="col s2 ar pl0">'+lbl+'</div><div class="col s4 val">'+val+'</div>'; }
   // 어느 Item 에서 평가했나 — Item ID · 버전 · 상태 + 근거 Reaction Template (수정 요청 36장 lineage)
-  var stChip = IT.upd[k] ? '<span class="roundBox bdBlue ml10">v'+((IT.ver[k] || 0) + 1)+' Update</span>' : (IT.ver[k] ? '<span class="roundBox bdGreen ml10">v'+IT.ver[k]+' Current</span>' : '<span class="roundBox bdGray ml10">No Item yet</span>');
+  var stChip = IT.upd[k] ? '<span class="roundBox bdBlue ml10">'+cmpVer(k)+' Update</span>' : (IT.ver[k] ? '<span class="roundBox bdGreen ml10">v'+IT.ver[k]+' Current</span>' : '<span class="roundBox bdGray ml10">No Item yet</span>');
   var rxn = IT.direct || (typeof CMP_ACTIVE !== 'undefined' && CMP_ACTIVE && cnSv('rxn') === 'na') ? '—' : '<span data-tip="Source Reaction Template of this context’s Applied Reaction — supplies the assessment rules, the result is confirmed here">'+inArTplLbl(inAr(k))+'</span>';
   var h = row(f('Item Composition', '<div class="fLine vCenter"><span>'+itTgt(k)+'</span>'+stChip+'</div>'), f('Reaction Template', rxn));
   if(!has){ $('#itTa').html(h); return; }
@@ -398,10 +398,10 @@ function itRenderCtx(){
     var k = c.key, on = !!IN.editMode && k === wk, bd = bwRev(k) && BW_DRAFT[k], d = IT.upd[k], p = bwPlant(c.plant);
     var sel = on ? '<span class="roundBox bdOrange inTgt" data-tip="Update Request target — edited here; check other rows to compare"><i class="material-symbols-outlined">check</i></span>'
                  : '<label class="chkCenter" data-tip="Compare side by side"><input type="checkbox" class="filled-in jsItShow" data-k="'+k+'"'+(IT.show[k] ? ' checked' : '')+'/><span></span></label>';
-    var cbom = c.noActive ? (bd.code || c.cbom)+'<span class="roundBox bdGray ml10">'+bd.ver+' DRAFT</span>'
-                          : c.cbom+' '+c.ver+(bd ? '<span class="roundBox bdGray ml10" data-tip="Working revision exists">'+bd.ver+' DRAFT</span>' : '');
+    var cbom = c.noActive ? (bd.code || c.cbom)+'<span class="roundBox bdBlue ml10">'+bd.ver+' DRAFT</span>'
+                          : c.cbom+' '+c.ver+(bd ? '<span class="roundBox bdBlue ml10" data-tip="Working revision exists">'+bd.ver+' DRAFT</span>' : '');
     var appl = bwScopeChip(c) + (!c.noActive && mk.indexOf(k) < 0 ? '<span class="roundBox bdGray ml5" data-tip="Active, but not applied to Mat '+p.mat+' — a more specific Override covers every MFG BOM Variant. Its Item is not rolled up into the Master">Not applied</span>' : '');
-    var item = itId(k)+(IT.ver[k] ? ' v'+IT.ver[k] : '')+(d ? '<span class="roundBox bdBlue ml10">v'+((IT.ver[k] || 0) + 1)+' DRAFT</span>' : '');
+    var item = itId(k)+(IT.ver[k] ? ' v'+IT.ver[k] : '')+(d ? '<span class="roundBox bdBlue ml10">'+cmpVer(k)+' DRAFT</span>' : '');
     var st = [];
     if(IT.ver[k]) st.push('<span class="roundBox bdGreen">CURRENT</span>');
     if(d) st.push('<span class="roundBox bdBlue">'+(apLocked() ? 'IN APPROVAL' : 'UPDATE')+'</span>');
@@ -421,12 +421,11 @@ function itRenderHead(){
   var h = '<span class="inHdTxt">'+(IT.direct ? itId(k) : c.plant+' · '+itId(k))+'</span>'
         + (IT.direct ? '<span class="roundBox bdGray ml10" data-tip="Single item — no plant, CBOM or Master roll-up">Direct Item</span>' : bwScopeChip(c, 'ml10'))
         + (v && !d ? '<span class="roundBox bdGreen ml5">Current v'+v+'</span>' : '')
-        + (d ? '<span class="roundBox bdBlue ml5">v'+((v || 0) + 1)+' DRAFT</span>' : '')
+        + (d ? '<span class="roundBox bdBlue ml5">'+cmpVer(k)+' DRAFT</span>' : '')
         + (itRec(k) ? '<span class="roundBox bdOrange ml5" data-tip="Simulated differs from Current — Start Update to bring the change into a governed draft">Update Recommended</span>' : '')
         + (itNeed(k) ? '<span class="roundBox bdRed ml5" data-tip="A new CBOM needs its Item Composition v1 — Start Update">v1 required</span>' : '');
   $('#itHd').html(h);
   // 버튼 없음 — 수정 모드면 Update 가 자동으로 열림(이전 버전 값 그대로). 결재는 Approval 카드에서 (hoo 2026-12-14)
-  $('#itBar').html('');
   var t = document.getElementById('itStartBtn');
   if(t && window.M && M.Dropdown){ try { M.Dropdown.init(t, {constrainWidth:false, coverTrigger:false, alignment:'right'}); } catch(e){} }
 }
@@ -437,7 +436,7 @@ function itRenderSel(){
   function cb(cls, key, on, lbl){ return '<label class="mr20"><input type="checkbox" class="filled-in '+cls+'" data-k="'+key+'"'+(on ? ' checked' : '')+'/><span>'+lbl+'</span></label>'; }
   var has = [[itKeys().some(function(x){ return IT.ver[x] && (x === k || IT.show[x]); }), 'cur', 'Current'], [!IT.direct, 'sim', 'Simulated'], [!!IT.upd[k], 'upd', 'Update']].filter(function(x){ return x[0]; });
   var h = '';   // 상태 체크 없음 — Current · Update 는 늘, Simulated 는 위가 바뀌었을 때 자동 (hoo 2026-12-14)
-  if(!IT.direct && (IT.m.ver || itAnyDraft())) h += (h ? '<span class="inSelDiv"></span>' : '')+cb('jsItMaster', 'M', IT.master, 'Master');
+  if(!IT.direct && (IT.m.ver || itAnyDraft())) h += cb('jsItMaster', 'M', IT.master, 'Master').replace('class="mr20"', '');
   $('#itSel').html(h);
   var tool = '';
   if(IT.upd[k] && !itLocked()) tool += itBtn('', 'add', 'Add Substance', 'Search the Substance Master', 'itAddBtn');
@@ -483,7 +482,7 @@ function itRenderMx(){
   var h2 = '<tr>' + groups.map(function(g){ return g.parts.map(function(p){
       var t = p.mode === 'cur' ? 'Current<span class="roundBox bdGreen ml10">v'+IT.ver[g.k]+'</span>'
             : p.mode === 'sim' ? 'Simulated'+(p.info.miss || p.info.nr ? '<span class="roundBox bdOrange ml10" data-tip="'+(p.info.miss ? itPl(p.info.miss, 'Input substance')+' without a Behavior / Residual decision left out' : '')+(p.info.miss && p.info.nr ? ' · ' : '')+(p.info.nr ? itPl(p.info.nr, 'ingredient')+' not exploded (Source Not Ready)' : '')+'">PROVISIONAL</span>' : '')
-            : 'Update<span class="roundBox bdGray ml10">v'+((IT.ver[g.k] || 0) + 1)+' DRAFT</span>'+cmpEditChip(lock);
+            : 'Update<span class="roundBox bdBlue ml10">'+cmpVer(g.k)+' DRAFT</span>'+cmpEditChip(lock);
       return '<th class="ac nowrap itGs'+stCls[p.mode]+'" colspan="3"><div class="fLine vCenter hCenter">'+t+'</div></th>'; }).join(''); }).join('')
     + mParts.map(function(p){
       var t = p.mode === 'cur' ? 'Current<span class="roundBox bdGreen ml10">v'+IT.m.ver+'</span>'
@@ -594,7 +593,7 @@ function itRenderMd(){
   // Worst-case 도출 — 맥락별 Upper 비교 → Worst-case Upper → 100% 로 맞춘 Conc → 최종값
   var ks = m.keys, subs = Object.keys(m.rows).sort(function(a, b){ return m.rows[b].upper - m.rows[a].upper; });
   $('#itMdTrace thead').html('<tr><th class="al" rowspan="2">Substance / CAS</th><th class="ac itGs" colspan="'+Math.max(ks.length, 1)+'">Plant Item Upper Comparison</th><th class="ac itGs" colspan="3">System Derivation</th><th class="ac itGs" colspan="5">Governed Final</th></tr>'
-    + '<tr>'+(ks.length ? ks.map(function(k, i){ var c = itC(k); return '<th class="ar nowrap'+(i ? '' : ' itGs')+'" data-tip="'+itEsc(c.plant+' · '+itId(k)+' · '+bwScopeTxt(c))+'">'+itId(k).replace('ITEM-', '')+'<div class="font13 grey-text">v'+((IT.ver[k] || 0) + (upd && IT.upd[k] ? 1 : 0))+(upd && IT.upd[k] ? ' Update' : '')+'</div></th>'; }).join('') : '<th class="itGs"></th>')
+    + '<tr>'+(ks.length ? ks.map(function(k, i){ var c = itC(k); return '<th class="ar nowrap'+(i ? '' : ' itGs')+'" data-tip="'+itEsc(c.plant+' · '+itId(k)+' · '+bwScopeTxt(c))+'">'+itId(k).replace('ITEM-', '')+'<div class="font13 grey-text">v'+(upd && IT.upd[k] ? cmpVerN(k) : (IT.ver[k] || 0))+(upd && IT.upd[k] ? ' Update' : '')+'</div></th>'; }).join('') : '<th class="itGs"></th>')
     + '<th class="ar nowrap itGs">Worst-case Upper</th><th class="al nowrap">From</th><th class="ar nowrap" data-tip="100 × Worst-case Upper / Σ Worst-case Upper">Normalized Conc</th>'
     + '<th class="al nowrap itGs">Basis</th><th class="al nowrap">Basis Reference</th><th class="ar nowrap">Final Upper</th><th class="ar nowrap">Final Conc</th><th class="ac nowrap">Status</th></tr>');
   $('#itMdTrace tbody').html(subs.length ? subs.map(function(s){
@@ -686,9 +685,6 @@ $(function(){
     IT.show[k] = this.checked; cmpAnimTable('#itMx', itRender);
   });
   $('#itSel').on('change', '.jsItMaster', function(){ IT.master = this.checked; cmpAnimTable('#itMx', itRender); });
-  $('#itBar').on('click', '.jsItStart', function(){ itStart($(this).data('b'), String($(this).data('f') || '')); });
-  $('#itBar').on('click', '#itDiscardBtn', itDiscard);
-  $('#itBar').on('click', '#itSubmitBtn', function(){ apAct('submit'); });
   $('#itTool').on('click', '#itAddBtn', itAddOpen);
   $('#itTool').on('click', '.jsItMd', function(){ itMdOpen($(this).hasClass('jsItMdImp')); });
   $('#itMdView').on('change', '.jsItMdView', function(){ IT.mdView = $(this).val(); itRenderMd(); });

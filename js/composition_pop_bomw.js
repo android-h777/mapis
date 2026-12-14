@@ -63,7 +63,7 @@ var BW_MAT_MASTER = [
 var BW_TYPES   = ['Blend', 'Reagent', 'Process Aid', 'Separates', 'Clean-up', 'Filter Aid', 'Alt Ingredient', 'Recycle', 'Other'];
 var BW_CONTRIB = ['Blend', 'Reagent', 'Separates', 'Other'];
 var BW_EDITABLE = ['DRAFT', 'VALIDATION_FAILED', 'READY', 'RETURNED'];
-var BW_ST_CLS = {DRAFT:'bdGray', VALIDATION_FAILED:'bdRed', READY:'bdBlue', IN_REVIEW:'bdOrange', RETURNED:'bdOrange'};
+var BW_ST_CLS = {DRAFT:'bdBlue', VALIDATION_FAILED:'bdRed', READY:'bdBlue', IN_REVIEW:'bdOrange', RETURNED:'bdOrange'};
 var BW_USER = 'A. Mueller';
 
 // Working Draft — 플랜트별 열린 초안 1개 (참조 초기값: LV01 에 Revision 초안 v5 가 열려 있음)
@@ -106,6 +106,10 @@ function bwNum(v){ return v == null ? '' : v.toFixed(4); }
 function bwCtx(key){ return BW_CTX.find(function(c){ return c.key === key; }); }
 function bwIng(cid){ return BW_ING.find(function(i){ return i.cid === cid; }); }
 function bwNow(){ var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; }; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+// 요청 버전 — 한 요청(CBOM 1개의 Rev) = 한 버전 번호. CBOM · Input · Item · Monomer 초안이 다 같은 번호 (hoo 2026-12-14)
+function cmpVerN(k){ k = k || cmpReq(); return k ? (typeof apRevOf === 'function' ? apRevOf(cmpCbLbl(k)) : 0) + 1 : 0; }
+function cmpVer(k){ return 'v'+cmpVerN(k); }
+function cmpVerSync(){ var r = cmpReq(); if(!r || typeof apRevOf !== 'function') return; if(BW_DRAFT[r]) BW_DRAFT[r].ver = cmpVer(r); if(typeof IN !== 'undefined' && IN.draft[r]) IN.draft[r].ver = cmpVer(r); }
 function bwNextVer(v){ return 'v' + (parseInt(v.replace(/\D/g, ''), 10) + 1); }
 // 적용 CBOM 찾기 — 우선순위: BOM Variant Override ▸ Material Override ▸ Plant Default (참조 resolveApplicableCbom)
 //   Active 가 없는 맥락(새 조성 · 아직 승인 안 된 새 CBOM = noActive)은 건너뜀
@@ -247,7 +251,7 @@ function bwRenderCov(){
       function ln(x, more){ return '<div class="bwCovLn'+(more ? ' mt5' : '')+'">'+x+'</div>'; }   // 줄 높이 20px 고정 — 두 칸의 예정 줄이 같은 높이에
       rows += '<tr>' + (i ? '' : '<td class="al fontM" rowspan="'+p.vars.length+'">'+p.key+'</td>')
             + '<td class="al nowrap">'+ln(v.bom+' '+v.pv+(v.role === 'PRIMARY' ? '<span class="roundBox bdGreen ml10">Primary</span>' : ''))+'</td>'
-            + '<td class="al nowrap">'+ln(r ? r.cbom+' '+r.ver+(d ? '<span class="roundBox bdGray ml10" data-tip="Working revision exists">'+d.ver+' DRAFT</span>' : '') : '<span class="roundBox bdRed">No Active CBOM</span>')
+            + '<td class="al nowrap">'+ln(r ? r.cbom+' '+r.ver+(d ? '<span class="roundBox bdBlue ml10" data-tip="Working revision exists">'+d.ver+' DRAFT</span>' : '') : '<span class="roundBox bdRed">No Active CBOM</span>')
             +   (nd ? ln('<span class="roundBox bdBlue" data-tip="'+nTip+'">'+(nd.code || n.cbom)+' '+nd.ver+' DRAFT</span>', 1) : '')+'</td>'
             + '<td class="al nowrap">'+ln(r ? bwScopeChip(r) : '<span class="grey-text">—</span>')
             +   (nd ? ln('<span class="roundBox bdBlue" data-tip="'+nTip+'">'+bwScopeTxt(n)+'</span>', 1) : '')+'</td></tr>';
@@ -510,7 +514,7 @@ function bnRender(){
     var id = bnNextId();
     h += '<div class="inputArea">'
        + bnRow('CBOM ID', '<span class="fontM">'+id.code+'</span>')
-       + bnRow('Version · Status', 'v1<span class="roundBox bdGray ml10">DRAFT</span>')
+       + bnRow('Version · Status', 'v1<span class="roundBox bdBlue ml10">DRAFT</span>')
        + bnRow('Applicability', '<div class="fLine vCenter bnTrail">'+bnTrail()+'</div>')
        + bnRow('Creation Basis', bnSource().lbl)
        + '</div>';
@@ -665,7 +669,7 @@ function bwIngOpen(cid){
   $('#bwIngModal').modal('open');
 }
 
-function bwRender(){ bwPruneAdded(); bwRenderSel(); bwRenderAddBtn(); bwRenderMx(); if(typeof inRender === 'function') inRender(); else apRender(); }   // CBOM 이 바뀌면 Input 도 다시 (Input 이 끝에 통합 결재를 다시 그림)
+function bwRender(){ cmpVerSync(); bwPruneAdded(); bwRenderSel(); bwRenderAddBtn(); bwRenderMx(); if(typeof inRender === 'function') inRender(); else apRender(); }   // CBOM 이 바뀌면 Input 도 다시 (Input 이 끝에 통합 결재를 다시 그림)
 
 $(function(){
   bwRender();
