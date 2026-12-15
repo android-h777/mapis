@@ -79,7 +79,7 @@
           });
 
           // 모달 (npdi 패턴 — modalBlur 배경)
-          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #bwAskModal, #bwAddModal, #bwNewModal, #inExModal, #inSrcModal, #itAddModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
+          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #bwAskModal, #bwAddModal, #bwNewModal, #inExModal, #inSrcModal, #itAddModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
           });
@@ -152,9 +152,6 @@
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_appr">
 					<i class="material-symbols-outlined left">local_library</i><span>Approval</span>
 				</li>
-				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_hist">
-					<i class="material-symbols-outlined left">history</i><span>Version History</span>
-				</li>
 			</ul>
 			<ul class="menuUl" id="cmpMenuMaster" style="display:none;">
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_1">
@@ -168,9 +165,6 @@
 				</li>
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_mappr">
 					<i class="material-symbols-outlined left">local_library</i><span>Approval</span>
-				</li>
-				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_mhist">
-					<i class="material-symbols-outlined left">history</i><span>Version History</span>
 				</li>
 			</ul>
 		</section>
@@ -429,7 +423,7 @@
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One approval request covers one CBOM (MFG BOM) — pick it in BOM Workspace with Start Update; until then every card is view only. Its CBOM revision, Input, Item, Technical Assessment, CT / TS and Monomer changes go together, one request at a time. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed. Changed plant items are then sent to the Master tab for review. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
-					<div class="fLine vCenter mr10" id="apBar"></div>
+					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsVhOpen" data-vh="refVhModal"><i class="material-symbols-outlined left">history</i><span class="label">Version History</span></a><div class="fLine vCenter" id="apBar"></div></div>
 				</div>
 				<div class="font13 mt10 ml10" id="apNote"></div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
@@ -437,22 +431,6 @@
 						<colgroup><col style="width:auto;"><col style="width:30%;"><col style="width:140px;"><col style="width:130px;"></colgroup>
 						<thead><tr><th class="al">Approval Type</th><th class="al">Name</th><th class="ac">Date</th><th class="ac">Status</th></tr></thead>
 						<tbody id="apLine"></tbody>
-					</table>
-				</div>
-			</section>
-
-			<!-- ── Card : Version History (참조 v265 그림 23) — 객체별 버전 계보, 승인된 Update Request 가 쌓임 (js/composition_pop_ref.js) ── -->
-			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_hist">
-				<div class="cardTit2 type2">
-					<div><i class="material-symbols-outlined left">history</i>Version History</div>
-				</div>
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Composition Revisions <i class="material-icons helpTooltip" data-tip="Grouped by CBOM — one row per approved Update Request of that CBOM, with the card changes approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is on top of its CBOM. History is append-only; the previous Rev of the CBOM becomes Superseded.">help</i></div>
-				</div>
-				<div class="fixedTable hBorderTable vMiddle mg10">
-					<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
-						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
-						<tbody id="refVhTbody"></tbody>
 					</table>
 				</div>
 			</section>
@@ -546,7 +524,7 @@
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One Master request at a time — it opens with the first change in Master Item Composition or Properties. Master Item Composition and Properties changes, and the plant item changes reviewed with them, are approved together and share one version number. Separate from the plant (CBOM) approval.">help</i> <span id="msApSt"></span></div>
-					<div class="fLine vCenter mr10" id="msApBar"></div>
+					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsVhOpen" data-vh="msVhModal"><i class="material-symbols-outlined left">history</i><span class="label">Version History</span></a><div class="fLine vCenter" id="msApBar"></div></div>
 				</div>
 				<div class="font13 mt10 ml10" id="msApNote"></div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
@@ -558,21 +536,6 @@
 				</div>
 			</section>
 
-						<!-- ── Master Version History — Master 요청마다 한 줄 (js/composition_pop_master.js) ── -->
-			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_mhist">
-				<div class="cardTit2 type2">
-					<div><i class="material-symbols-outlined left">history</i>Version History</div>
-				</div>
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Master Revisions <i class="material-icons helpTooltip" data-tip="One row per approved Master request, with the changes approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is on top. History is append-only.">help</i></div>
-				</div>
-				<div class="fixedTable hBorderTable vMiddle mg10">
-					<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
-						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
-						<tbody id="msVhTbody"></tbody>
-					</table>
-				</div>
-			</section>
 
 			</div>
 
@@ -726,7 +689,6 @@
 		</div>
 	</article>
 
-
 	<!-- Properties — New Measured Value (참조 propSupModal) -->
 	<article id="prSupModal" class="modal" style="width:720px;max-width:94%;">
 		<div class="modal-header mochaBg">
@@ -816,6 +778,38 @@
 				</div>
 			</div>
 			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="prStOk"><i class="material-symbols-outlined left">save</i><span class="label">Save Endpoint</span></a></div>
+		</div>
+	</article>
+
+	<!-- Version History — 카드 대신 Approval 의 버튼으로 여는 모달 (hoo 2026-12-15, Plant · Master 공통) -->
+	<article id="refVhModal" class="modal" style="width:1080px;max-width:96%;">
+		<div class="modal-header mochaBg">
+			<h5 class="fLine vCenter">Version History — Composition Revisions<i class="material-icons helpTooltip" data-tip="Grouped by CBOM — one row per approved Update Request of that CBOM, with the card changes approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is on top of its CBOM. History is append-only; the previous Rev of the CBOM becomes Superseded.">help</i></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="fixedTable hBorderTable vMiddle">
+				<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
+						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
+						<tbody id="refVhTbody"></tbody>
+					</table>
+			</div>
+		</div>
+	</article>
+
+	<!-- Version History — 카드 대신 Approval 의 버튼으로 여는 모달 (hoo 2026-12-15, Plant · Master 공통) -->
+	<article id="msVhModal" class="modal" style="width:1080px;max-width:96%;">
+		<div class="modal-header mochaBg">
+			<h5 class="fLine vCenter">Version History — Master Revisions<i class="material-icons helpTooltip" data-tip="One row per approved Master request, with the changes approved together (hover a chip for the target and change; hover the Rev for the submit comment). The open request is on top. History is append-only.">help</i></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="fixedTable hBorderTable vMiddle">
+				<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
+						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
+						<tbody id="msVhTbody"></tbody>
+					</table>
+			</div>
 		</div>
 	</article>
 

@@ -107,6 +107,8 @@ function refMocRender(){
 $(function(){
   $('#refBomBtn').on('click', refBomOpen);
   $('#refMocBtn').on('click', refMocOpen);
+  // Version History — Approval 카드의 버튼으로 여는 모달 (Plant refVhModal · Master msVhModal)
+  $(document).on('click', '.jsVhOpen', function(){ $('#'+$(this).data('vh')).modal('open'); });
   $('#refBomPlant').on('change', function(){ REF_BOM.plant = $(this).val(); refBomRender(); });
   refVhRender();
   $('#refMocTbody').on('click', '.jsRefMocGo', function(){ $('#refMocModal').modal('close'); $('.menu-item[data-target="pjContCard_2"]').trigger('click'); });

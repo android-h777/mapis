@@ -6352,9 +6352,9 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 /* 팝업 왼쪽 메뉴 — SDS Request(TBD) 흐리게 · 참조 모달 칩 */
 .popup aside.leftAside .btnArea .hBtn.sdsBtn { opacity: .6; }   /* SDS Request = TBD — 흐린 버튼 + 툴팁(칩을 넣으면 160px 버튼이 두 줄로 깨짐) */
 #refBomModal .roundBox { white-space: nowrap; }
-#refBomModal .roundBox.bdGreen, #pjContCard_hist .roundBox.bdGreen, #refMocModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
-#refBomModal .roundBox.bdBlue,  #pjContCard_hist .roundBox.bdBlue,  #refMocModal .roundBox.bdBlue  { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
-#refBomModal .roundBox.bdGray,  #pjContCard_hist .roundBox.bdGray,  #refMocModal .roundBox.bdGray  { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+#refBomModal .roundBox.bdGreen, #refVhModal .roundBox.bdGreen, #msVhModal .roundBox.bdGreen, #refMocModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
+#refBomModal .roundBox.bdBlue,  #refVhModal .roundBox.bdBlue, #msVhModal .roundBox.bdBlue,  #refMocModal .roundBox.bdBlue  { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
+#refBomModal .roundBox.bdGray,  #refVhModal .roundBox.bdGray, #msVhModal .roundBox.bdGray,  #refMocModal .roundBox.bdGray  { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 #refMocModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
 #refBomModal .roundBox.bdRed { background-color: rgba(187,38,73,.10); border-color: transparent; color: #bb2649; }   /* 새 조성 No Active CBOM */
 #refBomPlant { width: 260px; }
@@ -6369,7 +6369,7 @@ td.cmpColAnim, th.cmpColAnim { transition: padding .28s ease, opacity .28s ease;
 #bwIngModal .roundBox.bdRed   { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }
 #refVhTbody .refChips, #msVhTbody .refChips { gap: 5px; flex-wrap: wrap; }
 #refVhTbody tr.refOld td, #msVhTbody tr.refOld td, #msNtfBody tr.refOld td { color: #8a7d6e; }
-#pjContCard_hist .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
+#refVhModal .roundBox.bdOrange, #msVhModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
 /* ── Composition Properties ── */
 #prTbody .aniInput.prW110 { width: 110px; } #prTbody .aniInput.prW90 { width: 90px; } #prTbody .aniInput.prW80 { width: 80px; }
 #prTbody .aniInput.prW70 { width: 70px; } #prTbody .aniInput.prW60 { width: 60px; }
