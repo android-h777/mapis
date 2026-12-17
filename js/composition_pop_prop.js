@@ -31,7 +31,7 @@ var PR = {
       {id:'S-2', domain:'ECO_TOX', endpoint:'Acute Fish Toxicity', effect:'LC50', value:'>100 mg/L', guide:'OECD 203', reliab:'Klimisch 2', batch:'B2401', date:'2026-07-05', ref:'DMS-2026-119'}
     ],
     copy: null,          // 스냅샷 복사 출처 {ci, name, ver, by, at}
-    ver: 'v2'            // CI 물성 버전 = 마지막으로 승인된 Master 요청 Rev (Master 탭, hoo 2026-12-15)
+    ver: 'v3'            // Master Item 과 한 쌍 — 늘 같은 버전(마지막으로 승인된 Master 요청 Rev, hoo 2026-12-17)
   },
   upd: null,
   seq: 100
@@ -149,7 +149,7 @@ function prApItems(){
   if(d.p) parts.push(d.p+' propert'+(d.p > 1 ? 'ies' : 'y')+' changed');
   if(d.s) parts.push(d.s+' study endpoint'+(d.s > 1 ? 's' : ''));
   if(PR.upd.copy && (!PR.cur.copy || PR.upd.copy.at !== PR.cur.copy.at)) parts.push('snapshot from '+PR.upd.copy.ci);
-  return [{card:'pjContCard_prop', cardLbl:'Properties', target:'Compliance Item '+PR_CI+' · '+PR.cur.ver+' → '+msVer(), change:parts.join(' · ') || 'no changes yet',
+  return [{card:'pjContCard_prop', cardLbl:'Properties', target:'Compliance Item '+PR_CI+' · '+(IT.m.ver ? 'v'+IT.m.ver+' → ' : 'New ')+msVer(), change:parts.join(' · ') || 'no changes yet',
            issues:prMissing(PR.upd).map(function(t){ return 'Required property unresolved ('+t+')'; })
              .concat(PR.upd.props.some(function(r){ return !r.std && !r.label; }) ? ['OTHER property label required'] : [])
              .concat(PR.upd.studies.some(function(e){ return !e.endpoint; }) ? ['Study endpoint required'] : []), commit:prCommit, done:'Properties '+PR_CI+' committed'}];

@@ -6051,10 +6051,9 @@ select.browser-default {
 /* cmpSub 3개(INPUT/ITEM/LEGAL) ↔ 뒤 속성 배지 영역 구분 세로선.
    앞 배지(roundBox) margin-right:10px가 이미 왼쪽 여백을 담당하므로 margin-left:0, 오른쪽만 10px → 좌우 균등 */
 .cmpDiv { flex: 0 0 auto; width: 1px; height: 15px; background: #d9cfc2; margin: 0 10px 0 0; }
-/* Composition 서머리 — 섹션은 각각 독립 진행(연결 프로세스 아님) → 2×2 상태색 유리판 카드.
-   카드 색(녹/앰버/회)으로 진행 상태 구분이 확실. BOM=ERP 베이스 포함 4카드 */
-.cmpGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-.cmpCard { position: relative; overflow: hidden; border-radius: 14px; padding: 13px 15px; cursor: pointer;
+/* 유리판 카드 — Start New Composition 시나리오 · Save to Template 고르기 (파랑 = 고른 것) */
+.cmpGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.cmpCard { position: relative; overflow: hidden; border-radius: 14px; padding: 15px; cursor: pointer;
   background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.6);
   box-shadow: 0 4px 14px rgba(60,45,38,.07), inset 0 1px 0 rgba(255,255,255,.7); backdrop-filter: blur(5px);
   transition: box-shadow .25s ease, transform .12s ease; transform-style: preserve-3d; }
@@ -6068,21 +6067,9 @@ select.browser-default {
 .cmpCard:hover::before { opacity: 1; }
 .cmpCard:hover { box-shadow: 0 10px 24px rgba(31,38,135,.14), inset 0 1px 0 rgba(255,255,255,.8); }
 /* 상태색 유리판 — 은은한 그라디언트 틴트 (진행중=파랑, 리스트 cmpSub.ing #7391c9와 통일) */
-.cmpCard.done { background: linear-gradient(135deg, rgba(137,159,106,.22), rgba(137,159,106,.07)); border-color: rgba(137,159,106,.4); }
 .cmpCard.ing  { background: linear-gradient(135deg, rgba(115,145,201,.22), rgba(115,145,201,.07)); border-color: rgba(115,145,201,.45); }
-.cmpCard.none { background: linear-gradient(135deg, rgba(160,145,130,.13), rgba(160,145,130,.04)); border: 1px dashed rgba(150,135,120,.45); box-shadow: none; }
-.cmpCardTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cmpCardTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cmpCardName { font-size: 14px; font-weight: 700; letter-spacing: .02em; color: #3a2c24; }
-.cmpCardSt { flex: 0 0 auto; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: 2px 9px; border-radius: 10px; }
-.cmpCard.done .cmpCardSt { color: #47632f; background: rgba(137,159,106,.28); }
-.cmpCard.ing  .cmpCardSt { color: #3a5a9a; background: rgba(115,145,201,.28); }
-.cmpCard.none .cmpCardSt { color: #8a7d6e; background: rgba(150,135,120,.2); }
-.cmpCardWhen { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 500; color: #5a5040; margin-top: 10px; }
-.cmpCardDate { display: inline-flex; align-items: center; }
-.cmpCardWhen .cmpCardCal { font-size: 14px; color: #A47864; vertical-align: -2px; margin-right: 3px; }
-/* 승인자(사람) — 날짜 우측, 흐린 톤 */
-.cmpCardBy { display: inline-flex; align-items: center; font-weight: 400; color: #8a7d6e; white-space: nowrap; }
-.cmpCard.none .cmpCardWhen { color: #a89a8a; font-style: italic; font-weight: 400; }
 
 /* 단계 칩 줄(Start New Composition 마법사) — 칩 = 단계(완료 녹 / 지금 파랑 / 남은 흰 바탕), 칩 사이 선 = 지나온 구간만 녹색.
    지금 단계(.cur)만 빛 고리. 색은 cmpSub(#899f6a · #7391c9)와 같음. hover 는 제자리 고리(뜨지 않음) */
@@ -6135,7 +6122,6 @@ select.browser-default {
 .ccFind .fLine { min-height: 30px; }
 .ccWizard .ccFind .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 .ccWizard .ccFind .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
-.cmpCard.na { cursor: default; }
 .ccWizard .inputArea .row.ccTop { align-items: flex-start; }               /* 검색 결과가 아래로 펼쳐져도 라벨은 검색 칸 줄에 */
 .ccWizard .inputArea .row.ccTop .col.ar { min-height: 40px; }
 .ccWizard .inputArea .row.ccTop .val { padding-top: 5px; padding-bottom: 5px; }
@@ -6164,6 +6150,11 @@ select.browser-default {
 .cnStage .roundBox.bdGray   { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 
 /* 리스트 — Where-used 결과 줄 · 적용 조건 칩 */
+.typeList .mainList li .subInfo.cmpInfo { height: auto; padding-top: 5px; }   /* 요청 칩이 많은 줄 — 좁으면 아래로 늘어남(20px 고정이면 제목 위로 겹침) */
+.cmpInfo .cmpMeta { row-gap: 5px; }
+.cmpInfo .cmpMeta .roundBox { padding: 0 10px; }
+.typeList .mainList li .cmpInfo .roundBox:last-child { margin-right: 0; }
+.typeList .mainList li.cmpRow .statusBox { align-self: center; }
 .mainList .wuLines { margin-top: 5px; }
 .cmpSrchBar { display: none; padding: 5px 10px 0; }
 .typeList .mainList .cmpSrchBar.on + ul { height: calc(100vh - 180px); }   /* 조건 칩 줄이 보일 때만 그만큼 목록 높이 줄임 — 평소엔 NPI 리스트와 같은 높이 (hoo 2026-12-16) */
@@ -6174,8 +6165,10 @@ select.browser-default {
 .mainList li.cmpEmpty { cursor: default; }
 .mainList li.cmpFresh > .wd100p { align-self: center; }   /* NEW — 제목 한 줄뿐이라 세로 가운데 */
 /* 리스트 서머리 — 플랜트별 상태 칩(채운 칩) */
-#smSites .roundBox.bdGreen  { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
-#smSites .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }   /* 진행 중 = 파랑(목록 진행 칩 · 단계 카드와 같은 색) */
+#smMasterBody tr:nth-child(2) td:last-child { border-right: 1px solid #eee; }   /* Current · Update Request 칸을 묶어서 둘째 줄 끝 칸에도 세로선 */
+#smMasterBody .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
+#smSites .roundBox.bdOrange, #smMasterBody .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
+#smSites .roundBox.bdBlue, #smMasterBody .roundBox.bdBlue { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }   /* 요청 상태 — Draft 주황 · In Approval 파랑 (상세 팝업 Approval 과 같음) */
 
 /* ── Composition BOM Workspace — 비교 표 가로 스크롤(hBorderTable 의 overflow-x:hidden 을 이 표만 풂) · 초안 편집 칸 · 비활성 버튼 ── */
 .fixedTable.hBorderTable.xScroll { overflow-x: auto; max-height: 60vh; overflow-y: auto; }   /* 넓은 표: 높이 제한 → 가로 스크롤바가 늘 화면 안에 */
@@ -6232,12 +6225,12 @@ select.browser-default {
 #inArInfo .val { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pjContCard_3 td.inRpCur { color: #7d7064; }
 #inMx .inNumIn { width: 70px; margin-left: auto; }
-#inMx .inReasonIn { width: 240px; }   /* 성분 예외 사유 — 성분 칸 아래 */
+#inMx .inReasonIn, #bwMx .bwReasonIn { width: 240px; }   /* 성분 예외 사유 · 추가 원료 사유 — 이름 아래 */
 #inMx select.jsInBeh { width: 115px; }   /* 한 플랜트일 때 세로 스크롤바(10px)를 빼고도 가로 스크롤 없이 들어가게 */
 /* 표 열 너비 조절(js/composition_pop_colrsz.js) — 끄는 동안 커서 고정 · 글자 선택 막기, 좁힌 칸은 말줄임 */
 body.crsDragging, body.crsDragging * { cursor: col-resize !important; user-select: none; }
 table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFixed > tfoot > tr > td { overflow: hidden; text-overflow: ellipsis; }
-#inMx .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
+#inMx .inNeed, #bwMx .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
 #pjContCard_3 .inRpNum { width: 80px; margin-left: auto; }
 #pjContCard_3 .roundBox.bdBlue { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 #pjContCard_3 .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
@@ -6255,7 +6248,7 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #pjContCard_3 .inOff { display: inline-flex; cursor: not-allowed; }   /* 비활성 버튼 감싸개 — 이유 툴팁을 여기서 받음 */
 #inMx .inSimCell, #inMx th.inSimHead { background-color: #f3f6fb; }   /* Simulation = What-if (파랑), Update = 편집(주황) */
 #inMx .inNrIc { font-size: 18px; color: #bb2649; }
-#inSrcModal .roundBox.bdRed, #bwAddModal .roundBox.bdRed { background-color: rgba(187,38,73,.10); border-color: transparent; color: #bb2649; }
+#inSrcModal .roundBox.bdRed { background-color: rgba(187,38,73,.10); border-color: transparent; color: #bb2649; }
 #inSrcModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #inSrcModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
 #inNsModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
@@ -11527,7 +11520,7 @@ body.elnPopPage .fixed-action-btn .btn-floating.mochaBg:hover,body.elnPopPage .f
 #msMx .itEditCell, #msMx th.itEditHead { background-color: #fdf7ef; }
 #msMx .inNumIn { width: 60px; margin-left: auto; }
 #msMx select.jsMsBasis { width: 110px; }
-#msMx .jsMsRef { width: 95px; }
+#msMx .jsMsRef, #msMx .jsMsPlant { width: 95px; }
 #msMx td.msName { width: 180px; min-width: 180px; }
 #msMx td .roundBox { padding: 0 10px; }   /* Governed Final Status 칩 — 13칸 표가 카드 안에 들어오게 */
 #msMx .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }

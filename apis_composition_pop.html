@@ -82,7 +82,7 @@
           });
 
           // 모달 (npdi 패턴 — modalBlur 배경)
-          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #nzModal, #nrModal, #bwAskModal, #bwAddModal, #bwNewModal, #inSrcModal, #prSupModal, #prCopyModal').modal({
+          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #nzModal, #nrModal, #bwAskModal, #bwNewModal, #inSrcModal, #prSupModal, #prCopyModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
           });
@@ -794,44 +794,6 @@
 		<div class="modal-content">
 			<div id="bnBody"></div>
 			<div class="btnArea" id="bnFoot"></div>
-		</div>
-	</article>
-
-	<!-- ── Add Ingredient — Material Search (참조 matSearchModal) ── -->
-	<article id="bwAddModal" class="modal" style="width:860px;max-width:94%;">
-		<div class="modal-header mochaBg">
-			<h5>Add Ingredient — Material Search</h5>
-			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
-		</div>
-		<div class="modal-content hScroll mFit">
-			<div class="aniInput"><input type="text" class="browser-default" id="bwAddQ" placeholder="Material ID / Description"><span class="focus-border"></span></div>
-			<div class="fixedTable hBorderTable vMiddle mt10">
-				<table>
-					<colgroup><col style="width:50px;"><col style="width:13%;"><col style="width:auto;"><col style="width:9%;"><col style="width:13%;"><col style="width:13%;"><col style="width:13%;"></colgroup>
-					<thead><tr><th class="ac"></th><th class="al">Material ID</th><th class="al">Description</th><th class="ac">Type</th><th class="al">Source</th><th class="al">Linked CI</th><th class="ac">Child CB</th></tr></thead>
-					<tbody id="bwAddTbody"></tbody>
-				</table>
-			</div>
-			<div id="bwAddForm" style="display:none;">
-				<div class="inputArea mt20">
-					<div class="row">
-						<div class="col s3 ar pl0">Selected Material</div><div class="col s9 val fontM" id="bwAddSel"></div>
-					</div>
-					<div class="row">
-						<div class="col s3 ar pl0">Target Draft</div><div class="col s9"><select class="browser-default ht25" id="bwAddTarget"></select></div>
-					</div>
-					<div class="row">
-						<div class="col s3 ar pl0">Proposed Ingredient Type</div><div class="col s3"><select class="browser-default ht25" id="bwAddType"></select></div>
-						<div class="col s3 ar pl0">Proposed CB %</div><div class="col s3"><div class="aniInput"><input type="text" class="browser-default ar" id="bwAddPct"><span class="focus-border"></span></div></div>
-					</div>
-					<div class="row">
-						<div class="col s3 ar pl0"><span class="essential">*</span>Add Reason</div><div class="col s9"><div class="aniInput"><input type="text" class="browser-default" id="bwAddReason" placeholder="Reason for addition"><span class="focus-border"></span></div></div>
-					</div>
-				</div>
-				<div class="btnArea">
-					<a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="bwAddOk"><i class="material-symbols-outlined left">add</i><span class="label">Add to Composition BOM</span></a>
-				</div>
-			</div>
 		</div>
 	</article>
 

@@ -183,7 +183,14 @@ function bwCell(ing, col){
 function bwAddTag(ing, cols){
   var l = null;
   cols.forEach(function(col){ if(col.kind === 'DRAFT'){ var x = BW_DRAFT[col.ctx.key].lines[ing.cid]; if(x && x.action === 'ADD') l = x; } });
-  return l ? '<span class="roundBox bdGreen ml5" data-tip="Add reason: '+$('<div>').text(l.reason).html()+'">ADD</span>' : '';
+  return l ? '<span class="roundBox bdGreen ml5" data-tip="'+(l.reason ? 'Add reason: '+$('<div>').text(l.reason).html().replace(/"/g, '&quot;') : 'Add reason required')+'">ADD</span>' : '';
+}
+// 고치는 중인 ADD 줄 — 이름 옆 빼기, 이름 아래 사유(필수) (Input 성분 예외와 같은 모양)
+function bwAddLine(cid){ var k = bwAddKey(), l = k && BW_DRAFT[k].lines[cid]; return l && l.action === 'ADD' ? l : null; }
+function bwAddCell(ing, nm){
+  var l = bwAddLine(ing.cid); if(!l) return nm;
+  return '<div class="fLine vCenter">'+nm+'<a href="javascript:;" class="jsBwAddDel ml5 fLine" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a></div>'
+       + '<div class="aniInput bwReasonIn mt5"><input type="text" class="browser-default jsBwReason'+(l.reason ? '' : ' inNeed')+'" value="'+$('<div>').text(l.reason).html().replace(/"/g, '&quot;')+'" placeholder="Reason (required)"><span class="focus-border"></span></div>';
 }
 function bwCounts(cell, kind){ return cell.val != null && (kind === 'MFG' || BW_CONTRIB.indexOf(cell.type) > -1); }
 
@@ -302,8 +309,8 @@ function bwRenderMx(){
   var editing = cols.some(function(col){ return col.kind === 'DRAFT' && !bwLocked(BW_DRAFT[col.ctx.key]); });
   var sums = cols.map(function(){ return 0; });
   var body = BW_ING.filter(function(ing){ return editing || cols.some(function(col){ return bwCell(ing, col).val != null; }); }).map(function(ing){
-    return '<tr data-cid="'+ing.cid+'"><td class="al nowrap"><a href="javascript:;" class="link jsBwIng" data-tip="Open ingredient composition" data-tip-pos="bottom">'+ing.comp+'</a></td>'
-         + '<td class="al nowrap"><span class="matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+ing.name+'</span>'+bwAddTag(ing, cols)+'</td>'
+    return '<tr data-cid="'+ing.cid+'"><td class="al nowrap">'+(ing.comp === '—' ? '<span class="grey-text">—</span>' : '<a href="javascript:;" class="link jsBwIng" data-tip="Open ingredient composition" data-tip-pos="bottom">'+ing.comp+'</a>')+'</td>'
+         + '<td class="al nowrap">'+bwAddCell(ing, '<span class="matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+ing.name+'</span>'+bwAddTag(ing, cols))+'</td>'
          + cols.map(function(col, i){
              var cell = bwCell(ing, col);
              if(bwCounts(cell, col.kind)) sums[i] += cell.val;
@@ -321,6 +328,8 @@ function bwRenderMx(){
                   +   '</select></td>';
            }).join('') + '</tr>';
   }).join('');
+  if(BW_PEND && bwAddKey()) body += '<tr class="bwPend"><td class="al grey-text">—</td><td class="al"><div class="fLine vCenter">'+cmpQsIn('bwQs', 'Search material').replace('class="aniInput"', 'class="aniInput bwReasonIn"')+'<span class="ml5">'+cmpQsDel('jsBwPendDel')+'</span></div></td>'
+         + cols.map(function(col){ return '<td class="'+(col.gs ? 'bwGs' : '')+(col.ctx.key === bwAddKey() && col.kind === 'DRAFT' ? ' bwEditCell' : '')+'"></td>'; }).join('') + '</tr>';
   body += '<tr class="fontB bwTot"><td class="al fontB" colspan="2">TOTAL</td>' + sums.map(function(s, i){
     var comp = cols[i].kind !== 'MFG';
     // Tolling 새 조성(참조 renderBOMW · CC_ACTIVE.mode TOLLING): 부분 CBOM — 100% 미만도 유효(모르는 몫 = 수탁사 조달), 100% 로 맞추지 않음
@@ -332,6 +341,7 @@ function bwRenderMx(){
     return '<td class="ar fontB nowrap'+gc(cols[i])+(editTot ? ' bwEditCell' : '')+(bad ? ' red-text' : '')+(partial ? ' green-text' : '')+'" data-tip="'+tip+'">'+s.toFixed(4)+'</td>';
   }).join('') + '</tr>';
   $t.find('tbody').html(body);
+  if(BW_PEND) cmpQs('#bwQs', {src:bwMatQs, pick:bwQsPick});
   bwStick();
 }
 
@@ -384,7 +394,10 @@ function bwDirty(k){ var d = BW_DRAFT[k]; if(d.status !== 'RETURNED') d.status =
 function bwCheck(k){
   var d = BW_DRAFT[k], tot = 0, any = false, issues = [];
   Object.keys(d.lines).forEach(function(cid){
-    var r = d.lines[cid]; if(r.val == null) return;
+    var r = d.lines[cid];
+    if(r.action === 'ADD' && !r.reason) issues.push('Add reason required ('+cid+')');
+    if(r.action === 'ADD' && r.val == null) issues.push('Wt % required ('+cid+')');
+    if(r.val == null) return;
     any = true;
     if(!r.type) issues.push('Ingredient Type missing ('+cid+')');
     else if(BW_CONTRIB.indexOf(r.type) > -1) tot += r.val;
@@ -510,58 +523,30 @@ function bwAsk(title, label, okLbl, done, warn){
   setTimeout(function(){ $('#bwAskTxt').focus(); }, 250);
 }
 
-// ── Add Ingredient — Material Search (참조 openMatSearch / cbomAddMaterial) ──
-//   MFG BOM 에 없는 성분을 초안에 추가. 사유 필수. 추가한 줄 = action 'ADD'
-var BW_ADD = {sel:null};
+// ── Add Ingredient — mapis 공통 추가 방식 (hoo 2026-12-17): 표 맨 아래 빈 줄 + 원료 퀵서치. % · Type · 사유(필수)는 그 줄에서. 추가한 줄 = action 'ADD'
+//   Creation Basis = Manual 인 초안에서만 (참조의 옛 Edit 화면 출신 — v12 기준 표에는 없음, hoo 2026-11-30)
+var BW_PEND = false;
 function bwEditable(){ return BW_CTX.map(function(c){ return c.key; }).filter(function(k){ return BW_DRAFT[k] && !bwLocked(BW_DRAFT[k]); }); }
-// 표 위 Add Ingredient 는 Creation Basis = Manual 인 초안에서만 (참조의 옛 Edit 화면 출신 — v12 기준 표에는 없음, hoo 2026-11-30).
-//   지금은 Manual 초안을 만드는 New Composition BOM 마법사가 미뤄져 있어 버튼이 안 보임. 마법사 때 draft.basis = 'MANUAL' 로 연결.
-function bwRenderAddBtn(){ $('#bwAddRow').toggle(bwEditable().some(function(k){ return BW_DRAFT[k].basis === 'MANUAL'; })); }
-function bwAddOpen(){
-  var ks = bwEditable().filter(function(k){ return BW_DRAFT[k].basis === 'MANUAL'; }); if(!ks.length) return;
-  BW_ADD.sel = null;
-  $('#bwAddQ').val(''); $('#bwAddForm').hide(); $('#bwAddPct').val('2.0'); $('#bwAddReason').val('');
-  $('#bwAddType').html('<option value="">— Select —</option>' + BW_TYPES.map(function(t){ return '<option>'+t+'</option>'; }).join(''));
-  $('#bwAddTarget').html(ks.map(function(k){ return '<option value="'+k+'"'+(k === BW_SELD ? ' selected' : '')+'>'+bwDraftId(k)+'</option>'; }).join(''));
-  bwAddList('');
-  $('#bwAddModal').modal('open');
+function bwAddKey(){ return bwEditable().find(function(k){ return BW_DRAFT[k].basis === 'MANUAL'; }) || null; }   // 고칠 수 있는 초안 = 요청 대상 하나
+function bwRenderAddBtn(){ var k = bwAddKey(); if(!k) BW_PEND = false; $('#bwAddRow').toggle(!!k); }
+function bwAddOpen(){ if(!bwAddKey()) return; BW_PEND = true; bwRenderMx(); cmpQsGo('#bwQs'); }
+function bwMatQs(q){
+  var d = BW_DRAFT[bwAddKey()];
+  var l = BW_MAT_MASTER.filter(function(m){ return !d.lines[m.matId] && (!q || (m.matId+' '+m.desc).toLowerCase().indexOf(q) > -1); }).map(function(m){
+    return {label:m.desc, html:'<span class="fontM">'+m.matId+'</span> '+m.desc+'<span class="cmpQsSub">'+(m.ci || 'No Compliance Item')+' · '+(m.internal ? 'Internal · Child CB '+(m.childCbOk ? 'Active' : 'Missing') : 'Purchased')+'</span>', x:m}; });
+  return l.length ? l : [{label:'', html:'No matching Material'}];
 }
-function bwAddList(q){
-  q = (q || '').toLowerCase();
-  var rows = BW_MAT_MASTER.filter(function(m){ return !q || (m.matId+' '+m.desc).toLowerCase().indexOf(q) > -1; }).map(function(m){
-    var child = m.internal ? (m.childCbOk ? '<span class="roundBox bdGreen">Active</span>' : '<span class="roundBox bdOrange">Missing</span>') : '<span class="grey-text">N/A</span>';
-    var on = BW_ADD.sel === m.matId;
-    return '<tr class="cPointer jsBwAddPick'+(on ? ' active' : '')+'" data-id="'+m.matId+'">'
-         + '<td class="ac"><label class="chkCenter"><input class="with-gap" name="bwAddSel" type="radio"'+(on ? ' checked' : '')+'/><span></span></label></td>'
-         + '<td class="al fontM">'+m.matId+'</td><td class="al">'+m.desc+'</td><td class="ac">'+m.mtype+'</td><td class="al">'+(m.internal ? 'Internal' : 'Purchased')+'</td><td class="al">'+(m.ci || '<span class="roundBox bdRed">Missing</span>')+'</td><td class="ac">'+child+'</td></tr>';
-  }).join('');
-  $('#bwAddTbody').html(rows || '<tr><td colspan="7" class="ac grey-text">No matching Material</td></tr>');
-}
-function bwAddPick(id){
-  id = String(id);   // jQuery .data() 가 숫자 코드를 숫자로 바꿈
-  var m = BW_MAT_MASTER.find(function(x){ return x.matId === id; });
-  BW_ADD.sel = id;
-  $('#bwAddSel').text('['+m.matId+'] '+m.desc+(m.internal ? (m.childCbOk ? ' · Internal (Child CB Active)' : ' · Internal (Child CB MISSING)') : ' · Purchased'));
-  $('#bwAddForm').show();
-  bwAddList($('#bwAddQ').val());
-}
-function bwAddDo(){
-  if(!BW_ADD.sel){ tlToast({html:'Select a Material first', type:'warn'}); return; }
-  var m = BW_MAT_MASTER.find(function(x){ return x.matId === BW_ADD.sel; }), k = $('#bwAddTarget').val(), d = BW_DRAFT[k];
-  var raw = $('#bwAddPct').val().replace(/[^0-9.\-]/g, ''), pct = parseFloat(raw), ty = $('#bwAddType').val(), rs = $.trim($('#bwAddReason').val());
-  if(raw === '' || isNaN(pct)){ tlToast({html:'Enter the Proposed CB %', type:'warn'}); return; }
-  if(!rs){ tlToast({html:'Add Reason is required', type:'warn'}); return; }
-  if(d.lines[m.matId]){ tlToast({html:m.matId+' is already in '+bwDraftId(k), type:'warn'}); return; }
+function bwQsPick(m){
+  var k = bwAddKey(); if(!k) return;
   if(!bwIng(m.matId)){
     var cb = {}; BW_CTX.forEach(function(c){ cb[c.key] = {val:null, type:''}; });
-    BW_ING.push({comp:m.ci ? 'CMP-'+m.matId : '—', cid:m.matId, name:m.desc, type:ty || '—', mfg:{LV01:null, WTFD:null, TG01:null}, cb:cb, added:true});
+    BW_ING.push({comp:m.ci ? 'CMP-'+m.matId : '—', cid:m.matId, name:m.desc, type:'', mfg:{LV01:null, WTFD:null, TG01:null}, cb:cb, added:true});
   }
-  d.lines[m.matId] = {val:pct, type:ty, action:'ADD', reason:rs};
-  bwDirty(k); BW_SELD = k;
-  $('#bwAddModal').modal('close');
-  tlToast({html:m.matId+' '+m.desc+' added to '+bwDraftId(k), type:'ok'});
-  bwRender();
+  BW_DRAFT[k].lines[m.matId] = {val:null, type:'', action:'ADD', reason:''};
+  BW_PEND = false; BW_SELD = k; bwDirty(k); bwRender();
+  bwMxRow(m.matId).find('.jsBwVal').focus();
 }
+function bwMxRow(cid){ return $('#bwMx tbody tr').filter(function(){ return String($(this).data('cid')) === String(cid); }); }
 // 어디에도 안 쓰이는 추가 성분 행 정리 (초안 취소 · 줄 삭제 뒤)
 function bwPruneAdded(){
   BW_ING = BW_ING.filter(function(ing){
@@ -621,9 +606,9 @@ $(function(){
   $('#bnBody').on('change', '#bnVar', function(){ BN.vid = this.value; bnRender(); });
   $('#bnFoot').on('click', '.jsBnCreate:not(.disabled)', bnCreate);
   $('#bwAddBtn').on('click', bwAddOpen);
-  $('#bwAddQ').on('input', function(){ bwAddList($(this).val()); });
-  $('#bwAddTbody').on('click', '.jsBwAddPick', function(){ bwAddPick($(this).data('id')); });
-  $('#bwAddOk').on('click', bwAddDo);
+  $('#bwMx').on('click', '.jsBwPendDel', function(){ BW_PEND = false; bwRenderMx(); });
+  $('#bwMx').on('change', '.jsBwReason', function(){ var l = bwAddLine($(this).closest('tr').data('cid')); if(l){ l.reason = $.trim($(this).val()); bwDirty(bwAddKey()); bwRender(); } });
+  $('#bwMx').on('click', '.jsBwAddDel', function(){ var k = bwAddKey(); if(k){ delete BW_DRAFT[k].lines[$(this).closest('tr').data('cid')]; bwDirty(k); bwRender(); } });
   // 요청 대상 CBOM 고르기 · 풀기
   $('#bwSelBody').on('click', '.jsBwReq', function(){ bwStart($(this).data('ctx')); });
   // 변경이 있으면 한 번 더 눌러야 버림 (버튼이 'Discard All Changes' 로 바뀌고 3초 뒤 돌아옴)
@@ -649,7 +634,7 @@ $(function(){
     var k = $(this).closest('td').data('ctx'), cid = $(this).closest('tr').data('cid'), d = BW_DRAFT[k];
     var raw = $(this).val().replace(/[^0-9.\-]/g, ''), v = raw === '' ? null : parseFloat(raw);
     if(raw !== '' && isNaN(v)){ $(this).val(bwNum((d.lines[cid] || {}).val)); return; }
-    if(v == null) delete d.lines[cid];
+    if(v == null){ if(bwAddLine(cid)) d.lines[cid].val = null; else delete d.lines[cid]; }   // 추가한 줄은 남김 — 빼는 건 x 로
     else { if(!d.lines[cid]) d.lines[cid] = {val:v, type:bwIng(cid).type}; d.lines[cid].val = v; }
     bwDirty(k); bwRender();
   });

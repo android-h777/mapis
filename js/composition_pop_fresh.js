@@ -4,7 +4,7 @@
  *   - BOM Workspace = Display Selection "Not Assigned" · CBOM v1 Working Draft 하나 · 빈 Composition BOM + Add Ingredient
  *     (Manufacturing BOM · CBOM Coverage 는 제조 맥락이 없어 안 보임)
  *   - Composition BOM 값을 고치면 Input Composition 이 그 값대로 바로 다시 계산됨 + 공통 로딩 스피너 0.25초(au.fnSetLoading — 다시 계산된 걸 알게, hoo 2026-12-16)
- *     → Input · Reagents · Reaction Products · Removed → Calculate Item Composition → Submit
+ *     → Input · Reagents · Reaction Products · Removed → Item Composition(입력이 다 채워지면 자동 계산, 버튼 없음 — hoo 2026-12-17) → Submit
  *   - Master = 승인된 Master Item 없음 · Properties = 빈 템플릿(다른 CI 에서 복사 가능 — 가이드 27·28장)
  *  기존 카드 모듈은 그대로 돌고(그린 내용은 숨김), 이 파일이 같은 카드 자리에 따로 그림 — 다른 모듈 코드는 안 건드림
  *  저장 = 이 브라우저(localStorage)에만 — 참조 v6 와 같음. 저장 상태 = 왼쪽 아래 Save 버튼(Saved ✓ + 툴팁 시각 / 저장 전엔 Save)
@@ -20,7 +20,7 @@ var FR = null;
   document.documentElement.classList.add('cmpFreshBoot');   // 기존 모듈이 먼저 그린 데모 값이 비치지 않게 — 신규 화면을 다 그리면 풂(아래 init 끝)
   var ci = FR_QS.get('ci') || 'CI-NEW', base = ci.replace(/^CI-/, '');
   FR = {ci:ci, nm:FR_QS.get('nm') || ci, cb:'CB-'+base, inId:'IN-'+base, itId:'ITEM-'+base, key:'cmpFresh:'+ci,
-        s:{rows:[], rules:{}, rp:[], inSig:'', inAt:'', calc:false, saved:'', submitted:'', ar:null, nz:null}};
+        s:{rows:[], rules:{}, rp:[], inSig:'', inAt:'', saved:'', submitted:'', ar:null, nz:null}};
   try { var raw = localStorage.getItem(FR.key); if(raw) $.extend(FR.s, JSON.parse(raw)); } catch(e){}
   // Properties — 이 CI 엔 아직 물성 데이터가 없음: 빈 템플릿 (prop.js 첫 렌더 전에)
   if(typeof PR !== 'undefined'){ PR_CI = ci; PR.cur = {props:PR_STD.map(function(t){ return prRow(t); }), studies:[], copy:null, ver:'—'}; PR.upd = null; }
@@ -121,12 +121,12 @@ function frResult(){
   return {rows:rows, mass:mass, removed:removed, consumed:consumed};
 }
 function frReady(){ return frInCur() && !frErrors().length && frResult().mass > 0; }
-function frDirty(){ FR.s.calc = false; FR.s.nz = null; FR.s.nzRule = ''; FR.s.saved = ''; frRender(); }
+function frDirty(){ FR.s.nz = null; FR.s.nzRule = ''; FR.s.saved = ''; frRender(); }
 function frTouch(){ FR.s.saved = ''; frRender(); }   // 계산과 무관한 변경(반응 조건 · 정규화 적용) — 저장 표시만
 // Composition BOM 이 바뀌면 Input Composition 을 그 값대로 바로 다시 계산 — 공통 로딩 스피너 0.25초로 알림 (운영 template/2.0/loading.jsp · au.fnSetLoading)
 var FR_TM = null;
 function frBomChanged(){
-  FR.s.calc = false; FR.s.nz = null; FR.s.nzRule = ''; FR.s.saved = ''; FR.s.inSig = frSig(); FR.s.inAt = bwNow(); frRender();
+  FR.s.nz = null; FR.s.nzRule = ''; FR.s.saved = ''; FR.s.inSig = frSig(); FR.s.inAt = bwNow(); frRender();
   if(typeof au !== 'undefined' && au.fnSetLoading){
     if(!FR_TM) au.fnSetLoading('on');
     clearTimeout(FR_TM); FR_TM = setTimeout(function(){ FR_TM = null; au.fnSetLoading('off'); }, 250);   // 0.25초 (hoo 2026-12-16)
@@ -387,7 +387,7 @@ function frIn(){
 // Item Conc — 정규화를 Apply 했으면 그 값(FR.s.nz), 아니면 남은 질량 기준
 function frItConc(p, z){ return FR.s.nz && FR.s.nz[p.id] != null ? FR.s.nz[p.id] : p.c / z.mass * 100; }
 function frItNorm(){
-  var z = frResult(); if(frLock() || !FR.s.calc || !frReady()) return;
+  var z = frResult(); if(frLock() || !frReady()) return;
   var by = {}; z.rows.forEach(function(p){ by[p.id] = p; });
   nzOpen({target:FR.itId+' v1 · Draft', applyLbl:'Apply to Item',
     rows:z.rows.map(function(p){ return {id:p.id, u:+(p.u / z.mass * 100).toFixed(4), l:null}; }),
@@ -407,13 +407,13 @@ function frAttrCells(id){
   return '<td class="al">'+frSel('jsFrAttr', a.ct, IT_CT, d+' data-f="ct"', true)+'</td><td class="al">'+frSel('jsFrAttr', a.ts, IT_TS, d+' data-f="ts"', true)+'</td>';
 }
 // CT · TS 를 안 고른 성분 (Submit 막음 — 기존 itCheck 'Component Type required' · 'Trade Secret required')
-function frAttrMiss(){ return FR.s.calc && frReady() ? frResult().rows.filter(function(p){ var a = frAttr(p.id); return !a.ct || !a.ts; }) : []; }
+function frAttrMiss(){ return frReady() ? frResult().rows.filter(function(p){ var a = frAttr(p.id); return !a.ct || !a.ts; }) : []; }
 // Technical Composition Assessment — 기존 상세 itRenderTa · itTaCheck 와 같은 입력 · 검사 (SiH · 밴드 · 최대 ppm · D4 → PCAA · Analogy) (hoo 2026-12-17)
 var FR_TA0 = {sih:'', band:'', ppm:'', follow:'', cat:''};
 function frTaV(){ return $.extend({}, FR_TA0, FR.s.ta || {}); }
 function frD4(z){ var p = z && z.rows.find(function(r){ return r.cas === '556-67-2'; }); return p ? frItConc(p, z) : 0; }
 function frTaIssues(){
-  if(!(FR.s.calc && frReady())) return [];
+  if(!frReady()) return [];
   var t = frTaV(), d4 = frD4(frResult()), req = d4 >= 0.025 && d4 <= 3, is = [];
   if(!t.sih) is.push('Contains SiH? required');
   if(t.sih === 'Yes' && !t.band) is.push('SiH band required');
@@ -456,12 +456,12 @@ function frSubmitWhy(){
   var ti = frTaIssues(); return ti.length ? 'Technical Composition Assessment — '+ti.join(' · ') : '';
 }
 function frIt(){
-  var lock = frLock(), cur = frInCur() && FR.s.rows.length > 0, e = cur ? frErrors() : [], ok = FR.s.calc && frReady(), z = ok ? frResult() : null;
+  var lock = frLock(), cur = frInCur() && FR.s.rows.length > 0, e = cur ? frErrors() : [], ok = cur && frReady(), z = ok ? frResult() : null;
   var ctx = frTbl(['70px', '8%', '25%', '24%', 'auto', '17%'], '<th class="ac">Select</th><th class="al">Plant</th><th class="al">Applicable Active CBOM</th><th class="al">Applicability</th><th class="al">Item Composition</th><th class="al">States</th>',
     '<tr class="inCtxOn"><td class="ac">'+frCtxChk()+'</td><td class="al fontM">—</td><td class="al nowrap">'+FR.cb+frDraft('ml10')+'</td><td class="al">—</td><td class="al nowrap">'+(ok ? FR.itId+frDraft('ml10') : '—')+'</td>'
-    + '<td class="al nowrap">'+(ok ? frChip('bdBlue', lock ? 'IN APPROVAL' : 'UPDATE') : frChip('bdRed', 'v1 required', 'A new CBOM needs its Item Composition v1 — Calculate Item Composition'))+'</td></tr>', '', 'frCtx');
+    + '<td class="al nowrap">'+(ok ? frChip('bdBlue', lock ? 'IN APPROVAL' : 'UPDATE') : frChip('bdRed', 'v1 required', 'A new CBOM needs its Item Composition v1 — calculated once the governed inputs are complete'))+'</td></tr>', '', 'frCtx');
   var body = !cur ? frEmpty(7, 'Add ingredients in BOM Workspace first')
-           : !ok ? frEmpty(7, 'Calculate after completing the governed inputs')
+           : !ok ? frEmpty(7, 'Calculated automatically once the governed inputs are complete')
            : z.rows.map(function(p){ var nz = FR.s.nz && FR.s.nz[p.id] != null;
                return '<tr><td class="al inName"><span class="fontM">'+frEsc(p.name)+'</span>'+nzHazChip(p.id)+'<div class="font13 grey-text">'+(p.cas || '—')+'</div></td>'+frAttrCells(p.id)+'<td class="al inGs bwEditCell">'+p.src.join(' + ')+'</td>'
                     + '<td class="ar bwEditCell'+(nz ? ' blue-text fontM' : '')+'"'+(nz ? ' data-tip="Normalized — retained-mass value '+frN2(p.c / z.mass * 100)+'"' : ' data-tip="Retained mass '+f4(p.c)+'% of batch"')+'>'+frN2(frItConc(p, z))+'</td><td class="ar bwEditCell">—</td><td class="ar bwEditCell">'+frN2(p.u / z.mass * 100)+'</td></tr>'; }).join('');
@@ -470,8 +470,7 @@ function frIt(){
       frSub('Item Composition Contexts', 'No plant yet — one context: the Working Draft CBOM v1.')
     + ctx
     + frSub('Item Composition', 'Final technical product composition — Remains + residual reactants + retained Reaction Products, Removed / Excluded taken out, identical substances combined and normalized to the retained mass.',
-            (FR.s.nz ? nzStaleChip(FR.s.nzRule) : '') + frBtn('frItNorm', 'percent', 'Normalize', '', lock || !ok, 'Standard Normalization — Conc to 100% from Upper, within each substance\'s protected minimum')
-            + frBtn('frItCalc', 'calculate', 'Calculate Item Composition', 'hBlue', lock || !cur || !!e.length), ok ? '<span class="inHdTxt">'+FR.itId+'</span>'+frDraft('ml10') : '')
+            (FR.s.nz ? nzStaleChip(FR.s.nzRule) : '') + frBtn('frItNorm', 'percent', 'Normalize', '', lock || !ok, 'Standard Normalization — Conc to 100% from Upper, within each substance\'s protected minimum'), ok ? '<span class="inHdTxt">'+FR.itId+'</span>'+frDraft('ml10') : '')
     + (e.length ? '<div class="font13 red-text ml10 mt10">'+e.map(frEsc).join('<br>')+'</div>' : '')
     + frTbl(['auto', '130px', '130px', '22%', '11%', '11%', '11%'], '<tr><th class="al" rowspan="2">Substance / CAS</th>'+frAttrHead()+'<th class="ac inGs bwEditHead" colspan="4"><div class="fLine vCenter hCenter">Update'+frDraft('ml10')+'</div></th></tr>'
             + '<tr><th class="al inGs bwEditHead">Src</th><th class="ar bwEditHead">Conc</th><th class="ar bwEditHead">Lower</th><th class="ar bwEditHead">Upper</th></tr>', body, foot)
@@ -492,7 +491,7 @@ function frMn(){
 }
 
 function frAp(){
-  var lock = frLock(), why = frSubmitWhy(), ok = FR.s.calc && frReady() && !why;
+  var lock = frLock(), why = frSubmitWhy(), ok = frReady() && !why;
   var st = lock ? frChip('bdBlue ml5', 'In Approval') : frChip('bdOrange ml5', 'Draft');
   // 결재선 — 기존 상세 apLine 그대로(초안이면 날짜 · 상태 빈칸, 올리면 작성자 Drafted · 다음 Pending)
   var line = apLine().map(function(r, i){
@@ -631,12 +630,8 @@ $(function(){
   $b.on('click', '#frItNorm:not(.disabled)', frItNorm);
   $b.on('change', '.jsFrRp', function(){ var p = FR.s.rp[+$(this).data('i')], f = $(this).data('f'), v = $(this).val(); if(f === 'c' || f === 'res'){ v = v.replace(/[^0-9.]/g, ''); v = v === '' ? '' : +v; } p[f] = v; frDirty(); });
   $b.on('click', '.jsFrRpDel', function(){ FR.s.rp.splice(+$(this).data('i'), 1); frDirty(); });
-  $b.on('click', '#frItCalc:not(.disabled)', function(){
-    if(!frReady()){ tlToast({html:frErrors()[0] || 'Nothing to calculate', type:'warn'}); return; }
-    FR.s.calc = true; FR.s.saved = ''; frRender(); tlToast({html:'Item Composition calculated — '+FR.itId+' v1 Draft', type:'ok'});
-  });
   $b.on('click', '#frSubmit:not(.disabled)', function(){
-    if(!FR.s.calc || !frReady() || frSubmitWhy()) return;
+    if(!frReady() || frSubmitWhy()) return;
     if(FR.s.nz && nzStale(FR.s.nzRule)){ tlToast({html:nzStaleIssue(FR.s.nzRule), type:'warn'}); return; }
     FR.s.submitted = bwNow().slice(0, 10); FR.s.saved = bwNow();
     try { localStorage.setItem(FR.key, JSON.stringify(FR.s)); } catch(e){}
@@ -645,7 +640,7 @@ $(function(){
   $b.on('click', '#frVhBtn', function(){
     var s = FR.s, objs = [frChip('bdGray', frCbLbl())];
     if(frInCur()) objs.push(frChip('bdGray', FR.inId+' v1'));
-    if(s.calc) objs.push(frChip('bdGray', FR.itId+' v1'));
+    if(frReady()) objs.push(frChip('bdGray', FR.itId+' v1'));
     $('#refVhTbody').html('<tr><td class="al">Rev.01</td><td class="ac">'+(frLock() ? frChip('bdBlue', 'In Approval') : frChip('bdOrange', 'Draft'))+'</td><td class="al"><div class="fLine vCenter">'+objs.join('<span class="ml5"></span>')+'</div></td><td class="ac">—</td><td class="al">'+BW_USER+'</td><td class="al">—</td></tr>');
     $('#refVhModal').modal('open');
   });
