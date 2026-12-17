@@ -23,59 +23,59 @@
         //     sites[] = 적용 중인 CBOM 하나씩: v · at = 승인된 버전 · 날짜, req = 열린 요청 {rev, st, parts(바뀐 카드), by, at, next(결재 차례)} — 한 조성에 하나뿐
         //     master = {v · at = Master Item + Properties 한 쌍의 버전 · 승인일, done = Properties 채운 표준 항목 수(10 중), review = 아직 검토 안 한 Plant Item 변경, req}
         //     E14P60K 값은 상세 팝업과 같음(적용 안 되는 CBOM WTFD-001 은 뺌), 나머지는 예시값
-        //   목록 행 = 플랜트 · 열린 요청 · Business Unit · Updated  /  상태 = 열린 요청이나 Master 검토할 변경이 있으면 On Going
+        //   목록 행 = 플랜트 · 열린 요청 · Updated  /  상태 = 열린 요청이나 Master 검토할 변경이 있으면 On Going
         var COMPOSITIONS = [
-          {id:'E14P60K', name:'ELEMENT14 PDMS 60K (Polydimethylsiloxane 60,000 cSt)', type:'WITH_REACTION', bu:'Silicone Fluids', mats:['087962'],
+          {id:'E14P60K', name:'ELEMENT14 PDMS 60K (Polydimethylsiloxane 60,000 cSt)', mats:['087962'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', cb:'CB-E14P60K-LV01-001', sc:'Plant Default', bom:'00078827 · PV0001', v:4, at:'2026-04-28', req:{rev:5, st:'DRAFT', parts:['BOM', 'Input', 'Item'], by:'R. Wijnands', at:'2026-06-16'}},
                   {p:'LV01 · Leverkusen Factory-DE', cb:'CB-E14P60K-LV01-003', sc:'BOM Variant Override · PV0002', bom:'00078827 · PV0002', v:3, at:'2026-05-12'},
                   {p:'WTFD · Momentive Waterford', cb:'CB-E14P60K-WTFD-002', sc:'Material Override · MAT 087962', bom:'00079676 · PV1 / PV2', v:1, at:'2026-01-12'},
                   {p:'TG01 · Momentive Thailand', cb:'CB-E14P60K-TG01-001', sc:'Plant Default', bom:'00077409 · PV0001 / PV0002', v:2, at:'2026-04-06'}],
            master:{v:3, at:'2026-04-30', done:8, review:['LV01-003 Item v3']}},
-          {id:'E14P125K', name:'ELEMENT14 PDMS 12.5K', type:'WITH_REACTION', bu:'HPE', mats:['087953'],
+          {id:'E14P125K', name:'ELEMENT14 PDMS 12.5K', mats:['087953'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', cb:'CB-E14P125K-LV01-001', sc:'Plant Default', bom:'v2.1 · Var0', v:3, at:'2026-06-12'}],
            master:{v:3, at:'2026-06-13', done:10, review:[]}},
           // NEW — Compliance Item 만 만들어졌고 아직 맵핑된 Material · 공장 · 공장별 BOM 이 없음 (hoo 2026-12-16)
           //   목록 = 제목 줄만 + 상태 NEW(파랑) · 서머리 = 제목 + Compliance Item 만. CBOM 은 BOM Workspace 에서 처음부터 작성
-          {id:'E14P200K', fresh:true, name:'ELEMENT14 PDMS 200K (Polydimethylsiloxane 200,000 cSt)', type:'', bu:'—', mats:[], sites:[]},
-          {id:'AF1270', name:'Silicone Antifoam S-1270', type:'Blend', bu:'Specialty', mats:['053371'],
+          {id:'E14P200K', fresh:true, name:'ELEMENT14 PDMS 200K (Polydimethylsiloxane 200,000 cSt)', mats:[], sites:[]},
+          {id:'AF1270', name:'Silicone Antifoam S-1270', mats:['053371'],
            sites:[{p:'BZ01 · Boz Factory-NL', cb:'CB-AF1270-BZ01-001', sc:'Plant Default', bom:'v1.4 · Var0', v:1, at:'2026-04-25'}],
            master:{v:1, at:'2026-04-27', done:10, review:[]}},
-          {id:'RTV133', name:'RTV133 Cartridge', type:'WITH_REACTION', bu:'Consumer', mats:['009353', '10000311'],
+          {id:'RTV133', name:'RTV133 Cartridge', mats:['009353', '10000311'],
            sites:[{p:'WTFD · Momentive Waterford', cb:'CB-RTV133-WTFD-001', sc:'Plant Default', bom:'v2.7 · Var0', v:2, at:'2026-03-18', req:{rev:3, st:'DRAFT', parts:['Input', 'Item', 'Monomer'], by:'M. Diaz', at:'2026-06-06'}}],
            master:{v:2, at:'2026-03-20', done:10, review:[]}},
-          {id:'E14P5A', name:'ELEMENT14 PDMS 5-A', type:'Blend', bu:'Specialty', mats:['086702'],
+          {id:'E14P5A', name:'ELEMENT14 PDMS 5-A', mats:['086702'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', cb:'CB-E14P5A-LV01-001', sc:'Plant Default', bom:'v5.0 · Var0', v:5, at:'2026-03-15'}],
            master:{v:5, at:'2026-03-18', done:10, review:[]}},
-          {id:'NPI1024',  fresh:true, name:'New RTV Sealant X', type:'', bu:'—', mats:[], sites:[]},
-          {id:'E14P30KP', name:'ELEMENT14 PDMS 30K-P', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['092232'],
+          {id:'NPI1024',  fresh:true, name:'New RTV Sealant X', mats:[], sites:[]},
+          {id:'E14P30KP', name:'ELEMENT14 PDMS 30K-P', mats:['092232'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', cb:'CB-E14P30KP-LV01-001', sc:'Plant Default', bom:'v1.0 · Var0', v:null, at:'', req:{rev:1, st:'DRAFT', parts:['BOM', 'Input'], by:'L. Schmidt', at:'2026-06-09'}}],
            master:null},
-          {id:'SILAXLC', name:'SILSOFT AX LC Fluid', type:'Blend', bu:'HPE', mats:['164488'],
+          {id:'SILAXLC', name:'SILSOFT AX LC Fluid', mats:['164488'],
            sites:[{p:'CH01 · Momentive India', cb:'CB-SILAXLC-CH01-001', sc:'Plant Default', bom:'v6.1 · Var0', v:6, at:'2025-10-02', req:{rev:7, st:'IN_REVIEW', parts:['Monomer'], by:'R. Nair', at:'2026-02-20', next:'Charles Kim'}}],
            master:{v:6, at:'2025-10-06', done:10, review:[]}},
-          {id:'AF1290',   fresh:true, name:'Silicone Antifoam S-1290', type:'', bu:'—', mats:[], sites:[]},
-          {id:'E14P10K', name:'ELEMENT14 PDMS 10K', type:'WITH_REACTION', bu:'Consumer', mats:['092244'],
+          {id:'AF1290',   fresh:true, name:'Silicone Antifoam S-1290', mats:[], sites:[]},
+          {id:'E14P10K', name:'ELEMENT14 PDMS 10K', mats:['092244'],
            sites:[{p:'WTFD · Momentive Waterford', cb:'CB-E14P10K-WTFD-001', sc:'Plant Default', bom:'v3.0 · Var0', v:3, at:'2026-05-06'}],
            master:{v:2, at:'2025-11-20', done:10, review:['WTFD-001 Item v3'], req:{rev:3, st:'IN_REVIEW', parts:['Master Item'], by:'R. Wijnands', at:'2026-05-08', next:'Charles Kim'}}},
-          {id:'E14P10A', name:'ELEMENT14 PDMS 10A', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['086704'],
+          {id:'E14P10A', name:'ELEMENT14 PDMS 10A', mats:['086704'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', cb:'CB-E14P10A-LV01-001', sc:'Plant Default', bom:'v2.2 · Var0', v:2, at:'2026-01-30', req:{rev:3, st:'DRAFT', parts:['Input', 'Item'], by:'A. Mueller', at:'2026-06-17'}}],
            master:{v:2, at:'2026-02-03', done:9, review:[]}},
-          {id:'SIL034', name:'SILSOFT 034 Fluid', type:'Blend', bu:'Specialty', mats:['050467'],
+          {id:'SIL034', name:'SILSOFT 034 Fluid', mats:['050467'],
            sites:[{p:'BZ01 · Boz Factory-NL', cb:'CB-SIL034-BZ01-001', sc:'Plant Default', bom:'v3.1 · Var0', v:3, at:'2026-01-25'}],
            master:{v:3, at:'2026-01-28', done:10, review:[]}}
         ];
         // 참조 MATERIALS 대표 행 값 — 서머리용
         var CMETA = {
-          E14P60K: {ciId:'E14P60K-ITM-087962', pg:'Silicone Fluids', sector:'Industrial / Personal Care', comm:'Y · SDS', relabel:'ELEMENT14* PDMS 60K/SDR', inci:'Dimethicone (Polydimethylsiloxane)'},
-          E14P125K: {ciId:'E14P125K-ITM-0000511', pg:'Elastomers', sector:'Electronics encapsulation', comm:'Y · SDS', relabel:'—', inci:'Vinyl-PDMS · SiH crosslinker · Pt'},
-          AF1270: {ciId:'AF1270-ITM-0000622', pg:'Thermal Materials', sector:'Electronics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Aluminium Oxide · Zinc Oxide'},
-          RTV133: {ciId:'RTV133-ITM-0000310', pg:'Encapsulants', sector:'Electronics encapsulation', comm:'Y · SDS', relabel:'RTV133 A/B', inci:'Vinyl-PDMS resin · SiH · Pt'},
-          E14P5A: {ciId:'E14P5A-ITM-0000840', pg:'Gels', sector:'Electronics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Siloxane'},
-          E14P30KP: {ciId:'E14P30KP-ITM-0001200', pg:'Sealant Materials', sector:'Construction', comm:'Y · SDS', relabel:'—', inci:'Dimethicone · D5 cyclics'},
-          SILAXLC: {ciId:'SILAXLC-ITM-0000912', pg:'Insulation', sector:'Power / Grid', comm:'Y · SDS', relabel:'—', inci:'PDMS · ATH'},
-          E14P10K: {ciId:'E14P10K-ITM-0001104', pg:'Foams', sector:'Consumer goods', comm:'Y · SDS', relabel:'—', inci:'PDMS · H2-donor · Pt'},
-          E14P10A: {ciId:'E14P10A-ITM-0000733', pg:'Foams', sector:'Construction', comm:'Y · SDS', relabel:'—', inci:'PDMS · Blowing agent'},
-          SIL034: {ciId:'SIL034-ITM-0004418', pg:'Coatings', sector:'Optics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Fluoropolymer'},
+          E14P60K: {ciId:'E14P60K-ITM-087962', sector:'Industrial / Personal Care', comm:'Y · SDS', relabel:'ELEMENT14* PDMS 60K/SDR', inci:'Dimethicone (Polydimethylsiloxane)'},
+          E14P125K: {ciId:'E14P125K-ITM-0000511', sector:'Electronics encapsulation', comm:'Y · SDS', relabel:'—', inci:'Vinyl-PDMS · SiH crosslinker · Pt'},
+          AF1270: {ciId:'AF1270-ITM-0000622', sector:'Electronics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Aluminium Oxide · Zinc Oxide'},
+          RTV133: {ciId:'RTV133-ITM-0000310', sector:'Electronics encapsulation', comm:'Y · SDS', relabel:'RTV133 A/B', inci:'Vinyl-PDMS resin · SiH · Pt'},
+          E14P5A: {ciId:'E14P5A-ITM-0000840', sector:'Electronics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Siloxane'},
+          E14P30KP: {ciId:'E14P30KP-ITM-0001200', sector:'Construction', comm:'Y · SDS', relabel:'—', inci:'Dimethicone · D5 cyclics'},
+          SILAXLC: {ciId:'SILAXLC-ITM-0000912', sector:'Power / Grid', comm:'Y · SDS', relabel:'—', inci:'PDMS · ATH'},
+          E14P10K: {ciId:'E14P10K-ITM-0001104', sector:'Consumer goods', comm:'Y · SDS', relabel:'—', inci:'PDMS · H2-donor · Pt'},
+          E14P10A: {ciId:'E14P10A-ITM-0000733', sector:'Construction', comm:'Y · SDS', relabel:'—', inci:'PDMS · Blowing agent'},
+          SIL034: {ciId:'SIL034-ITM-0004418', sector:'Optics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Fluoropolymer'},
           E14P200K: {ciId:'CI-DEMO-001'},
           NPI1024: {ciId:'CI-NPI-1024'},
           AF1290: {ciId:'CI-DEMO-002'}
@@ -86,8 +86,8 @@
           var s = SCN[q.sc], direct = s.ctx === 'DIRECT_ITEM', today = new Date().toISOString().slice(0, 10), by = 'R. Wijnands';
           var parts = [['cbom', 'BOM'], ['input', 'Input'], ['item', 'Item'], ['mono', 'Monomer']].filter(function(x){ return stageVal(q.sc, q.proc, x[0]) !== 'na'; }).map(function(x){ return x[1]; });
           var src = COMPOSITIONS.find(function(x){ return x.id === q.ci && !x.created; });
-          COMPOSITIONS.unshift({uid:'NEW-'+(++CMP_NEW_N), created:true, direct:direct, sc:q.sc, proc:q.proc, url:url, id:q.ci, name:ci.name, type:q.proc === 'PARTIAL_REACTION' ? 'WITH_REACTION' : 'Blend',
-            bu:src ? src.bu : '—', mats:src ? src.mats : [],
+          COMPOSITIONS.unshift({uid:'NEW-'+(++CMP_NEW_N), created:true, direct:direct, sc:q.sc, proc:q.proc, url:url, id:q.ci, name:ci.name,
+            mats:src ? src.mats : [],
             sites:[{p:direct ? 'Direct Item · '+s.label.replace(/ \(.*/, '') : 'LV01 · Leverkusen Factory-DE', cb:(direct ? 'ITEM-'+q.ci+'-001' : 'CB-'+q.ci+'-LV01-001'), sc:direct ? '' : 'Plant Default',
                     bom:direct || stageVal(q.sc, q.proc, 'mfg') === 'na' ? '—' : '00078827 · PV0001', v:null, at:'', req:{rev:1, st:'DRAFT', parts:parts, by:by, at:today}}], master:null});
           fnRenderList();
@@ -136,8 +136,8 @@
         wu('RTV133', ['WTFD'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Input':'55.00', 'Item':'55.00'});
         var WU_STAGE_KEY = {'Composition BOM':'BOM', 'Input':'Input', 'Item':'Item'};
 
-        var FL = {by:'product', kw:'', st:'All', plant:'All', bu:'All'};   // 적용된 검색 조건
-        function flActive(){ return !!($.trim(FL.kw) || FL.st !== 'All' || FL.plant !== 'All' || FL.bu !== 'All'); }
+        var FL = {by:'product', kw:'', st:'All', plant:'All'};   // 적용된 검색 조건
+        function flActive(){ return !!($.trim(FL.kw) || FL.st !== 'All' || FL.plant !== 'All'); }
         // Where-used 결과 — 이 제품에서 키워드에 걸린 성분 줄들 (플랜트 조건 반영)
         function wuHits(c){
           var q = $.trim(FL.kw).toLowerCase(); if(!q) return [];
@@ -167,7 +167,6 @@
         function flMatch(c){
           var cs = ciStatus(c), m = CMETA[c.id] || {};
           if(FL.st !== 'All' && ciStLbl(cs) !== FL.st) return null;
-          if(FL.bu !== 'All' && c.bu !== FL.bu) return null;
           if(FL.by === 'wu'){
             if(!$.trim(FL.kw)) return FL.plant === 'All' || c.sites.some(function(s){ return pcode(s.p) === FL.plant; }) ? {lines:''} : null;
             var h = wuHits(c); return h.length ? {lines:wuLines(c, h), hits:h} : null;
@@ -184,7 +183,7 @@
           var parts = [];
           if($.trim(FL.kw)) parts.push((FL.by === 'wu' ? 'Where-used · ' : '')+$('<div>').text(FL.kw).html());
           else if(FL.by === 'wu') parts.push('Where-used');
-          if(FL.st !== 'All') parts.push(FL.st); if(FL.plant !== 'All') parts.push(FL.plant); if(FL.bu !== 'All') parts.push(FL.bu);
+          if(FL.st !== 'All') parts.push(FL.st); if(FL.plant !== 'All') parts.push(FL.plant);
           var plants = {}; (hits || []).forEach(function(r){ plants[r.plant] = 1; });
           var cnt = FL.by === 'wu' && $.trim(FL.kw) ? n+' product'+(n === 1 ? '' : 's')+' · '+Object.keys(plants).length+' plant'+(Object.keys(plants).length === 1 ? '' : 's') : n+' item'+(n === 1 ? '' : 's');
           $('#srchChip').html('<span class="roundBox bdBlue cmpSrchChip">'+parts.join(' · ')+'<span class="ml10 fontM">'+cnt+'</span><i class="material-icons jsSrchClear" data-tip="Clear filters">close</i></span>');
@@ -245,9 +244,9 @@
           // 검색 조건 모달 (S-NPI pjSrchModal 양식) — Search By 를 바꾸면 Keyword 안내 문구도
           $('#cmpSrchModal').modal();
           $('#cmpSrchModal select').formSelect({ dropdownOptions: { container: document.body } });
-          function csCrit(){ return {by:$('#csBy').val(), kw:$('#csKw').val(), st:$('#csSt').val(), plant:$('#csPlant').val(), bu:$('#csBu').val()}; }
+          function csCrit(){ return {by:$('#csBy').val(), kw:$('#csKw').val(), st:$('#csSt').val(), plant:$('#csPlant').val()}; }
           function csApply(c){
-            $('#csBy').val(c.by || 'product'); $('#csKw').val(c.kw || ''); $('#csSt').val(c.st || 'All'); $('#csPlant').val(c.plant || 'All'); $('#csBu').val(c.bu || 'All');
+            $('#csBy').val(c.by || 'product'); $('#csKw').val(c.kw || ''); $('#csSt').val(c.st || 'All'); $('#csPlant').val(c.plant || 'All');
             $('#cmpSrchModal select').formSelect({ dropdownOptions: { container: document.body } }); csHint();
           }
           function csHint(){ $('#csKw').attr('placeholder', $('#csBy').val() === 'wu' ? 'Substance, CAS or raw material code — e.g. D4, 556-67-2' : 'Product, Compliance Item or Material'); }
@@ -259,13 +258,13 @@
           });
           $('#csKw').on('keydown', function(e){ if(e.which === 13) $('#csSearch').click(); });
           $(document).on('click', '#csReset', function(){ csApply({}); });
-          $(document).on('click', '.jsSrchClear', function(){ FL = {by:'product', kw:'', st:'All', plant:'All', bu:'All'}; csApply({}); fnRenderList(); });
+          $(document).on('click', '.jsSrchClear', function(){ FL = {by:'product', kw:'', st:'All', plant:'All'}; csApply({}); fnRenderList(); });
           initSavedSearch({ key:'savedSearch_composition', area:'#csSaveArea', collect:csCrit, apply:csApply });
 
           fnRenderList();
         });
 
-        // 좌측 목록 — 참조 Overview 열: Plant(s) · Current Step · Status · Updated (+ Business Unit)
+        // 좌측 목록 — 참조 Overview 열: Plant(s) · Current Step · Status · Updated
         function fnRenderList(){
           var html = '', n = 0, hits = [];
           COMPOSITIONS.forEach(function(c){
@@ -286,7 +285,6 @@
                  +        sites
                  +        '<span class="cmpDiv"></span>'
                  +        (c.sc ? '<div class="roundBox contVal1" data-tip="Business Scenario — Start New Composition">'+SCN[c.sc].label.replace(/ \(.*/, '')+'</div>' : '')
-                 +        (c.bu === '—' ? '' : '<div class="roundBox contVal2">'+c.bu+'</div>')
                  +        '<div class="roundBox contVal3" data-tip="Updated">'+cs.last+'</div>'
                  +      '</div></div>')+(hit.lines ? '<div class="wuLines">'+hit.lines+'</div>' : '')
                  +    '</section>'
@@ -320,7 +318,7 @@
           // NEW — 아직 Material · 공장 · BOM 이 없음: 항목은 다 보이고 값은 — (Compliance Item 만 값 있음, hoo 2026-12-16)
           $("#smMore").toggle(!c.fresh);
           if(c.fresh){
-            $("#smInfo").html(infoRow('Compliance Item', m.ciId || '—') + ['Material','Manufacturing Sites','Process','Composition / Variant','Business Unit','Product Group','Sector of Use','Commercial · Trigger','Relabel names','INCI (component-based)','Last updated'].map(function(l){ return infoRow(l, '—'); }).join(''));
+            $("#smInfo").html(infoRow('Compliance Item', m.ciId || '—') + ['Material','Manufacturing Sites','Composition / Variant','Sector of Use','Commercial · Trigger','Relabel names','INCI (component-based)','Last updated'].map(function(l){ return infoRow(l, '—'); }).join(''));
             return;
           }
           $("#smInfo").html(
@@ -328,10 +326,7 @@
             + infoRow('Material',                c.mats.join(' · ') || '—')
             + infoRow('Manufacturing Sites',     c.direct ? '—' : c.sites.map(function(s){ return pcode(s.p); }).filter(function(p, i, a){ return a.indexOf(p) === i; }).join(' · '))
             + (c.sc ? infoRow('Business Scenario', SCN[c.sc].label) : '')
-            + infoRow('Process',                 c.type === 'Blend' ? 'Blend only' : 'Reaction involved')
             + infoRow('Composition / Variant',   (c.sc ? SCN[c.sc].ctx : 'CMP-'+c.mats[0]+' / BASE'))
-            + infoRow('Business Unit',           c.bu)
-            + infoRow('Product Group',           m.pg || '—')
             + infoRow('Sector of Use',           m.sector || '—')
             + infoRow('Commercial · Trigger',    m.comm || '—')
             + infoRow('Relabel names',           m.relabel || '—')
@@ -524,15 +519,6 @@
             <option>LV01</option><option>WTFD</option><option>TG01</option><option>BZ01</option><option>CH01</option>
           </select>
           <label>Plant</label>
-        </div>
-      </div>
-      <div class="row mb0">
-        <div class="input-field col s6">
-          <select id="csBu">
-            <option value="All" selected>All</option>
-            <option>Silicone Fluids</option><option>HPE</option><option>Specialty</option><option>Consumer</option><option>Adv. Sealants</option>
-          </select>
-          <label>Business Unit</label>
         </div>
       </div>
       <div class="dashSaveArea" id="csSaveArea"></div>
