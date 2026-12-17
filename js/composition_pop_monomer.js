@@ -41,7 +41,6 @@ var MN_SIM = {
 };
 function mnNum(x){ return x == null || x === '' ? '—' : (+x).toFixed(4); }
 function mnLocked(){ return apLocked() || !cmpReq(); }   // 결재 중 · 요청 대상 CBOM 을 고르기 전 = 보기 모드
-function mnCopy(o){ return JSON.parse(JSON.stringify(o)); }
 // ── Simulation Source CBOM — 고를 수 있는 원본 = 맥락마다 Active 버전 + Working Draft (수정 요청 17A) ──
 function mnSrcList(){
   var a = [];
@@ -62,25 +61,19 @@ function mnSrcSel(){
 function mnSimSet(){ var s = mnSrcSel(); return (s && MN_SIM[s.key]) || null; }
 function mnSim(cas, i){ var m = mnSimSet(); return m && m[cas] ? m[cas][i] : null; }
 
-// Update 시작 · 버리기 · 성분 추가 (참조 monomerCreateUpdate / monomerCopyCur / monomerCopySim / monomerAddSub)
-function mnStart(basis){
-  if(MN.upd || mnLocked()) return;
-  var src = mnSrcSel();
-  MN.upd = basis === 'manual' ? [] : MN.subs.map(function(s){ return {sid:s.sid, name:s.name, cas:s.cas, ct:s.ct, p:basis === 'cur' ? s.pCur : mnSim(s.cas, 0), m:basis === 'cur' ? s.mCur : mnSim(s.cas, 1)}; });
-  MN.updBasis = {cur:'Copy Current', sim:'Copy Simulated'+(src ? ' · '+src.id : ''), manual:'Manual'}[basis];
-  MN.updSrc = basis === 'sim' && src ? {key:src.key, draft:src.draft, id:src.id} : null;
-  tlToast({html:'Monomer Composition '+cmpVer()+' Draft started — '+MN.updBasis, type:'ok'});
-  apDirty(); bwRender();
-}
 // 수정 모드 = Monomer Update 도 자동으로 열림(이전 버전 값 그대로, 사용자는 고치기만) · 수정 모드가 끝나면 정리 (hoo 2026-12-14)
 function mnAuto(){
   if(apLocked()) return;
   if(!cmpReq()){ if(MN.upd){ MN.upd = null; MN.updBasis = ''; MN.updSrc = null; } return; }
   if(!MN.upd) MN.upd = MN.subs.map(function(s){ return {sid:s.sid, name:s.name, cas:s.cas, ct:s.ct, p:s.pCur, m:s.mCur}; });
 }
-function mnDiscard(){ MN.upd = null; MN.updBasis = ''; MN.updSrc = null; tlToast({html:'Monomer Composition Update discarded'+(MN.ver ? ' — v'+MN.ver+' stays Current' : ''), type:'info'}); bwRender(); }
-// 성분 추가 — 성분 마스터 검색(Item 카드와 같은 모달). 자유 입력 없음
-function mnAddOpen(){ cmpSubPickOpen('· Monomer Composition', mnAddApply); }
+// 성분 추가 — 표 맨 아래 빈 줄 + 성분 퀵서치 (mapis 공통 추가 방식, hoo 2026-12-17). 자유 입력 없음, 값은 그 줄에서
+function mnAddOpen(){ MN.pend = true; mnRenderMx(); cmpQsGo('#mnQs'); }
+function mnQsPick(s){
+  MN.pend = false;
+  if(mnAddApply(s) === false) return;
+  $('#mnMx .jsMnNum[data-i="'+(MN.upd.length - 1)+'"][data-f="p"]').focus();
+}
 function mnAddApply(s){
   if(MN.upd.some(function(u){ return u.cas === s.cas; })){ tlToast({html:s.name+' is already in this Update', type:'warn'}); return false; }
   MN.upd.push({sid:s.id, name:s.name, cas:s.cas, ct:'', p:null, m:null, added:true});
@@ -172,7 +165,9 @@ function mnRenderMx(){
          + '<td class="ar mnGs mnCur">'+mnNum(c && c.mCur)+'</td><td class="ar">'+mnNum(mnSim(s.cas, 1))+'</td>'+upd('m', 'mCur')
          + '</tr>';
   }).join('');
-  if(!rows.length){ $('#mnMx tbody').html('<tr><td class="ac grey-text" colspan="'+(2 + n * 2)+'">'+(up ? 'Add Substance to start the breakdown' : 'No Monomer Composition yet')+'</td></tr>'); return; }
+  if(!ed) MN.pend = false;
+  if(MN.pend) body += '<tr class="mnPend"><td class="al">'+cmpQsIn('mnQs', 'Search substance')+'</td><td class="ac">'+cmpQsDel('jsMnPendDel')+'</td><td class="mnGs" colspan="'+n+'"></td><td class="mnGs" colspan="'+n+'"></td></tr>';
+  if(!rows.length && !MN.pend){ $('#mnMx tbody').html('<tr><td class="ac grey-text" colspan="'+(2 + n * 2)+'">'+(up ? 'Add Substance to start the breakdown' : 'No Monomer Composition yet')+'</td></tr>'); return; }
   function sum(f){ return MN.subs.reduce(function(a, s){ return a + (+s[f] || 0); }, 0); }
   function simSum(i){ var m = mnSimSet(); return m ? Object.keys(m).reduce(function(a, k){ return a + m[k][i]; }, 0).toFixed(4) : '—'; }
   var pt = mnTot('p');
@@ -182,6 +177,7 @@ function mnRenderMx(){
         + '<td class="ar fontB mnGs">'+(MN.subs.length ? sum('mCur').toFixed(4) : '—')+'</td><td class="ar fontB">'+simSum(1)+'</td>'
         + (up ? '<td class="ar fontB mnEditCell" data-tip="Not normalized — any total ≥ 0 is valid">'+mnTot('m').toFixed(4)+'</td>' : '') + '</tr>';
   $('#mnMx tbody').html(body);
+  if(MN.pend) cmpQs('#mnQs', {src:cmpSubQs(function(x){ return MN.upd.some(function(u){ return u.cas === x.cas; }); }), pick:mnQsPick});
 }
 function mnRender(){ mnAuto(); mnRenderCtx(); mnRenderBar(); mnRenderMx(); }
 
@@ -193,6 +189,7 @@ $(function(){
   $('#mnMx').on('click', '.jsMnDel', function(){ MN.upd.splice($(this).data('i'), 1); apDirty(); bwRender(); });
   $('#mnLegal').on('click', '.jsMnMerp', function(){ tlToast({html:$(this).data('reg')+' Legal Composition opens in MERP — authoring, approval and release are owned by Product Stewardship / HazCom', type:'info'}); });
   $('#mnBar').on('click', '#mnAddBtn', mnAddOpen);
+  $('#mnMx').on('click', '.jsMnPendDel', function(){ MN.pend = false; mnRenderMx(); });
   $('#mnMx').on('change', '.jsMnNum', function(){ var raw = $(this).val().replace(/[^0-9.]/g, ''); MN.upd[$(this).data('i')][$(this).data('f')] = raw === '' ? null : +(+raw).toFixed(4); apDirty(); bwRender(); });
   $('#mnMx').on('change', '.jsMnCt', function(){ MN.upd[$(this).data('i')].ct = $(this).val(); apDirty(); bwRender(); });
 });

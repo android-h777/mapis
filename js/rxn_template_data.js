@@ -63,7 +63,7 @@ var RXT = (function(){
     desc:'Reusable default chemistry for applicable silicone compositions.', formula:ropFormula,
     conv:97, tFrom:140, tTo:160, hFrom:4, hTo:6, cat:S('SU-001310'), pressure:'', atm:'Nitrogen', other:'', notes:'',
     lines:ropLines(), prods:ropProds(97),
-    scopes:[sc('E14P60K', '', '', '', '2025-03-01'), sc('E14P125K', '', '', '', '2025-03-01'), sc('E14P10K', '', '', '', '2025-09-15')], rules:rules()}, o); }
+    scopes:[sc('E14P60K', '', '', '', '2025-03-01'), sc('E14P125K', '', '', '', '2025-03-01'), sc('E14P10K', '', '', '', '2025-09-15'), sc('E14P200K', '', '', '', '2026-12-16', 'New CI — no manufacturing context yet')], rules:rules()}, o); }
   return [
     {id:'ROP-001', vers:[
       rop(1, 'SUPERSEDED', {conv:95, tFrom:140, tTo:165, hFrom:4, hTo:8, prods:ropProds(95), scopes:[sc('E14P60K', '', '', '', '2025-03-01')], at:'2025-03-01', by:'A. Mueller', sum:'Initial release'}),
@@ -87,7 +87,7 @@ var RXT = (function(){
        conv:98, tFrom:20, tTo:40, hFrom:12, hTo:24, cat:null, pressure:'', atm:'Air', other:'', notes:'',
        lines:[{sub:S('SU-070131'), role:'REACTANT', fg:'≡Si–OH', beh:'Reacts', res:'2', match:'Required', note:''}, {sub:S('SU-009006'), role:'REACTANT', fg:'≡Si–OH', beh:'Reacts', res:'2', match:'Optional', note:''}],
        prods:[{sub:S('SU-063148'), role:'PRODUCT', yield:98, origin:'Rxn Product', ctype:'Active', note:''}, {sub:S('SU-007732'), role:'BYPRODUCT', yield:2, origin:'By-product', ctype:'Impurity', note:''}],
-       scopes:[sc('RTV133', '', '', '', '2025-05-20'), sc('E14P10A', '', '', '', '2026-01-12'), sc('E14P30KP', 'LV01', '', '', '2026-01-12')],
+       scopes:[sc('RTV133', '', '', '', '2025-05-20'), sc('E14P10A', '', '', '', '2026-01-12'), sc('E14P30KP', 'LV01', '', '', '2026-01-12'), sc('NPI1024', '', '', '', '2026-12-16', 'New CI — no manufacturing context yet')],
        rules:rules({sih:'No', sihChem:'Expected No'}), at:'2026-01-12', by:'M. Diaz', sum:'Silanol co-reactant line added · E14P10A · E14P30KP (LV01) added'}]}
   ];
 })();

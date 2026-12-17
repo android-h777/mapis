@@ -265,8 +265,8 @@ function bwRenderMx(){
   var cols = bwCols();
   var $t = $('#bwMx');
   if(!cols.length){
-    $t.find('thead').html('<tr><th class="al">Composition ID</th><th class="al">Ingredient</th><th class="al">Ingredient Type</th></tr>');
-    $t.find('tbody').html('<tr><td colspan="3" class="ac grey-text">Select BOMs in Display Selection</td></tr>');
+    $t.find('thead').html('<tr><th class="al">Compliance ID</th><th class="al">Ingredient</th></tr>');
+    $t.find('tbody').html('<tr><td colspan="2" class="ac grey-text">Select BOMs in Display Selection</td></tr>');
     return;
   }
   var groups = [];
@@ -276,7 +276,7 @@ function bwRenderMx(){
     col.gi = groups.length - 1; col.gs = groups[col.gi].n === 1;
   });
   function gc(col){ return col.gs ? ' bwGs' : ''; }   // 공장 구분 — 플랜트 묶음 첫 열 세로선
-  var h1 = '<tr><th class="al nowrap" rowspan="2">Composition ID</th><th class="al nowrap" rowspan="2">Ingredient</th><th class="al nowrap" rowspan="2">Ingredient Type</th>'
+  var h1 = '<tr><th class="al nowrap" rowspan="2">Compliance ID</th><th class="al nowrap" rowspan="2">Ingredient</th>'
          + groups.map(function(g){ return '<th class="ac nowrap bwGs" colspan="'+g.n+'">'+g.plant.key+' · Mat '+g.plant.mat+'</th>'; }).join('') + '</tr>';
   var h2 = '<tr>' + cols.map(function(col){
     var c = col.ctx;
@@ -303,7 +303,7 @@ function bwRenderMx(){
   var sums = cols.map(function(){ return 0; });
   var body = BW_ING.filter(function(ing){ return editing || cols.some(function(col){ return bwCell(ing, col).val != null; }); }).map(function(ing){
     return '<tr data-cid="'+ing.cid+'"><td class="al nowrap"><a href="javascript:;" class="link jsBwIng" data-tip="Open ingredient composition" data-tip-pos="bottom">'+ing.comp+'</a></td>'
-         + '<td class="al nowrap"><span class="matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+ing.name+'</span>'+bwAddTag(ing, cols)+'</td><td class="al nowrap">'+ing.type+'</td>'
+         + '<td class="al nowrap"><span class="matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+ing.name+'</span>'+bwAddTag(ing, cols)+'</td>'
          + cols.map(function(col, i){
              var cell = bwCell(ing, col);
              if(bwCounts(cell, col.kind)) sums[i] += cell.val;
@@ -321,7 +321,7 @@ function bwRenderMx(){
                   +   '</select></td>';
            }).join('') + '</tr>';
   }).join('');
-  body += '<tr class="fontB bwTot"><td class="al fontB" colspan="3">TOTAL</td>' + sums.map(function(s, i){
+  body += '<tr class="fontB bwTot"><td class="al fontB" colspan="2">TOTAL</td>' + sums.map(function(s, i){
     var comp = cols[i].kind !== 'MFG';
     // Tolling 새 조성(참조 renderBOMW · CC_ACTIVE.mode TOLLING): 부분 CBOM — 100% 미만도 유효(모르는 몫 = 수탁사 조달), 100% 로 맞추지 않음
     var partial = cols[i].kind === 'DRAFT' && bwTolling() && s < 100 - 0.01 && s > 0;
@@ -335,19 +335,19 @@ function bwRenderMx(){
   bwStick();
 }
 
-// 가로 스크롤 때 Composition ID · Ingredient · Ingredient Type 고정 (position:sticky — left 는 실제 너비로)
+// 가로 스크롤 때 Compliance ID · Ingredient 고정 (Ingredient Type 열은 뺌 — hoo 2026-12-16) (position:sticky — left 는 실제 너비로)
 function bwStick(){
-  var $t = $('#bwMx'), heads = $t.find('thead tr:first th').slice(0, 3), lefts = [0];
-  if(heads.length < 3) return;
+  var $t = $('#bwMx'), heads = $t.find('thead tr:first th').slice(0, 2), lefts = [0];
+  if(heads.length < 2) return;
   // 세로 스크롤 때 두 번째 머리 줄이 첫 줄 밑에 붙어 있게
   var r1 = $t.find('thead tr:first')[0]; $t.find('thead tr:eq(1) th').css('top', r1 ? r1.getBoundingClientRect().height + 'px' : 0);
-  heads.each(function(i){ if(i < 2) lefts.push(lefts[i] + this.getBoundingClientRect().width); });
-  function stick($cells){ $cells.each(function(i){ $(this).addClass('bwStick' + (i === 2 ? ' bwStickEnd' : '')).css('left', lefts[i] + 'px'); }); }
+  heads.each(function(i){ if(i < 1) lefts.push(lefts[i] + this.getBoundingClientRect().width); });
+  function stick($cells){ $cells.each(function(i){ $(this).addClass('bwStick' + (i === 1 ? ' bwStickEnd' : '')).css('left', lefts[i] + 'px'); }); }
   stick(heads);
   $t.find('tbody tr').each(function(){
     var $f = $(this).children('td').first();
-    if($f.attr('colspan') === '3') $f.addClass('bwStick bwStickEnd').css('left', '0px');   // TOTAL
-    else stick($(this).children('td').slice(0, 3));
+    if($f.attr('colspan') === '2') $f.addClass('bwStick bwStickEnd').css('left', '0px');   // TOTAL
+    else stick($(this).children('td').slice(0, 2));
   });
 }
 
@@ -422,6 +422,7 @@ function bwCancelRev(k, quiet){
 //   새 CBOM = 새 ID + v1 Draft (Revision 아님). 어디에 적용할지만 고르면 됨:
 //   · 복사 대상 = 고른 맥락에 지금 적용되는 Active CBOM (없으면 MFG BOM) — 따로 고르지 않음
 //   · 같은 정확한 Applicability Key 의 CBOM 이 이미 있는 선택지는 처음부터 못 고름 (Validate 단계 대신)
+//   · Scope 3중 선택 카드는 뺌 (hoo 2026-12-16) — 플랜트에서 아직 비어 있는 첫 Scope 를 자동으로 (Plant Default → Material Override → BOM Variant Override)
 var BN = {};
 var BN_SCOPES = [
   ['PLANT_DEFAULT', 'Plant Default', 'Default composition of the plant'],
@@ -433,8 +434,7 @@ function bnTaken(plant, scope, skey){ return BW_CTX.find(function(c){ return c.p
 function bnFreeVars(plant){ return bwPlant(plant).vars.filter(function(v){ return !bnTaken(plant, 'BOM_VARIANT_OVERRIDE', v.vid); }); }
 function bnScopeFree(plant, scope){ return scope === 'BOM_VARIANT_OVERRIDE' ? bnFreeVars(plant).length > 0 : !bnTaken(plant, scope, scope === 'MATERIAL_OVERRIDE' ? bwPlant(plant).mat : undefined); }
 function bnPlantFree(plant){ return BN_SCOPES.some(function(s){ return bnScopeFree(plant, s[0]); }); }
-function bnTakenTip(c){ return c.cbom+' '+(c.noActive ? (BW_DRAFT[c.key] || {}).ver+' DRAFT' : c.ver)+' already covers this — '+(c.noActive || BW_DRAFT[c.key] ? 'edit its Working Draft' : 'change it with Start Update'); }
-// 막힌 선택이면 그 플랜트에서 고를 수 있는 첫 Scope · Variant 로
+// Scope 가 없거나 막혔으면 그 플랜트에서 고를 수 있는 첫 Scope · Variant 로
 function bnFix(){
   if(!bnPlantFree(BN.plant)) BN.plant = (BW_PLANTS.find(function(x){ return bnPlantFree(x.key); }) || {key:BN.plant}).key;
   if(!BN.scope || !bnScopeFree(BN.plant, BN.scope)) BN.scope = (BN_SCOPES.find(function(s){ return bnScopeFree(BN.plant, s[0]); }) || [null])[0];
@@ -443,7 +443,7 @@ function bnFix(){
 }
 function bnOpen(){
   if(cmpReq() || apLocked()) return;   // 요청은 한 번에 하나만 — 새 CBOM 이 곧 새 요청의 대상
-  BN = {scope:'PLANT_DEFAULT', plant:BW_TARGET || 'LV01', vid:''};
+  BN = {scope:null, plant:BW_TARGET || 'LV01', vid:''};
   bnRender(); $('#bwNewModal').modal('open');
 }
 function bnPlant(){ return bwPlant(BN.plant); }
@@ -461,13 +461,7 @@ function bnNextId(){
   var n = 1; while(used.indexOf(n) > -1) n++;
   return {key:BN.plant+'_'+('00'+n).slice(-3), code:'CB-E14P60K-'+BN.plant+'-'+('00'+n).slice(-3)};
 }
-function bnScopeTxt(){ return bwScopeTxt(bnScopeCtx()); }
 function bnRow(lbl, val){ return '<div class="row"><div class="col s4 ar pl0">'+lbl+'</div><div class="col s8 val">'+val+'</div></div>'; }
-function bnPick(k, on, lbl, desc, off){
-  return '<div class="cmpCard ccPick bnPick'+(on ? ' ing' : '')+(off ? ' bnOff' : '')+'" data-v="'+k+'"'+(off ? ' data-tip="'+apEsc(off)+'"' : '')+'>'
-       +   '<div class="cmpCardTop"><span class="cmpCardName">'+lbl+'</span><i class="material-icons ccPickOk">check_circle</i></div>'
-       +   '<div class="ccPickDesc">'+desc+'</div></div>';
-}
 // 미리보기 — CI → 플랜트 → Applicability 칩 한 줄
 function bnTrail(){ return '<span class="roundBox bdGray">CI E14P60K</span><i class="material-icons bnArr">arrow_forward</i><span class="roundBox bdGray">'+BN.plant+'</span><i class="material-icons bnArr">arrow_forward</i>'+bwScopeChip(bnScopeCtx()); }
 function bnRender(){
@@ -477,11 +471,7 @@ function bnRender(){
   var key = BN.scope === 'MATERIAL_OVERRIDE' ? bnRow('Material', '<span class="fontM">'+p.mat+'</span>')
           : BN.scope === 'BOM_VARIANT_OVERRIDE' ? bnRow('MFG BOM Variant', '<select class="browser-default ccSel" id="bnVar">'+p.vars.map(function(v){ var t = bnTaken(BN.plant, 'BOM_VARIANT_OVERRIDE', v.vid); return '<option value="'+v.vid+'"'+(v.vid === BN.vid ? ' selected' : '')+(t ? ' disabled' : '')+'>'+v.bom+' '+v.pv+(t ? ' — '+t.cbom+' already applies' : '')+'</option>'; }).join('')+'</select>')
           : '';
-  var h = '<div class="cmpGrid ccGrid bnGrid3">' + BN_SCOPES.map(function(s){
-      var off = '';
-      if(!bnScopeFree(BN.plant, s[0])) off = s[0] === 'BOM_VARIANT_OVERRIDE' ? 'Every MFG BOM Variant of '+BN.plant+' already has its own CBOM' : bnTakenTip(bnTaken(BN.plant, s[0], s[0] === 'MATERIAL_OVERRIDE' ? p.mat : undefined));
-      return bnPick(s[0], BN.scope === s[0], s[1], s[2], off); }).join('') + '</div>'
-    + '<div class="inputArea mt20">' + bnRow('Plant', plantSel) + key;
+  var h = '<div class="inputArea">' + bnRow('Plant', plantSel) + key;
   if(ok){
     var src = bnSource(), id = bnNextId();
     h += bnRow('Applicability', '<div class="fLine vCenter bnTrail">'+bnTrail()+'</div>')
@@ -513,8 +503,9 @@ function bnCreate(){
 }
 
 // 코멘트 묻기 모달 (필수 입력)
-function bwAsk(title, label, okLbl, done){
+function bwAsk(title, label, okLbl, done, warn){
   $('#bwAskTit').text(title); $('#bwAskLbl').text(label); $('#bwAskOk .label').text(okLbl);
+  $('#bwAskWarn').toggleClass('hide', !warn).html(warn || '');   // 막지는 않는 경고 한 줄 (예: Item Update Recommended)
   $('#bwAskTxt').val(''); $('#bwAskModal').data('done', done).modal('open');
   setTimeout(function(){ $('#bwAskTxt').focus(); }, 250);
 }
@@ -581,7 +572,7 @@ function bwPruneAdded(){
   });
 }
 
-// ── 원료 조성 정보 (Composition ID 링크) — MERP 에서 받은 원료 마스터 · 조성을 읽기 전용 모달로 ──
+// ── 원료 조성 정보 (Compliance ID 링크) — MERP 에서 받은 원료 마스터 · 조성을 읽기 전용 모달로 ──
 //   실제 개발: MERP 인터페이스로 받아 이 모달에 채움. 지금 항목 · 값은 임시(hoo "내용은 적당히") — 성분은 Input 카드의 IN_SUBS 와 같은 값
 var BW_ING_MERP = {
   '005786':  {mtype:'ROH · Purchased', supplier:'Dow Silicones',       ver:'v3', st:'Released', sync:'2026-04-28 09:14'},
@@ -626,14 +617,9 @@ $(function(){
   $('#bwSelBody').on('change', '.jsBwCbom', function(){ BW_SEL.cb[$(this).data('ctx')] = this.checked; cmpAnimTable('#bwMx', bwRenderMx); });
   // + New CBOM 마법사
   $('#bwNewBtn').on('click', bnOpen);
-  $('#bnBody').on('click', '.bnPick:not(.bnOff)', function(){ BN.scope = $(this).data('v'); bnRender(); });
-  $('#bnBody').on('change', '#bnPlant', function(){ BN.plant = this.value; bnRender(); });
+  $('#bnBody').on('change', '#bnPlant', function(){ BN.plant = this.value; BN.scope = null; bnRender(); });
   $('#bnBody').on('change', '#bnVar', function(){ BN.vid = this.value; bnRender(); });
   $('#bnFoot').on('click', '.jsBnCreate:not(.disabled)', bnCreate);
-  if(window.glassTrack){
-    $('#bnBody').on('mousemove', '.bnPick', glassTrack);
-    $('#bnBody').on('mouseleave', '.bnPick', function(){ if(typeof glassClear === 'function') glassClear(this); });
-  }
   $('#bwAddBtn').on('click', bwAddOpen);
   $('#bwAddQ').on('input', function(){ bwAddList($(this).val()); });
   $('#bwAddTbody').on('click', '.jsBwAddPick', function(){ bwAddPick($(this).data('id')); });

@@ -21,7 +21,6 @@ function apRevLbl(n){ return 'Rev.' + (n < 10 ? '0' : '') + n; }
 function apRevOf(lbl){ var n = 0; (typeof REF_REV !== 'undefined' ? REF_REV : []).forEach(function(r){ if(r.cb === lbl && r.rev > n) n = r.rev; }); return n; }
 function apNext(){ return apRevOf(cmpReqLbl()) + 1; }
 function apReqId(){ return cmpReqLbl()+' '+apRevLbl(apNext()); }
-function apReqShort(){ var l = cmpReqLbl(); return (l === 'Direct Item' ? 'Direct' : l.split(' · ').pop().split('-').slice(-2).join('-'))+' '+apRevLbl(apNext()); }
 function apLine(){ return [
   {type:'Author (Drafter)',  name:'R. Wijnands', date:bwNow().slice(0, 10), st:'drafted'},
   {type:'Technology Leader', name:'Charles Kim', date:'-', st:''}
@@ -69,7 +68,7 @@ function apRender(){
   $('#apNote').toggle(!!note).html(note);
 
   $('#apLine').html((AP.appr || AP.last).map(function(r){
-    return '<tr'+(r.st === 'pending' ? ' class="active"' : '')+'><td class="al">'+r.type+'</td><td class="al">'+r.name+'</td><td class="ac">'+r.date+'</td><td class="ac">'+apprRowBadge(r.st)+'</td></tr>';
+    return '<tr'+(r.st === 'pending' ? ' class="active"' : '')+'><td class="ac">'+r.type+'</td><td class="ac">'+r.name+'</td><td class="ac">'+r.date+'</td><td class="ac">'+apprRowBadge(r.st)+'</td></tr>';
   }).join(''));
 
   apHdr();
@@ -111,13 +110,15 @@ function apAct(act){
       tlToast({html:'Check failed — '+bad[0].cardLbl+' · '+bad[0].issues[0]+(bad.length > 1 || bad[0].issues.length > 1 ? ' …' : ''), type:'warn'});
       bwRender(); return;
     }
+    var rk = cmpReq(), warn = rk && rk !== 'DIRECT' && typeof itRecLeft === 'function' && itRecLeft(rk)
+      ? 'Item Composition — Update Recommended: this request changes the Simulated Item, but <span class="nowrap">'+itId(rk)+' v'+IT.ver[rk]+'</span> is not updated' : '';
     bwAsk('Submit for Approval — '+id, 'Change summary / approval comment', 'Submit', function(cm){
       AP.status = 'IN_REVIEW'; AP.submitComment = cm; AP.submittedAt = bwNow(); AP.returnComment = '';
       AP.appr.forEach(function(r, i){ if(i){ r.st = ''; r.date = '-'; } }); AP.appr[0].st = 'drafted'; AP.appr[0].date = today; AP.appr[1].st = 'pending';
       apSync();
       tlToast({html:id+' submitted for approval — all changes are locked, Current stays unchanged until the last approval', type:'ok'});
       bwRender();
-    });
+    }, warn);
     apRender();
     return;
   }

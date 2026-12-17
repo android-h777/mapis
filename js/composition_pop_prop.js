@@ -151,7 +151,6 @@ function prDiff(){
   c.studies.forEach(function(r){ if(!u.studies.some(function(x){ return x.id === r.id; })) s++; });
   return {p:p, s:s};
 }
-function prChanged(){ return !!PR.upd; }
 function prCommit(){ PR.cur = PR.upd; PR.cur.ver = msVer(); PR.upd = null; }
 function prApItems(){
   if(!PR.upd) return [];

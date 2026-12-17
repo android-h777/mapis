@@ -6115,7 +6115,6 @@ select.browser-default {
 .ccWizard .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }   /* 운영 common.css 비활성 버튼과 같은 회색 */
 .ccWizard .hBtn.disabled i { color: #d2d2d2 !important; }
 .ccHint { font-size: 13px; color: #c46a04; }
-.ccWizard .ccSel.ccReq { border-color: rgba(232,126,5,.6); background: rgba(232,126,5,.06); }
 .ccRadios { display: flex; flex-direction: column; gap: 5px; padding: 5px 0; }
 .ccRadios label { display: inline-flex; align-items: center; }
 .ccRadios label > span { color: #000; font-size: 14px; }
@@ -6163,28 +6162,17 @@ select.browser-default {
 .cnStage .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 .cnStage .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
 .cnStage .roundBox.bdGray   { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
-/* Direct Item — Item Composition 오른쪽 칩 (플랜트 Update 대신) */
-.itDirect { padding: 0 10px; line-height: 20px; border-color: transparent; background: rgba(137,159,106,.16); color: #6f8553; }
 
-
-/* ── Composition 서머리 상단 — 규제/시험 배지(고정 예시 3종) ── */
-/* 배지: 아이콘+색으로 상태 표기. bio=적 / agri=녹 / retest=주황 (모듈 팔레트 통일) */
-.cmpBadges { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 10px 10px; }
-.cmpBadge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
-  padding: 4px 12px; border-radius: 14px; border: 1px solid; background: #fff; }
-.cmpBadge i { font-size: 15px; line-height: 1; font-variation-settings: 'opsz' 20, 'wght' 500; }
-.cmpBadge.bio    { color: #bb2649; border-color: rgba(187,38,73,.4);  background: rgba(187,38,73,.06); }
-.cmpBadge.agri   { color: #6a8f3c; border-color: rgba(106,143,60,.4); background: rgba(106,143,60,.09); }
-.cmpBadge.retest { color: #e87e05; border-color: rgba(232,126,5,.4);  background: rgba(232,126,5,.09); }
 /* 리스트 — Where-used 결과 줄 · 적용 조건 칩 */
 .mainList .wuLines { margin-top: 5px; }
 .cmpSrchBar { display: none; padding: 5px 10px 0; }
-.typeList .mainList .cmpSrchBar + ul { height: calc(100vh - 185px); }   /* 조건 칩 줄만큼 목록 높이 줄임 */
+.typeList .mainList .cmpSrchBar.on + ul { height: calc(100vh - 180px); }   /* 조건 칩 줄이 보일 때만 그만큼 목록 높이 줄임 — 평소엔 NPI 리스트와 같은 높이 (hoo 2026-12-16) */
 .mainList .wuLine { display: flex; align-items: center; flex-wrap: wrap; font-size: 13px; margin-top: 5px; color: #4d4038; }
 .mainList .wuLine > i { font-size: 16px; color: #5a78b3; margin-right: 5px; }
 .cmpSrchChip { display: inline-flex; align-items: center; height: 25px; padding: 0 10px 0 15px; background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 .cmpSrchChip .jsSrchClear { font-size: 16px; margin-left: 10px; cursor: pointer; }
 .mainList li.cmpEmpty { cursor: default; }
+.mainList li.cmpFresh > .wd100p { align-self: center; }   /* NEW — 제목 한 줄뿐이라 세로 가운데 */
 /* 리스트 서머리 — 플랜트별 상태 칩(채운 칩) */
 #smSites .roundBox.bdGreen  { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #smSites .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }   /* 진행 중 = 파랑(목록 진행 칩 · 단계 카드와 같은 색) */
@@ -6210,7 +6198,7 @@ select.browser-default {
 #bwMx .bwStickEnd { border-right: 1px solid #e0d7c8; }
 /* 비교 표 공장 구분 — 플랜트 묶음 첫 열 세로선 · 편집 중인 초안 칸만 옅은 바탕 */
 #bwMx .bwGs { border-left: 1px solid #d9cfc2; }
-#bwMx .bwEditCell, #bwMx th.bwEditHead { background-color: #fdf7ef; }
+#bwMx .bwEditCell, #bwMx th.bwEditHead, .frBody .bwEditCell, .frBody th.bwEditHead { background-color: #fdf7ef; }   /* 신규 화면(fresh)도 편집 칸 바탕 같게 */
 .bwScrolled #bwMx .bwStickEnd { box-shadow: 5px 0 5px -5px rgba(0,0,0,.25); }
 /* 플랜트 Active CBOM 여러 개 — CBOM 마다 한 덩어리(체크 줄 + Applicability · 초안 칩 · 버튼 줄) (수정 요청 ②③, 2026-12-14) */
 .bwCbBlk .bwRevRow, .bwCbBlk .bwCbCode { padding-left: 30px; }   /* 칩 줄 · 코드 = 체크박스 글자 시작(30px)에 맞춤 */
@@ -6224,15 +6212,10 @@ select.browser-default {
 .ccWizard #bnBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .ccWizard #bnBody.ccMorph { overflow: hidden; }
 .ccWizard #bnBody .ccFadeIn { animation: ccFadeIn .3s ease both; }
-.bnGrid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.bnPick.bnOff { opacity: .45; cursor: not-allowed; }
 .bnArr { font-size: 16px; color: #a89a8a; margin: 0 5px; }
-.bnVal { display: flex; align-items: flex-start; gap: 10px; padding: 15px; border-radius: 10px; font-size: 14px; }
-.bnVal i { font-size: 20px; line-height: 20px; }
-.bnVal.bnOk { background: rgba(137,159,106,.14); color: #47632f; }
-.bnVal.bnBad { background: rgba(187,38,73,.08); color: #bb2649; }
 /* 소제목 옆 도움말 아이콘 — 글자 세로 중앙에 맞춤 (기본 baseline 이면 3~4px 위로 뜸) */
 .cardSubTit .material-icons.helpTooltip { vertical-align: middle; position: relative; top: -1px; }
+#nzStepsBar .nzStepsIc { vertical-align: middle; position: relative; top: -1px; }   /* 접기 화살표 — 작게, 글자 가운데 (24px 그대로면 줄이 높아져 앞 점이 위로 뜸) */
 /* 모달 제목 옆 도움말 — 갈색 머리 위라 흰색, 제목과 세로 중앙(h5 가 fLine vCenter) */
 .modal .modal-header h5 i.helpTooltip { font-size: 20px; color: rgba(255,255,255,.85); margin-left: 10px; }
 
@@ -6242,34 +6225,31 @@ select.browser-default {
 #inMx thead .inStick { z-index: 3; }
 #inMx .inStickEnd { border-right: 1px solid #e0d7c8; }
 .inScrolled #inMx .inStickEnd { box-shadow: 5px 0 5px -5px rgba(0,0,0,.25); }
-#inMx .inGs { border-left: 1px solid #d9cfc2; }
+#inMx .inGs, .frBody .inGs { border-left: 1px solid #d9cfc2; }
 #inMx .inEditCell, #inMx th.inEditHead { background-color: #fdf7ef; }
 #inMx td.inCur { color: #7d7064; }
-#inMx td.inName { white-space: nowrap; }   /* 이름은 한 줄, 코드 · CAS 는 둘째 줄 — 칸마다 최대 2줄 */
+#inMx td.inName, .frBody td.inName { white-space: nowrap; }   /* 이름은 한 줄, 코드 · CAS 는 둘째 줄 — 칸마다 최대 2줄 */
 #inArInfo .val { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #pjContCard_3 td.inRpCur { color: #7d7064; }
 #inMx .inNumIn { width: 70px; margin-left: auto; }
+#inMx .inReasonIn { width: 240px; }   /* 성분 예외 사유 — 성분 칸 아래 */
 #inMx select.jsInBeh { width: 115px; }   /* 한 플랜트일 때 세로 스크롤바(10px)를 빼고도 가로 스크롤 없이 들어가게 */
 /* 표 열 너비 조절(js/composition_pop_colrsz.js) — 끄는 동안 커서 고정 · 글자 선택 막기, 좁힌 칸은 말줄임 */
 body.crsDragging, body.crsDragging * { cursor: col-resize !important; user-select: none; }
 table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFixed > tfoot > tr > td { overflow: hidden; text-overflow: ellipsis; }
-#inSel .inTgt { display: inline-flex; align-items: center; height: 25px; padding: 0 15px 0 10px; font-weight: 600 !important; }   /* 편집 플랜트 칩 — 체크 + 플랜트, 옆 체크박스 줄 높이 */
-#inSel .inTgt i { font-size: 16px; margin-right: 5px; }
-#inSel .inSelDiv { width: 1px; height: 20px; background-color: #e0d7c8; margin-right: 20px; }   /* Display 한 줄 — 플랜트 | 상태 구분선 */
 #inMx .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
 #pjContCard_3 .inRpNum { width: 80px; margin-left: auto; }
 #pjContCard_3 .roundBox.bdBlue { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 #pjContCard_3 .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
-#inRxModal .roundBox.bdOrange, #inExModal .roundBox.bdOrange, #pjContCard_3 .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
+#inRxModal .roundBox.bdOrange, #pjContCard_3 .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
 #pjContCard_3 .roundBox.bdGreen  { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #pjContCard_3 .roundBox.bdRed    { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }
 /* Input — 맥락 표 · 상태 구분(Current / Simulation / Update) · Source Not Ready · 성분 마스터 검색 (수정 요청 6~16장) */
-#inCtxBody .inTgt { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 20px; padding: 0; }   /* 작업 맥락 표시 — 체크박스 자리 */
-#inCtxBody .inTgt i { font-size: 16px; }
-#inCtxBody tr.inCtxOn td { background-color: #fdf7ef; }   /* 작업 맥락 행 = 편집 칸과 같은 바탕 */
-#inHd { margin-left: 15px; }
-#inHd .inHdTxt { font-size: 14px; font-weight: 500; color: #000; }
-#inSel .inStOff > span { color: #b9aea2; }   /* 아직 만들지 않은 상태 */
+#inCtxBody .inTgt, .frCtx .inTgt { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 20px; padding: 0; }   /* 작업 맥락 표시 — 체크박스 자리 */
+#inCtxBody .inTgt i, .frCtx .inTgt i { font-size: 16px; }
+#inCtxBody tr.inCtxOn td, .frCtx tr.inCtxOn td { background-color: #fdf7ef; }   /* 작업 맥락 행 = 편집 칸과 같은 바탕 */
+#inHd, .frHd { margin-left: 15px; }
+#inHd .inHdTxt, .frHd .inHdTxt { font-size: 14px; font-weight: 500; color: #000; }
 #pjContCard_3 .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }   /* 운영 common.css 비활성 버튼과 같은 회색 */
 #pjContCard_3 .hBtn.disabled i { color: #d2d2d2 !important; }
 #pjContCard_3 .inOff { display: inline-flex; cursor: not-allowed; }   /* 비활성 버튼 감싸개 — 이유 툴팁을 여기서 받음 */
@@ -6278,8 +6258,7 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #inSrcModal .roundBox.bdRed, #bwAddModal .roundBox.bdRed { background-color: rgba(187,38,73,.10); border-color: transparent; color: #bb2649; }
 #inSrcModal .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #inSrcModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
-#inExModal .roundBox.bdGray, #inNsModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
-#inExPicked { display: flex; align-items: center; }
+#inNsModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 .ccWizard #nsBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 
 /* ── Composition Item Composition — 넓은 표(앞 세 열 고정 · 플랜트 구분선 · 편집 칸 바탕 · Current 흐리게) ── */
@@ -6292,23 +6271,16 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #itMx td.itCur { color: #7d7064; }
 #itMx td.itName, #itMx td.itSrc { white-space: nowrap; }
 #itMx .inNumIn { width: 70px; margin-left: auto; }
-#itMx select.jsItSrc { width: auto; min-width: 140px; }   /* 합친 출처(Ingredient + Reagent + By-product)도 안 잘리게 */
-#itMx select.jsItAttr { width: 110px; }
+#itMx select.jsItAttr, .frBody select.jsFrAttr { width: 110px; }
 #itMx .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
 #itMx tr.itTot td { position: sticky; bottom: 0; background-color: #fff; z-index: 2; }
 #itMx tr.itTot td.itStick { z-index: 4; }
 #itMx tr.itTot td.itEditCell { background-color: #fdf7ef; }
-.itSelInl { display: inline-flex; vertical-align: middle; }   /* 제목과 한 줄 — fLine(flex) 이 블록이라 줄이 내려가던 것 */
-.itSelInl label span { font-weight: 400; }   /* Contexts 제목 옆 Master 체크 — 제목 굵기 안 물려받게 */
-#itSel .inSelDiv { width: 1px; height: 20px; background-color: #e0d7c8; margin-right: 20px; }
-#itSel .inTgt { display: inline-flex; align-items: center; height: 25px; padding: 0 15px 0 10px; font-weight: 600 !important; }
-#itSel .inTgt i { font-size: 16px; margin-right: 5px; }
 #pjContCard_4 .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
 #pjContCard_4 .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 #pjContCard_4 .roundBox.bdRed    { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }
 /* 입력 행(라벨 25px 줄) 값 칸의 fLine — 칩만 있어도 줄 높이 25px 로 세로 중앙 (칩 16px 이면 위로 붙던 문제) */
 .inputArea .val > .fLine.vCenter { min-height: 25px; }
-#itStartMenu { min-width: 200px; }
 /* Item — 맥락 표 · 작업 맥락 머리 · Simulated 바탕 · Master 도출 모달 (수정 요청 16A~16J) — Input 카드와 같은 양식 */
 #itCtxBody .inTgt { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 20px; padding: 0; }
 #itCtxBody .inTgt i { font-size: 16px; }
@@ -6322,19 +6294,26 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #pjContCard_5 .inOff, #pjContCard_prop .inOff { display: inline-flex; cursor: not-allowed; }   /* 보기 모드 — 요청 대상 CBOM 고르기 전 */
 #pjContCard_2 .hBtn.disabled, #pjContCard_5 .hBtn.disabled, #pjContCard_prop .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }
 #pjContCard_2 .hBtn.disabled i, #pjContCard_5 .hBtn.disabled i, #pjContCard_prop .hBtn.disabled i { color: #d2d2d2 !important; }
+/* NEW Compliance Item 팝업 — 기존 모듈이 먼저 그린 데모 값(품목명 · 상태 · 카드 값)이 비치지 않게, 신규 화면을 다 그릴 때까지 숨김 */
+html.cmpFreshBoot .statusTit, html.cmpFreshBoot #cmpTab li, html.cmpFreshBoot #cmpReqBar, html.cmpFreshBoot .contArea { visibility: hidden; }
+/* NEW Compliance Item 팝업(composition_pop_fresh.js) — 왼쪽 아래 · Approval 버튼도 같은 비활성 회색 */
+#cmpTab li.tab.disabled { opacity: .4; cursor: not-allowed; } #cmpTab li.tab.disabled a { pointer-events: none; }   /* 신규 CI — Plant Item 이 없어 Master 탭으로 못 감 (참조 v6) */
+.cmpFresh .leftAside .hBtn.disabled, #pjContCard_appr .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; pointer-events: none; }
+.cmpFresh .leftAside .hBtn.disabled i, #pjContCard_appr .hBtn.disabled i i { color: #d2d2d2 !important; }
+/* 공통 로딩 스피너(.loading_spin — 운영 common.css 규칙 그대로, mpm 팝업은 common.css 를 싣지 않아 옮겨 둠). 켜고 끄기 = au.fnSetLoading */
+.loading_spin { display: table; position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 5000; }
+.loading_spin .box { display: table-cell; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); text-align: center; vertical-align: middle; }
 .bwOff { cursor: not-allowed; }
 #refVhTbody tr.refGrp td { background: #f7f6f1; }   /* Version History — CBOM 묶음 머리 */
 #itMx .itSimCell, #itMx th.itSimHead { background-color: #f3f6fb; }
 #itMx tr.itTot td.itSimCell { background-color: #f3f6fb; }
-#pjContCard_4 .roundBox.bdGray, #pjContCard_master .roundBox.bdGray, #itAddModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+#pjContCard_4 .roundBox.bdGray, #pjContCard_master .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 #pjContCard_4 .roundBox.bdGreen, #pjContCard_master .roundBox.bdGreen { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
 #pjContCard_master .roundBox.bdBlue { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
-#pjContCard_master .roundBox.bdOrange, #itAddModal .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
+#pjContCard_master .roundBox.bdOrange { background-color: rgba(232,126,5,.12); border-color: transparent; color: #c46a04; }
 #pjContCard_master .itGs { border-left: 1px solid #d9cfc2; }
 #pjContCard_master td.itMdMax { font-weight: 600; color: #000; background-color: #fdf7ef; }   /* Worst-case 를 준 맥락의 Upper */
-#itAddPicked { display: flex; align-items: center; }
 /* ── Composition Monomer Composition ── */
-.mnSelRow { justify-content: flex-end; min-height: 30px; }
 #mnMx .mnGs { border-left: 1px solid #d9cfc2; }
 #mnMx .mnEditCell, #mnMx th.mnEditHead { background-color: #fdf7ef; }
 #mnMx .mnNumIn { width: 90px; margin-left: auto; }
@@ -6348,7 +6327,6 @@ table.crsFixed > thead > tr > th, table.crsFixed > tbody > tr > td, table.crsFix
 #pjContCard_5 .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 #pjContCard_5 .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
 #pjContCard_5 .roundBox.bdGray   { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
-#mnStartMenu { min-width: 180px; }
 /* 팝업 왼쪽 메뉴 — SDS Request(TBD) 흐리게 · 참조 모달 칩 */
 .popup aside.leftAside .btnArea .hBtn.sdsBtn { opacity: .6; }   /* SDS Request = TBD — 흐린 버튼 + 툴팁(칩을 넣으면 160px 버튼이 두 줄로 깨짐) */
 #refBomModal .roundBox { white-space: nowrap; }
@@ -6383,27 +6361,14 @@ td.cmpColAnim, th.cmpColAnim { transition: padding .28s ease, opacity .28s ease;
 #pjContCard_prop .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
 #pjContCard_prop .roundBox.bdGray   { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 #prSupModal .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
-#itTa select.itTaYn { width: 110px; }
-#itTa select.itTaBand { width: 200px; }
-#itTa .col .material-icons.helpTooltip { vertical-align: middle; position: relative; top: -2px; }   /* 라벨 옆 도움말 — 글자 세로 중앙 */
-#itTa select.itTaCat { width: auto; min-width: 360px; }
-#itTa .itTaPpm { width: 110px; }
-#itTa .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
+#itTa select.itTaYn, .frTa select.itTaYn { width: 110px; }
+#itTa select.itTaBand, .frTa select.itTaBand { width: 200px; }
+#itTa .col .material-icons.helpTooltip, .frTa .col .material-icons.helpTooltip { vertical-align: middle; position: relative; top: -2px; }   /* 라벨 옆 도움말 — 글자 세로 중앙 */
+#itTa select.itTaCat, .frTa select.itTaCat { width: auto; min-width: 360px; }
+#itTa .itTaPpm, .frTa .itTaPpm { width: 110px; }
+#itTa .inNeed, .frTa .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
 #pjContCard_4 .roundBox.bdGray { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
 
-/* ── Composition Compare 모달 — 비교 대상 선택 박스(Item 퀵서치 · Variant/Ver · Sub-type) ── */
-.cmpSelBox { border: 1px solid #e5dcd0; border-radius: 12px; padding: 10px 15px; background: #fbf8f6;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
-.cmpSelBox .inputArea .row { margin-bottom: 5px; }
-.cmpSelBox .inputArea .row:last-child { margin-bottom: 0; }
-/* 유사 Item 추천 칩 줄 — Item 검색창 바로 아래 */
-.cmpSimChips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
-.cmpSimLbl { font-size: 13px; color: #8a7d6e; margin-right: 5px; }
-.cmpSimChip { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-family: 'Roboto-Medium';
-  color: #a47864; padding: 1px 10px; border: 1px solid rgba(164,120,100,.45); border-radius: 12px; background: #fff;
-  transition: background .15s ease; }
-.cmpSimChip span { font-family: 'Roboto-Regular'; color: #8a7d6e; }
-.cmpSimChip:hover { background: rgba(164,119,100,.07); }
 /* ── Tech Library 모듈 ── */
 /* 좌측 statusBox 추가 상태: Granted(열람승인=청) / Requested(열람신청중=회색). type1(주황)/type2(녹)에 더함 */
 .typeList .mainList li .statusBox.granted { border-color: #7391c9; color: #7391c9; }
@@ -6580,14 +6545,17 @@ td.cmpColAnim, th.cmpColAnim { transition: padding .28s ease, opacity .28s ease;
 
 /* Composition 물질 퀵서치(jQuery UI autocomplete) 드롭다운 — body에 append되며 cmpSubMenu로만 스코프 */
 .ui-autocomplete.cmpSubMenu {
-	position: absolute; z-index: 100000; list-style: none; margin: 0; padding: 4px 0;
+	position: absolute; z-index: 100000; list-style: none; margin: 0; padding: 5px 0;
 	background: #fff; border: 1px solid #d0c4b0; border-radius: 6px;
 	box-shadow: 0 6px 18px rgba(0,0,0,.16); max-height: 280px; overflow-y: auto; font-size: 13px;
 }
 .ui-autocomplete.cmpSubMenu li { list-style: none; }
 .ui-autocomplete.cmpSubMenu li > a {
-	display: block; padding: 6px 12px; color: #333; cursor: pointer; white-space: nowrap; text-decoration: none;
+	display: block; padding: 5px 15px; color: #333; cursor: pointer; white-space: nowrap; text-decoration: none;
 }
+.ui-autocomplete.cmpSubMenu .cmpQsSub { margin-left: 10px; color: #9b8c7e; }   /* 둘째 정보(CAS · ID 등) 흐리게 */
+.ui-autocomplete.cmpSubMenu li.ui-state-disabled > a { color: #9b8c7e; cursor: default; background: none; }
+.ui-helper-hidden-accessible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* jQuery UI 스크린리더 안내("N results are available…") — 화면엔 안 보이게 (jQuery UI 기본 규칙) */
 .ui-autocomplete.cmpSubMenu li > a:hover,
 .ui-autocomplete.cmpSubMenu li > a.ui-state-active { background: #f1e9df; }
 

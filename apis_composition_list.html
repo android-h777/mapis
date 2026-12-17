@@ -43,7 +43,12 @@
           {id:'E14P10A',  name:'ELEMENT14 PDMS 10A', type:'WITH_REACTION', bu:'Adv. Sealants', mats:['086704'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', mat:'086704', bom:'v2.2 · Var0', cb:'CB-E14P10A-LV01-001 v2', sec:{bom:['SYNCED','2026-06-15','A. Mueller'], input:['DRAFT','2026-06-16','A. Mueller'], item:['DRAFT','2026-06-17','A. Mueller'], mono:null}}]},
           {id:'SIL034',   name:'SILSOFT 034 Fluid', type:'Blend', bu:'Specialty', mats:['050467'],
-           sites:[{p:'BZ01 · Boz Factory-NL', mat:'050467', bom:'v3.1 · Var0', cb:'CB-SIL034-BZ01-001 v3', sec:{bom:['SYNCED','2026-01-20','S. Kim'], input:['ACTIVE','2026-01-22','S. Kim'], item:['ACTIVE','2026-01-25','S. Kim'], mono:['APPROVED','2026-01-28','R. Wijnands']}}]}
+           sites:[{p:'BZ01 · Boz Factory-NL', mat:'050467', bom:'v3.1 · Var0', cb:'CB-SIL034-BZ01-001 v3', sec:{bom:['SYNCED','2026-01-20','S. Kim'], input:['ACTIVE','2026-01-22','S. Kim'], item:['ACTIVE','2026-01-25','S. Kim'], mono:['APPROVED','2026-01-28','R. Wijnands']}}]},
+          // NEW — Compliance Item 만 만들어졌고 아직 맵핑된 Material · 공장 · 공장별 BOM 이 없음 (hoo 2026-12-16)
+          //   목록 = 제목 줄만 + 상태 NEW(파랑) · 서머리 = 제목 + Compliance Item 만. CBOM 은 BOM Workspace 에서 처음부터 작성
+          {id:'E14P200K', fresh:true, name:'ELEMENT14 PDMS 200K (Polydimethylsiloxane 200,000 cSt)', type:'', bu:'—', mats:[], sites:[]},
+          {id:'NPI1024',  fresh:true, name:'New RTV Sealant X', type:'', bu:'—', mats:[], sites:[]},
+          {id:'AF1290',   fresh:true, name:'Silicone Antifoam S-1290', type:'', bu:'—', mats:[], sites:[]}
         ];
         // 참조 MATERIALS 대표 행 값 — 서머리용
         var CMETA = {
@@ -56,7 +61,10 @@
           SILAXLC: {ciId:'SILAXLC-ITM-0000912', pg:'Insulation', sector:'Power / Grid', comm:'Y · SDS', relabel:'—', inci:'PDMS · ATH'},
           E14P10K: {ciId:'E14P10K-ITM-0001104', pg:'Foams', sector:'Consumer goods', comm:'Y · SDS', relabel:'—', inci:'PDMS · H2-donor · Pt'},
           E14P10A: {ciId:'E14P10A-ITM-0000733', pg:'Foams', sector:'Construction', comm:'Y · SDS', relabel:'—', inci:'PDMS · Blowing agent'},
-          SIL034: {ciId:'SIL034-ITM-0004418', pg:'Coatings', sector:'Optics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Fluoropolymer'}
+          SIL034: {ciId:'SIL034-ITM-0004418', pg:'Coatings', sector:'Optics', comm:'Y · SDS', relabel:'—', inci:'PDMS · Fluoropolymer'},
+          E14P200K: {ciId:'CI-DEMO-001'},
+          NPI1024: {ciId:'CI-NPI-1024'},
+          AF1290: {ciId:'CI-DEMO-002'}
         };
         var STAGES = [['bom','Composition BOM'], ['input','Input'], ['item','Item'], ['mono','Monomer']];
         // Start New Composition 으로 만든 조성 — 시나리오 · Process 를 같이 남겨 리스트(단계 카드 · Current Step)와 다시 열 때 그대로 씀
@@ -77,6 +85,7 @@
         function siteStep(s){ for(var i = 0; i < STAGES.length; i++){ var v = (s.sec[STAGES[i][0]] || [])[0] || ''; if(/DRAFT|IN_REVIEW/.test(v)) return STAGES[i][1]; } return '—'; }
         // Compliance Item 상태 (참조 ciStatus 기준) — 단계 = 가장 앞에 걸린 플랜트 단계, 상태 = 진행 중인 단계가 하나라도 있으면 On Going
         function ciStatus(c){
+          if(c.fresh) return {step:'—', pend:0, total:0, done:false, fresh:true, last:'—'};
           var order = STAGES.map(function(x){ return x[1]; }), worst = 99, step = 'Item', pend = 0, busy = 0, last = '';
           c.sites.forEach(function(s){
             var it = (s.sec.item || [])[0]; if(it === 'DRAFT') pend++;
@@ -88,6 +97,10 @@
           if(worst === 99) step = pend ? 'Item' : 'Complete';
           return {step:step, pend:pend, total:c.sites.length, done:busy === 0 && pend === 0, last:last || '—'};
         }
+
+        // 목록 상태 — New(맵핑 전 새 CI) · On Going · Completed. 상태 박스 클래스: New = 파랑(공용 stProgress)
+        function ciStLbl(cs){ return cs.fresh ? 'New' : (cs.done ? 'Completed' : 'On Going'); }
+        function ciStCls(cs){ return cs.fresh ? 'stProgress' : (cs.done ? 'type2' : 'type1'); }
 
         // ── 검색 조건 (S-NPI Search Filters 모달 양식) — Search By: Product / Composition · Where-used(성분) ──
         //   Where-used = 참조 v265 Where-used 탭을 검색 조건으로(hoo 2026-11-30): 성분 · CAS · 원료 코드로 그 성분이 든 제품 · 플랜트 · 단계(농도)를 거꾸로 찾음
@@ -147,7 +160,7 @@
         // 제품이 조건에 맞는지 (+ Where-used 줄)
         function flMatch(c){
           var cs = ciStatus(c), m = CMETA[c.id] || {};
-          if(FL.st !== 'All' && (cs.done ? 'Completed' : 'On Going') !== FL.st) return null;
+          if(FL.st !== 'All' && ciStLbl(cs) !== FL.st) return null;
           if(FL.bu !== 'All' && c.bu !== FL.bu) return null;
           if(FL.by === 'wu'){
             if(!$.trim(FL.kw)) return FL.plant === 'All' || c.sites.some(function(s){ return pcode(s.p) === FL.plant; }) ? {lines:''} : null;
@@ -160,8 +173,8 @@
         }
         // 제목 옆 적용 조건 칩 (× = 조건 지우기)
         function flChip(n, hits){
-          if(!flActive()){ $('#srchChip').html('').hide(); return; }
-          $('#srchChip').show();
+          if(!flActive()){ $('#srchChip').html('').hide().removeClass('on'); return; }
+          $('#srchChip').show().addClass('on');   // .on = 목록 높이를 칩 줄만큼 줄임 (평소엔 NPI 리스트와 같은 높이)
           var parts = [];
           if($.trim(FL.kw)) parts.push((FL.by === 'wu' ? 'Where-used · ' : '')+$('<div>').text(FL.kw).html());
           else if(FL.by === 'wu') parts.push('Where-used');
@@ -192,6 +205,7 @@
           function cmpPopUrl(card){
             var c = cmpSel();
             if(c && c.url) return card ? c.url.replace(/([?&])card=[^&]*/, '$1card='+card) : c.url;
+            if(c && c.fresh) return "apis_composition_pop.html?fresh=1&ci="+encodeURIComponent((CMETA[c.id] || {}).ciId || c.id)+"&nm="+encodeURIComponent('['+c.id+'] '+c.name);   // NEW — 팝업 쪽 화면은 다음 단계
             return "apis_composition_pop.html" + (card ? "?card="+card : "");
           }
           $(document).on("click", ".pjTit, .rightSection .cardTit, #newPjBtn", function(){
@@ -267,17 +281,17 @@
                 ? '<span class="roundBox cmpSub ing" data-tip="'+s.p+' — '+st+' in progress"><i class="material-symbols-outlined cmpIco">play_circle</i>'+pcode(s.p)+' · '+st+'</span>'
                 : '<div class="roundBox contVal1" data-tip="'+s.p+'">'+pcode(s.p)+'</div>';
             }).join('');
-            html += '<li class="waves-effect waves-hColor animate__animated" data-id="'+(c.uid || c.id)+'">'
-                 +    '<section class="statusBox '+(cs.done ? 'type2' : 'type1')+'">'+(cs.done ? 'Completed' : 'On Going')+'</section>'
+            html += '<li class="waves-effect waves-hColor animate__animated'+(c.fresh ? ' cmpFresh' : '')+'" data-id="'+(c.uid || c.id)+'">'
+                 +    '<section class="statusBox '+ciStCls(cs)+'">'+ciStLbl(cs)+'</section>'
                  +    '<section class="wd100p">'
                  +      '<div class="pjTit">['+c.id+'] '+c.name+'</div>'
-                 +      '<div class="subInfo"><div class="cmpMeta">'
+                 +      (c.fresh ? '' : '<div class="subInfo"><div class="cmpMeta">'
                  +        sites
                  +        '<span class="cmpDiv"></span>'
                  +        (c.sc ? '<div class="roundBox contVal1" data-tip="Business Scenario — Start New Composition">'+SCN[c.sc].label.replace(/ \(.*/, '')+'</div>' : '')
                  +        (c.bu === '—' ? '' : '<div class="roundBox contVal2">'+c.bu+'</div>')
                  +        '<div class="roundBox contVal3" data-tip="Updated">'+cs.last+'</div>'
-                 +      '</div></div>'+(hit.lines ? '<div class="wuLines">'+hit.lines+'</div>' : '')
+                 +      '</div></div>')+(hit.lines ? '<div class="wuLines">'+hit.lines+'</div>' : '')
                  +    '</section>'
                  +  '</li>';
           });
@@ -306,6 +320,12 @@
           if(!c) return;
           var m = CMETA[c.id] || {}, rep = c.sites[0], cs = ciStatus(c);
           $("#dtTit").text('['+c.id+'] '+c.name);
+          // NEW — 아직 Material · 공장 · BOM 이 없음: 항목은 다 보이고 값은 — (Compliance Item 만 값 있음, hoo 2026-12-16)
+          $("#smMore").toggle(!c.fresh);
+          if(c.fresh){
+            $("#smInfo").html(infoRow('Compliance Item', m.ciId || '—') + ['Material','Manufacturing Sites','Process','Composition / Variant','Business Unit','Product Group','Sector of Use','Commercial · Trigger','Relabel names','INCI (component-based)','Last updated'].map(function(l){ return infoRow(l, '—'); }).join(''));
+            return;
+          }
           $("#smInfo").html(
               infoRow('Compliance Item',         m.ciId || '—')
             + infoRow('Material',                c.mats.join(' · ') || '—')
@@ -455,6 +475,7 @@
       <div class="cardBox">
         <div class="cardTit"><span class="link" id="dtTit">—</span></div>
         <div class="row subPjInfo" id="smInfo"></div>
+        <div id="smMore">
         <!-- 플랜트별 제조 맥락 (참조 Overview Plant ▾ 빠른 보기) -->
         <div class="subTit mt20 ml10">Manufacturing Sites</div>
         <div class="fixedTable hBorderTable vMiddle mg10">
@@ -466,6 +487,7 @@
         </div>
         <div class="subTit mt20 ml10">Composition Sections <span class="font13 grey-text ml5" id="smSecPlant"></span></div>
         <div class="ml10" id="smSecs"></div>
+        </div>
       </div>
     </div>
   </article>
@@ -497,7 +519,7 @@
         <div class="input-field col s6">
           <select id="csSt">
             <option value="All" selected>All</option>
-            <option>On Going</option><option>Completed</option>
+            <option>On Going</option><option>Completed</option><option>New</option>
           </select>
           <label>Status</label>
         </div>

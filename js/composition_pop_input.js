@@ -104,6 +104,7 @@ var IN = {
   dec: {},                                         // Technology 판단 덮어쓰기 [key][행 key] = {beh, res}
   rx: {},                                          // 반응 조건을 바꾼 맥락 [key] = true (Commit 때 지움)
   committed: {},                                   // Commit 된 Current 스냅샷 [key] = rows (이후 다시 계산하지 않음 — 가이드 19장)
+  exPend: null,                                    // Add Substance Exception 으로 생긴 빈 줄 {code} — 화면 상태(저장 안 함)
   man: {},                                         // 성분 예외 [key] = [{code, sid, name, cas, ec, conc, beh, res, reason}]
   ciReq: {}                                        // Request CI 를 누른 원료 [cid] = true
 };
@@ -181,12 +182,6 @@ function inRows(k, mode){
   if(mode === 'cur') return IN.committed[k] ? JSON.parse(JSON.stringify(IN.committed[k])) : [];
   return inBuild(k, mode);
 }
-// 플랜트 단위로 도는 카드(Item — 맥락 확장은 Item 단계)가 볼 Input = 그 플랜트 표준 BOM 에 적용되는 맥락의 Input.
-//   upd = 요청 대상 플랜트: Update 초안이 있으면 그것, 없으면 Current
-function inPlantRows(plant, upd){
-  var k = bwApplied(plant, upd).key;
-  return inRows(k, upd && IN.draft[k] ? 'upd' : 'cur');
-}
 function inTotal(rows, f){ return rows.reduce(function(a, r){ return a + (r.beh === 'Excluded' || r[f] == null || r[f] === '' ? 0 : +r[f]); }, 0); }
 
 // ── 초안 · Simulation 만들기 / 버리기 ──
@@ -201,13 +196,6 @@ function inBasisTxt(k){
 }
 // 요청 대상 CBOM 이 아니면 초안을 못 만듦 (한 요청 = CBOM 하나, 고르기 전엔 보기 모드)
 function inBlocked(k){ return !!cmpReqBlk(k); }
-function inCreate(k){
-  var c = bwCtx(k); if(IN.draft[k] || inBlocked(k) || inLocked()) return;
-  IN.draft[k] = {ver:cmpVer(k)};
-  BW_TARGET = c.plant; IN.states.upd = true; inDirty();
-  tlToast({html:inId(c)+' '+IN.draft[k].ver+' Draft created'+(bwRev(k) ? ' — follows '+inSource(k, 'upd').cbom+' '+inSource(k, 'upd').ver+' DRAFT' : ' — edit Behavior · Residual in the Update columns'), type:'ok'});
-  bwRender();
-}
 function inDiscard(k, quiet){
   var c = bwCtx(k), d = IN.draft[k]; if(!d || d.isNew) return;
   delete IN.draft[k]; delete IN.dec[k]; delete IN.man[k]; delete IN.rx[k]; inArRevert(k);
@@ -283,11 +271,7 @@ function inRenderCtx(){
   }).join(''));
 }
 
-// ── 작업 맥락 머리 — 어떤 Input 인지 + 초안을 만드는 버튼 (수정 요청 8장) ──
-function inBtn(cls, icon, lbl, tip, off){
-  var b = '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall '+cls+(off ? ' disabled' : '')+'"'+(!off && tip ? ' data-tip="'+tip+'"' : '')+'><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+lbl+'</span></a>';
-  return off ? '<span class="inOff ml5" data-tip="'+off+'">'+b+'</span>' : b.replace('class="waves', 'class="ml5 waves');
-}
+// ── 작업 맥락 머리 — 어떤 Input 인지 (수정 요청 8장) ──
 function inRenderHead(){
   var k = IN.wk, c = bwCtx(k), d = IN.draft[k], nr = inNotReady(k).length, bd = bwRev(k) && BW_DRAFT[k], lock = apLocked();
   $('#inHd').html('<span class="inHdTxt">'+c.plant+' · '+((c.noActive && bd && bd.code) || c.cbom)+'</span>'+bwScopeChip(c, 'ml10')
@@ -379,7 +363,7 @@ function inRenderMx(){
       return '<td class="al nowrap inGs'+cls+bl('beh')+'">'+(r.beh || '<span class="orange-text" data-tip="'+(r.typeChg ? 'Ingredient Type changed'+(r.prevBeh ? ' · previous: '+r.prevBeh : '') : 'Needs a Technology decision'+(r.sug ? ' · suggested: '+r.sug : ''))+'">Review</span>')+'</td>'
            + '<td class="ar'+cls+bl('res')+'">'+inNum(r.res)+'</td><td class="ar'+cls+bl('conc')+'">'+inNum(r.conc)+'</td><td class="ar'+cls+bl('upper')+'">'+inNum(r.upper)+'</td>';
     return '<td class="al inGs inEditCell">'+inBehCell(r)+'</td><td class="ar nowrap inEditCell">'+inResCell(r)+'</td>'
-         + '<td class="ar inEditCell'+(r.level === 'MANUAL' ? '' : bl('conc'))+'">'+(r.level === 'MANUAL' ? '<div class="aniInput inNumIn"><input type="text" class="browser-default ar jsInConc blue-text" value="'+inNum(r.conc)+'"><span class="focus-border"></span></div>' : inNum(r.conc))+'</td>'
+         + '<td class="ar inEditCell'+(r.level === 'MANUAL' ? '' : bl('conc'))+'">'+(r.level === 'MANUAL' ? '<div class="aniInput inNumIn"><input type="text" class="browser-default ar jsInConc blue-text'+(r.conc == null || r.conc === '' ? ' inNeed' : '')+'" value="'+inNum(r.conc)+'" placeholder="0.00"><span class="focus-border"></span></div>' : inNum(r.conc))+'</td>'
          + '<td class="ar inEditCell'+bl('upper')+'">'+inNum(r.upper)+(r.level === 'MANUAL' ? '<a href="javascript:;" class="jsInManDel ml5" data-tip="Remove substance exception"><i class="material-symbols-outlined tiny">close</i></a>' : '')+'</td>';
   }
   function ingCell(code, n){
@@ -397,11 +381,12 @@ function inRenderMx(){
     byCode[code].forEach(function(key, i){
       var m = meta[key];
       body += '<tr data-key="'+inEsc(key)+'">' + (i ? '' : ingCell(code, byCode[code].length))
-            + '<td class="al inName">'+inSubLink(m.sub, m.code)+inExTag(m)+'<div class="font13 grey-text">'+m.cas+' · '+m.ec+'</div></td>'
+            + '<td class="al inName">'+inSubLink(m.sub, m.code)+inExTag(m)+'<div class="font13 grey-text">'+m.cas+' · '+m.ec+'</div>'+inReasonCell(m, lock)+'</td>'
             + '<td class="al nowrap">'+m.ct+'</td>'
             + groups.map(function(g){ return g.parts.map(function(p){ return partCells(g, p, key); }).join(''); }).join('') + '</tr>';
     });
   });
+  if(IN.exPend && !lock && IN.draft[wk]) body += inExPendRow(groups, tdCls);
   // TOTAL (Excluded 는 빼고 — 참조 secaTotal). 못 푼 원료가 있으면 그 상태의 합계는 미완성
   var nNr = Object.keys(nr).length;
   body += '<tr class="fontB inTot"><td class="al fontB" colspan="3" data-tip="Excluded substances are not counted">TOTAL</td>' + groups.map(function(g){ return g.parts.map(function(p){
@@ -411,7 +396,7 @@ function inRenderMx(){
     return '<td class="inGs'+cls+'"></td><td class="'+cls+'"></td><td class="ar fontB'+cls+'">'+inTotal(p.rows, 'conc').toFixed(2)+'</td><td class="ar fontB'+cls+'">'+inTotal(p.rows, 'upper').toFixed(2)+'</td>';
   }).join(''); }).join('') + '</tr>';
   $t.find('tbody').html(body);
-  inStick();
+  inStick(); inExBind();
 }
 
 // Update 값 중 Current 와 다른 것 — 없던 성분(새로 생김 · 성분 예외)은 전부
@@ -479,46 +464,34 @@ function inReqCi(code){
   $('#inSrcModal').modal('close'); inRender();
 }
 
-// ── Add Substance Exception (참조 openSecaEx / secaExSave · 수정 요청 11~13장) ──
-//   기존 원료 아래 성분 추가 — 성분은 마스터에서 검색해 고르기만(자유 입력 없음), 사유 필수. 성분으로 못 푸는 원료에는 못 붙임
-var IN_EX = {sel:null};
+// ── Add Substance Exception (참조 openSecaEx · 수정 요청 11~13장) ──
+//   mapis 공통 추가 방식 (hoo 2026-12-17): 버튼 = 표 맨 아래에 빈 줄 → Leaf Material 고르고 성분 퀵서치로 불러옴
+//   Behavior · Input % · 사유(필수)는 그 줄에서 입력. 성분으로 못 푸는 원료에는 못 붙임
+function inExMats(k){ var src = inSource(k, 'upd'); return BW_ING.filter(function(ing){ return src.line(ing) && !inSrcState(ing.cid); }); }
 function inExOpen(){
-  var k = IN.wk, src = inSource(k, 'upd');
-  $('#inExMat').html(BW_ING.filter(function(ing){ return src.line(ing) && !inSrcState(ing.cid); }).map(function(ing){ return '<option value="'+ing.cid+'">'+ing.cid+' · '+ing.name+'</option>'; }).join(''));
-  $('#inExQ, #inExConc, #inExReason').val(''); $('#inExBeh').val('Remains');
-  IN_EX.sel = null; inExList();
-  $('#inExPlant').text('· '+bwCtx(k).plant+' · '+inId(bwCtx(k)));   // 앞 간격은 ml5 하나만
-  $('#inExModal').modal('open');
-  setTimeout(function(){ $('#inExQ').focus(); }, 250);
+  if(!inExMats(IN.wk).length){ tlToast({html:'No leaf material is ready for an exception', type:'warn'}); return; }
+  if(!IN.exPend) IN.exPend = {code:''};
+  inRender(); $('#inExMat').focus();
 }
-// 검색 결과 · 고른 성분 — 고르면 검색 칸 자리에 고른 성분 한 줄
-function inExList(){
-  var s = IN_EX.sel;
-  $('#inExPicked').toggle(!!s).html(s ? '<span class="fontM">'+s.name+'</span><span class="font13 grey-text ml10">'+s.cas+' · '+s.ec+'</span><span class="roundBox bdGray ml10" data-tip="Canonical Substance ID">'+s.id+'</span>'
-                                       + '<a href="javascript:;" class="jsInExClear ml10" data-tip="Choose another substance"><i class="material-symbols-outlined tiny">close</i></a>' : '');
-  $('#inExFind').toggle(!s);
-  if(s){ $('#inExRes').hide(); return; }
-  var q = $.trim($('#inExQ').val()), hits = cmpSubFind(q).slice(0, 6);
-  var pend = q ? CMP_SUBREQ.filter(function(r){ return (r.name+' '+r.cas+' '+r.ec).toLowerCase().indexOf(q.toLowerCase()) > -1; }) : [];
-  $('#inExRes').toggle(!!q);
-  $('#inExTbody').html(hits.map(function(x){
-      return '<tr class="cPointer jsInExPick" data-id="'+x.id+'"><td class="al fontM">'+x.name+'</td><td class="al nowrap">'+x.cas+'</td><td class="al nowrap">'+x.ec+'</td><td class="al nowrap">'+x.id+'</td></tr>'; }).join('')
-    + pend.map(function(r){
-      return '<tr><td class="al grey-text">'+inEsc(r.name)+'</td><td class="al nowrap grey-text">'+inEsc(r.cas || '—')+'</td><td class="al nowrap grey-text">'+inEsc(r.ec || '—')+'</td><td class="al nowrap"><span class="roundBox bdOrange" data-tip="'+r.id+' — pending Compliance / HazCom review. It can be added after the Substance Master is updated">Requested</span></td></tr>'; }).join('')
-    + (hits.length || pend.length ? '' : '<tr><td colspan="4" class="ac grey-text">No match in the Substance Master</td></tr>'));
-  $('#inExNew').toggle(!!q && !hits.length && !pend.length);
+// 빈 줄 — Ingredient 칸 = Leaf Material 고르기, Substance 칸 = 퀵서치(원료를 고른 뒤 열림)
+function inExPendRow(groups, tdCls){
+  var p = IN.exPend, mats = inExMats(IN.wk);
+  return '<tr class="inExPend"><td class="al inName inIng"><select class="browser-default ht25'+(p.code ? '' : ' inNeed')+'" id="inExMat">'+(p.code ? '' : '<option value="" selected>— Leaf Material —</option>')
+       + mats.map(function(ing){ return '<option value="'+ing.cid+'"'+(ing.cid === p.code ? ' selected' : '')+'>'+ing.cid+' · '+ing.name+'</option>'; }).join('')+'</select></td>'
+       + '<td class="al inName">'+cmpQsIn('inExQs', p.code ? 'Search substance' : 'Select the Leaf Material first', !p.code)+'</td>'
+       + '<td class="ac">'+cmpQsDel('jsInExPendDel')+'</td>'
+       + groups.map(function(g){ return g.parts.map(function(pt){ return '<td class="inGs'+tdCls[pt.mode]+'" colspan="4"></td>'; }).join(''); }).join('') + '</tr>';
 }
-function inExSave(){
-  // 성분(마스터에서 고른 것) · 사유 필수, 농도는 비우면 0, Behavior 는 고른 값(잔류: Remains 100 · 그 밖은 표에서 입력)
-  var s = IN_EX.sel, k = IN.wk, conc = parseFloat($('#inExConc').val()) || 0, rs = $.trim($('#inExReason').val()), beh = $('#inExBeh').val(), code = $('#inExMat').val();
-  if(!code){ tlToast({html:'No leaf material is ready for an exception', type:'warn'}); return; }
-  if(!s){ tlToast({html:'Select a substance from the Substance Master', type:'warn'}); return; }
-  if(!rs){ tlToast({html:'A substance exception requires a reason', type:'warn'}); return; }
-  if(inRows(k, 'upd').some(function(r){ return r.code === code && r.cas === s.cas; })){ tlToast({html:s.name+' is already under this material', type:'warn'}); return; }
-  (IN.man[k] = IN.man[k] || []).push({code:code, sid:s.id, name:s.name, cas:s.cas, ec:s.ec, conc:conc, beh:beh, res:inResFor(beh), reason:rs});
-  $('#inExModal').modal('close');
-  tlToast({html:s.name+' added as a substance exception', type:'ok'});
-  inDirty(); inRender();
+function inExBind(){
+  var k = IN.wk, p = IN.exPend; if(!p) return;
+  cmpQs('#inExQs', {
+    src:cmpSubQs(function(x){ return inRows(k, 'upd').some(function(r){ return r.code === p.code && r.cas === x.cas; }); }),
+    pick:function(s){
+      var man = IN.man[k] = IN.man[k] || [];
+      man.push({code:p.code, sid:s.id, name:s.name, cas:s.cas, ec:s.ec, conc:null, beh:'', res:null, reason:''});
+      IN.exPend = null; inDirty(); inRender();
+      $('#inMx tr[data-key="MAN|'+(man.length - 1)+'"] .jsInBeh').focus();
+    }});
 }
 // Request New Substance (수정 요청 13장) — 요청만 만들고, Canonical ID 는 Compliance / HazCom 검토 뒤에 생김
 var NS = {step:1};
@@ -561,16 +534,19 @@ function nsSubmit(){
   CMP_SUBREQ.push({id:id, name:NS.name, cas:NS.cas, ec:NS.ec});
   $('#inNsModal').modal('close');
   tlToast({html:id+' submitted — pending Compliance / HazCom review', type:'ok'});
-  if($('#inExModal').hasClass('open')){ $('#inExQ').val(NS.name); inExList(); }
-  if($('#itAddModal').hasClass('open')){ $('#itAddQ').val(NS.name); itAddList(); }
 }
 
 // ── ② Reagents · ⑤ Removed Components — 작업 맥락 기준 자동 계산 (참조 inRenderVertical / calcRemovedFromSectionA) ──
 //   반응 구역이 보는 Input = 작업 맥락의 Update 초안(있으면) 또는 Current
 function inRxMode(){ return IN.draft[IN.wk] ? 'upd' : 'cur'; }
 function inRxRows(){ return inRows(IN.wk, inRxMode()); }
-function inSubLink(name, code){ return code ? '<span class="matLink" data-tip="Open source material '+code+' in Raw Material Hub" data-tip-pos="bottom">'+name+'</span>' : name; }
-function inExTag(r){ return r.level === 'MANUAL' ? '<span class="roundBox bdGreen ml5" data-tip="Exception reason: '+inEsc(r.reason || '')+(r.sid ? ' · '+r.sid : '')+'">ADD</span>' : ''; }
+function inSubLink(name){ return name; }   // 성분(Substance / CAS / EC)은 링크 없음 — Raw Material Hub 는 MATERIAL 기준이라 원료(Ingredient)만 연동 (hoo 2026-12-17)
+// 성분 예외 사유 — 수정 중이면 성분 칸 아래에서 입력(필수), 보기 모드는 ADD 꼬리표 툴팁
+function inReasonCell(r, lock){
+  if(r.level !== 'MANUAL' || lock) return '';
+  return '<div class="aniInput inReasonIn mt5"><input type="text" class="browser-default jsInReason'+(r.reason ? '' : ' inNeed')+'" value="'+inEsc(r.reason || '')+'" placeholder="Reason (required)"><span class="focus-border"></span></div>';
+}
+function inExTag(r){ return r.level === 'MANUAL' ? '<span class="roundBox bdGreen ml5" data-tip="'+(r.reason ? 'Exception reason: '+inEsc(r.reason) : 'Exception reason required')+(r.sid ? ' · '+r.sid : '')+'">ADD</span>' : ''; }
 function inSubCell(r){ return '<div class="fontM nowrap">'+inSubLink(r.sub, r.code)+inExTag(r)+'</div><div class="font13 grey-text">'+r.cas+'</div>'; }
 function inRenderDerived(){
   var rows = inRxRows();
@@ -651,15 +627,24 @@ function inRenderRp(rows){
                         + '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsRpAdd"><i class="material-symbols-outlined left">add</i>Add Substance</a>' : '');
   function sel(i, f, opts, v){ return '<select class="browser-default ht25 jsRpSet" data-i="'+i+'" data-f="'+f+'">'+opts.map(function(o){ return '<option'+(o === v ? ' selected' : '')+'>'+o+'</option>'; }).join('')+'</select>'; }
   function inp(i, f, v, cls){ return '<div class="aniInput '+(cls || '')+'"><input type="text" class="browser-default '+(f === 'sub' ? 'al' : 'ar')+' jsRpSet" data-i="'+i+'" data-f="'+f+'" value="'+(v == null ? '' : String(v).replace(/"/g, '&quot;'))+'"><span class="focus-border"></span></div>'; }
-  $('#inRpTbody').html(data.length ? data.map(function(p, i){
+  if(!ed) IN_RP.pend = false;
+  var pend = IN_RP.pend ? '<tr class="inRpPend"><td class="al">'+cmpQsIn('inRpQs', 'Search substance')+'</td><td colspan="7"></td><td class="ac">'+cmpQsDel('jsRpPendDel')+'</td></tr>' : '';
+  $('#inRpTbody').html(data.length || pend ? data.map(function(p, i){
     var e = eng[p.sub], div = e != null && Math.abs((+p.conc || 0) - e) > 0.009;
     var src = p.src + (div ? ' <span class="roundBox bdOrange ml5" data-tip="'+(p.divReason ? 'Override reason: '+String(p.divReason).replace(/"/g, '&quot;')+' · ' : '')+'Engine proposal '+e+'%">'+(p.divReason ? 'OVR' : 'Review')+'</span>' : '');
     var cc = curMap[p.sub], curCell = '<td class="ar inRpCur">'+(cc ? (+cc.conc).toFixed(2) : '—')+'</td>';
     if(!ed) return '<tr><td class="al"><span class="fontM">'+p.sub+'</span><div class="font13 grey-text">'+(p.cas || '—')+'</div></td><td class="al">'+p.reach+'</td><td class="al">'+p.origin+'</td><td class="al">'+p.ctype+'</td><td class="ar">'+p.resid+'</td>'+curCell+'<td class="ar">'+(+p.conc).toFixed(2)+'</td><td class="al">'+p.src+'</td><td></td></tr>';
-    return '<tr><td class="al">'+inp(i, 'sub', p.sub)+'<div class="font13 grey-text">'+(p.cas || '—')+'</div></td><td class="al">'+sel(i, 'reach', IN_RP_REACH, p.reach)+'</td><td class="al">'+sel(i, 'origin', IN_RP_ORIGIN, p.origin)+'</td><td class="al">'+sel(i, 'ctype', IN_RP_CTYPE, p.ctype)+'</td>'
+    return '<tr><td class="al"><span class="fontM">'+p.sub+'</span><div class="font13 grey-text">'+(p.cas || '—')+'</div></td><td class="al">'+sel(i, 'reach', IN_RP_REACH, p.reach)+'</td><td class="al">'+sel(i, 'origin', IN_RP_ORIGIN, p.origin)+'</td><td class="al">'+sel(i, 'ctype', IN_RP_CTYPE, p.ctype)+'</td>'
          + '<td class="ar">'+inp(i, 'resid', p.resid, 'inRpNum')+'</td>'+curCell+'<td class="ar">'+inp(i, 'conc', p.conc, 'inRpNum')+'</td><td class="al nowrap">'+src+'</td>'
          + '<td class="ac"><a href="javascript:;" class="jsRpDel" data-i="'+i+'" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a></td></tr>';
-  }).join('') : '<tr><td colspan="9" class="ac grey-text">No reaction products</td></tr>');
+  }).join('') + pend : '<tr><td colspan="9" class="ac grey-text">No reaction products</td></tr>');
+  if(pend) cmpQs('#inRpQs', {
+    src:cmpSubQs(function(x){ return IN_RP.upd.some(function(p){ return p.cas && p.cas === x.cas; }); }),
+    pick:function(x){
+      IN_RP.upd.push({sub:x.name, cas:x.cas, sid:x.id, reach:'Substance', origin:'Rxn Product', ctype:'Active', resid:100, conc:0, src:'Technology'});
+      IN_RP.pend = false; inRpTouch(); inRender();
+      $('#inRpTbody .jsRpSet[data-i="'+(IN_RP.upd.length - 1)+'"][data-f="conc"]').focus().select();
+    }});
   var tot = data.reduce(function(a, p){ return a + (+p.conc || 0); }, 0);
   $('#inRpNote').html('Generated Reaction Product total (Σ Conc): <span class="fontM">'+tot.toFixed(2)+'%</span> of batch'+(data.some(function(p){ return p.divReason; }) ? ' · contains governed overrides (reason logged)' : ''));
 }
@@ -814,6 +799,8 @@ function inCheck(k){
   // 성분으로 못 푼 원료가 하나라도 있으면 요청을 낼 수 없음 (수정 요청 14.3)
   inIssues(k).forEach(function(x){ issues.push('Source Not Ready — '+x.mat+' ('+(x.kind === 'CI' ? 'Compliance Item missing' : 'Master Item Composition missing')+')'); });
   rows.forEach(function(r){
+    if(r.level === 'MANUAL' && !r.reason) issues.push('Exception reason required ('+r.sub+')');
+    if(r.level === 'MANUAL' && (r.conc == null || r.conc === '')) issues.push('Input % required ('+r.sub+')');
     if(!r.beh) issues.push('Behavior required ('+r.sub+')');
     else if((r.beh === 'Reacts' || r.beh === 'Removed') && (r.res == null || r.res === '')) issues.push('Residual required ('+r.sub+')');
     if(r.level !== 'MANUAL') (byIng[r.code] = byIng[r.code] || {t:r.itype, mat:r.mat, behs:[]}).behs.push(r.beh);
@@ -824,6 +811,13 @@ function inCheck(k){
     if(g.t === 'Reagent' && g.behs.indexOf('Reacts') < 0) issues.push('Reagent needs at least one Reacts substance ('+g.mat+')');
     if(g.t === 'Separates' && g.behs.indexOf('Removed') < 0) issues.push('Separates needs at least one Removed substance ('+g.mat+')');
   });
+  // 질량수지 (기준 8장 Reaction — 막음): 생성된 Reaction Products 합 ≤ 반응한 질량. RP 값은 소수 둘째 자리라 줄마다 반올림 0.005 허용
+  var rx = rows.filter(function(r){ return r.beh === 'Reacts'; });
+  if(rx.length && rx.every(function(r){ return r.res != null && r.res !== ''; })){
+    var reacted = rx.reduce(function(a, r){ return a + (+r.conc || 0) * (1 - r.res / 100); }, 0), rps = itRps(k, rows) || [];
+    var rpT = rps.reduce(function(a, p){ return a + (+p.conc || 0); }, 0);
+    if(rpT > reacted + 0.005 * rps.length + 1e-9) issues.push('Reaction Products total '+rpT.toFixed(2)+'% exceeds the reacted mass '+reacted.toFixed(2)+'% (mass balance)');
+  }
   if(IN.ver[k] && !inChanged(k) && !issues.length) issues.push('No effective change vs '+inId(bwCtx(k))+' v'+IN.ver[k]+' — no new version needed');
   return issues;
 }
@@ -880,6 +874,7 @@ function inRender(){
   inRenderAr(rows); inRenderRp(rows); inRenderDerived();
   var ex = !inLocked() && !!IN.draft[IN.wk];
   $('#inExBtn').toggle(ex);
+  if(!ex && IN.exPend){ IN.exPend = null; inRenderMx(); }   // 초안이 닫히면 빈 줄도 정리
   if($('#inRxModal').is(':visible')) inRenderRx();
   if(typeof itRender === 'function') itRender();
   if(typeof mnRender === 'function') mnRender();
@@ -921,6 +916,7 @@ $(function(){
     inDirty(); inRender();
   });
   $('#inMx').on('change', '.jsInConc', function(){ var r = rowOf(this), v = parseFloat($(this).val()); if(!isNaN(v)){ IN.man[IN.wk][r.manual].conc = v; inDirty(); inRender(); } });
+  $('#inMx').on('change', '.jsInReason', function(){ var r = rowOf(this); IN.man[IN.wk][r.manual].reason = $.trim($(this).val()); inDirty(); inRender(); });
   $('#inMx').on('click', '.jsInManDel', function(){ var r = rowOf(this); IN.man[IN.wk].splice(r.manual, 1); inDirty(); inRender(); });
   // Source Not Ready
   $('#inMx').on('click', '.jsInSrcDet', function(){ inSrcOpen(String($(this).closest('tr').data('code'))); });
@@ -928,7 +924,9 @@ $(function(){
   $('#inSrcBtn').on('click', '.jsInReqCi', function(){ inReqCi(String($(this).data('code'))); });
   $(document).on('click', '.jsInOpenCmp', function(){ window.open('apis_composition_pop.html', '', 'width=1520, height=880, toolbar=no, menubar=no, scrollbars=yes, resizable=yes'); });
   $('#inRpBar').on('click', '.jsRpCopy', function(){ IN_RP.upd = JSON.parse(JSON.stringify(IN_RP.cur)); inRpTouch(); inRender(); tlToast({html:'Reaction Products reset to the Current values', type:'ok'}); });
-  $('#inRpBar').on('click', '.jsRpAdd', function(){ IN_RP.upd.push({sub:'New reaction product', cas:'', reach:'Substance', origin:'Rxn Product', ctype:'Active', resid:100, conc:0, src:'Manual'}); inRpTouch(); inRender(); });
+  // Add Substance = 표 맨 아래 빈 줄 + 성분 퀵서치 (mapis 공통 추가 방식, hoo 2026-12-17). 값은 표에서
+  $('#inRpBar').on('click', '.jsRpAdd', function(){ IN_RP.pend = true; inRender(); cmpQsGo('#inRpQs'); });
+  $('#inRpTbody').on('click', '.jsRpPendDel', function(){ IN_RP.pend = false; inRender(); });
   $('#inRpTbody').on('change', '.jsRpSet', function(){ inRpSet($(this).data('i'), $(this).data('f'), $(this).val()); });
   $('#inRpTbody').on('click', '.jsRpDel', function(){ IN_RP.upd.splice($(this).data('i'), 1); inRpTouch(); inRender(); });
   $('#inArBar').on('click', '#inRxOpen', function(){ IN_RX.edit = false; inRenderRx(); $('#inRxModal').modal('open'); });
@@ -951,13 +949,10 @@ $(function(){
     inRender(); inRenderRx();
     tlToast({html:'Reaction conditions applied'+(changed ? ' — engine proposals refreshed; governed Residuals and Reaction Products are kept' : ''), type:'ok'});
   });
-  // Add Substance Exception — 성분 마스터 검색
+  // Add Substance Exception — 표 맨 아래 빈 줄(Leaf Material + 성분 퀵서치)
   $('#inExBtn').on('click', inExOpen);
-  $('#inExQ').on('input', inExList);
-  $('#inExTbody').on('click', '.jsInExPick', function(){ var id = $(this).data('id'); IN_EX.sel = CMP_SUBM.find(function(s){ return s.id === id; }); inExList(); });
-  $('#inExPicked').on('click', '.jsInExClear', function(){ IN_EX.sel = null; inExList(); $('#inExQ').focus(); });
-  $('#inExNew').on('click', '.jsInExNew', function(){ nsOpen($('#inExQ').val()); });
-  $('#inExOk').on('click', inExSave);
+  $('#inMx').on('change', '#inExMat', function(){ IN.exPend.code = $(this).val(); inRenderMx(); cmpQsGo('#inExQs'); });
+  $('#inMx').on('click', '.jsInExPendDel', function(){ IN.exPend = null; inRenderMx(); });
   $('#nsFoot').on('click', '.jsNsBack', function(){ nsKeep(); NS.step--; nsRender(); });
   $('#nsFoot').on('click', '.jsNsNext', nsNext);
   $('#nsFoot').on('click', '.jsNsSubmit', nsSubmit);
