@@ -74,24 +74,26 @@ function apRender(){
   apHdr();
   // 왼쪽 아래 Save — 고칠 수 있을 때만 (보기 모드 · 결재 중엔 저장할 게 없음)
   $('#cmpSaveBtn').toggle((!!cmpReq() && !apLocked()) || (typeof msCanSave === 'function' && msCanSave()));
-  // Basic Data — Rev · 상태
-  $('#apSub').attr('class', 'roundBox '+m[0]).text(m[1]);
 }
 // 탭 줄 오른쪽 — 지금 Update Request: 대상 CBOM · 버전(Active → 초안) · Rev · 결재 상태. 요청이 없으면 안내 한 줄
 function apReqBar(m){
   var r = typeof cmpReq === 'function' ? cmpReq() : null, h;
-  if(!r) h = '<span class="cmpReqLbl">Update Request</span><span class="cmpReqOff">None — Start Update in BOM Workspace</span>';
+  if(!r && bwMsOpen()){   // 열린 요청이 Master 쪽 — 같은 줄에 (한 조성에 요청은 하나)
+    var s = {DRAFT:['bdOrange', 'Draft'], RETURNED:['bdOrange', 'Returned'], IN_REVIEW:['bdBlue', 'In Approval']}[MS.ap.status];
+    h = '<span class="cmpReqLbl">Update Request</span><span class="fontM">Master</span><span class="cmpReqVer">'+(IT.m.ver ? 'v'+IT.m.ver+' → ' : 'New ')+msVer()+'</span><span class="cmpReqVer">'+apRevLbl(msNextN())+'</span><span class="roundBox '+s[0]+'">'+s[1]+'</span>';
+  }
+  else if(!r) h = '<span class="cmpReqLbl">Update Request</span><span class="cmpReqOff">None — Start Update in BOM Workspace</span>';
   else {
     var c = r === 'DIRECT' ? null : bwCtx(r), v = c ? (c.noActive ? 'New ' : 'v'+String(c.ver).replace(/\D/g, '')+' → ')+cmpVer(r) : '';
     h = '<span class="cmpReqLbl">Update Request</span><span class="fontM">'+cmpReqLbl()+'</span>'
       + (v ? '<span class="cmpReqVer">'+v+'</span>' : '') + '<span class="cmpReqVer">'+apRevLbl(apNext())+'</span>'
       + (AP.status !== 'NONE' ? '<span class="roundBox '+m[0]+'">'+m[1]+'</span>' : '');
   }
-  $('#cmpReqBar').html(h);
+  $('#cmpReqBar').html(h); if(typeof msBarShow === 'function' && typeof MS !== 'undefined') msBarShow();
 }
-// 제목 옆 진행 상태 칩 (NPI 상세 팝업 양식) — 열린 요청이 있으면 On Going(주황), 없으면 Completed(초록) — 리스트 상태와 같은 말
+// 제목 옆 진행 상태 칩 (NPI 상세 팝업 양식) — 리스트 상태(ciStatus)와 같은 기준: Plant · Master 요청이 하나라도 열려 있거나 Master 가 검토할 Plant 변경이 남아 있으면 On Going(주황), 없으면 Completed(초록)
 function apHdr(){
-  var open = AP.status !== 'NONE' || (typeof MS !== 'undefined' && MS.ap.status !== 'NONE');   // Plant · Master 요청 중 하나라도 열려 있으면
+  var open = AP.status !== 'NONE' || (typeof MS !== 'undefined' && (MS.ap.status !== 'NONE' || msNew().length > 0));
   $('#apHdrSt').attr('class', 'roundBox '+(open ? 'bdOrange' : 'bdGreen')).text(open ? 'On Going' : 'Completed');
 }
 function apEsc(t){ return $('<div>').text(String(t)).html().replace(/"/g, '&quot;'); }

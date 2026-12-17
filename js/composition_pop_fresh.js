@@ -168,7 +168,7 @@ function frHdr(){
   $s.find('i').text(FR.s.saved ? 'check' : 'save'); $s.find('.label').text(FR.s.saved ? 'Saved' : 'Save');
   $s.attr('data-tip', FR.s.saved ? 'Saved · '+FR.s.saved : 'Unsaved draft');
 }
-// Basic Data — Compliance Item 만 값 (기존 상세와 같은 10항목)
+// Basic Data — Compliance Item 만 값 (기존 상세와 같은 9항목)
 function frBasic(){
   var $v = $('#pjContCard_1 .inputArea .val');
   $v.html('—');

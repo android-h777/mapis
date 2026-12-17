@@ -31,7 +31,10 @@ function msNextN(){ return (MS.rev.length ? MS.rev[0].rev : 0) + 1; }
 function msVer(){ return 'v' + msNextN(); }
 function msApLocked(){ return MS.ap.status === 'IN_REVIEW'; }
 function msOpen(){ return MS.ap.status !== 'NONE'; }   // 바뀐 게 있어 Master 요청이 열려 있나
-function msLocked(){ return msApLocked(); }
+// 한 조성에 요청은 하나만 — Plant 와 Master 가 동시에 돌지 않음 (hoo 2026-12-17). Master 는 승인된 Plant Item 에서 도출되므로
+//   Plant 요청이 열려 있으면 Master 는 보기만, Master 요청이 열리면 Plant 는 보기만(Start Update · New CBOM 막힘). 먼저 바꾼 쪽이 열림
+function msBlk(){ return !IT.direct && apItems().length > 0; }   // AP.status 는 이 뒤에 갱신돼서(apRender) 바뀐 항목 수로 봄
+function msLocked(){ return msApLocked() || msBlk(); }
 function msCanSave(){ return msOpen() && !msApLocked(); }
 function msDirtyOpen(){ return MS.ap.status !== 'NONE' && MS.ap.dirty && !msApLocked(); }
 function msSave(){ if(MS.ap.status !== 'NONE' && !msApLocked()){ MS.ap.dirty = false; MS.ap.savedAt = bwNow(); } }
@@ -142,6 +145,12 @@ function msCommit(){
 function msApAct(act){
   var items = msApItems(), today = bwNow().slice(0, 10), id = 'Master '+apRevLbl(msNextN());
   function pending(){ return MS.ap.appr.find(function(r){ return r.st === 'pending'; }); }
+  if(act === 'cancel'){   // Plant 의 Cancel Update 와 같음 — Master Item · Properties 변경을 버리고 요청을 닫음 (그래야 Plant 를 다시 열 수 있음)
+    var $b = $('#msApBar .jsMsAct[data-act="cancel"]');
+    if(!$b.hasClass('jsArmed')){ $b.addClass('jsArmed hViva').removeClass('hGrey').find('i').text('delete'); $b.find('.label').text('Discard All Changes'); setTimeout(function(){ if($b.hasClass('jsArmed')) msRender(); }, 3000); return; }
+    msReset(); PR.upd = null; MS.ap.status = 'NONE'; MS.ap.appr = null; MS.ap.dirty = false;
+    tlToast({html:id+' update cancelled', type:'info'}); bwRender(); return;
+  }
   if(act === 'submit'){
     MS.ap.dirty = false; MS.ap.savedAt = bwNow();
     var bad = items.filter(function(it){ return it.issues.length; });
@@ -191,6 +200,9 @@ function msRender(){
   if(!items.length && MS.ap.status !== 'NONE'){ MS.ap.status = 'NONE'; MS.ap.appr = null; MS.ap.dirty = false; }
   // 보는 쪽 — 수정 중이면 Update, 아니면 Current (다시 계산한 값은 달라졌을 때만 고를 수 있음)
   if(!MS.upd) msReset();
+  if(msOpen() && cmpReq() && !msBlk()){ bwReqEnd(cmpReq()); setTimeout(bwRender, 0); }   // 열기만 하고 안 바꾼 Plant 초안은 닫음 — Plant 는 보기 모드로
+  var blk = msBlk();
+  if(blk !== !!MS.blk){ MS.blk = blk; MS.view = blk ? 'cur' : 'upd'; }   // Plant 요청이 열려 있는 동안은 Current 만
   if(MS.view === 'cur' && !IT.m.ver) MS.view = 'upd';
   if(typeof prRender === 'function') prRender();
   msRenderNtf(); msRenderVer(); msRenderBar(); msRenderMx(); msRenderImp(); msRenderAp(items); msRenderVh(items);
@@ -211,7 +223,7 @@ function msRenderNtf(){
     var c = bwCtx(x.key), i = MS.ntf.indexOf(x);
     var st = x.st === 'NEW'
       ? '<span class="roundBox bdOrange"'+(msOpen() ? ' data-tip="Reviewed together with this Master request — closed on its approval"' : '')+'>'+(msOpen() ? 'In Review' : 'Not Reviewed')+'</span>'
-        + (msApLocked() ? '' : '<a href="javascript:;" class="link jsMsNoImp ml10" data-i="'+i+'" data-tip="The Master does not need to change for this plant item">No Impact</a>')
+        + (msLocked() ? '' : '<a href="javascript:;" class="link jsMsNoImp ml10" data-i="'+i+'" data-tip="The Master does not need to change for this plant item">No Impact</a>')
       : x.st === 'REVIEWED' ? '<span class="roundBox bdGreen">Reviewed · Master v'+x.by+'</span>'
       : '<span class="roundBox bdGray" data-tip="'+apEsc((x.noBy || '')+' · '+(x.noAt || ''))+'">No Impact</span>';
     return '<tr'+(x.st === 'NEW' ? '' : ' class="refOld"')+'><td class="al">'+x.plant+'</td>'
@@ -231,8 +243,8 @@ function msRenderVer(){
     : '<tr><td colspan="6" class="ac grey-text">No Master version yet</td></tr>');
 }
 function msRenderBar(){
-  var lock = msApLocked(), opts = [];
-  opts.push(['upd', 'Update '+msVer()]);
+  var lock = msLocked(), opts = [];
+  if(!MS.blk || !IT.m.ver) opts.push(['upd', 'Update '+msVer()]);
   if(IT.m.ver) opts.push(['cur', 'Current v'+IT.m.ver]);
   $('#msView').html(opts.length > 1 ? opts.map(function(o){ return '<label class="mr20"><input type="radio" class="with-gap jsMsView" name="msView" value="'+o[0]+'"'+(MS.view === o[0] ? ' checked' : '')+'/><span>'+o[1]+'</span></label>'; }).join('') : '');
   var h = '';
@@ -248,13 +260,13 @@ function msRefTxt(r){ return !r.ref ? '—' : r.basis === 'PLANT' ? '<span data-
 // Worst-case Derivation — Plant Item Upper 비교 → System Derivation → Governed Final (옛 모달 표 그대로 + Governed Final 수정)
 //   팝업 폭(1520)에 옆 스크롤 없이 — 머리글 두 줄, Worst-case Lower 는 플랜트 칸처럼 Upper 아래, Basis Reference 는 Basis 아래 (hoo 2026-12-17)
 function msRenderMx(){
-  var v = MS.view, $t = $('#msMx'), lock = msApLocked();
+  var v = MS.view, $t = $('#msMx'), lock = msLocked();
   var der = v === 'cur' ? msCurDer() : msRec(), per = v === 'cur' ? ((IT.m.cur || {}).per || {}) : der.per, perL = (v === 'cur' ? (IT.m.cur || {}).perL : der.perL) || {};
   var fin = v === 'cur' ? msCur() : v === 'upd' ? MS.upd : msCopy(msRec().rows, 'WORST_CASE');
   var edit = v === 'upd' && !lock, cur = msCur(), ks = der.keys;
   var all = {}; Object.keys(der.rows).concat(Object.keys(fin)).forEach(function(s){ all[s] = 1; });
   var subs = Object.keys(all).sort(function(a, b){ function u(s){ return +((der.rows[s] || fin[s] || {}).upper) || 0; } return u(b) - u(a); });
-  var tag = v === 'cur' ? '<span class="roundBox bdGreen ml10">v'+IT.m.ver+' CURRENT</span>' : v === 'upd' ? '<span class="roundBox bdBlue ml10">'+msVer()+' DRAFT</span>'+cmpEditChip(lock) : '<span class="roundBox bdGray ml10" data-tip="Default path from the approved plant items — reference only">RECALCULATED</span>';
+  var tag = v === 'cur' ? '<span class="roundBox bdGreen ml10">v'+IT.m.ver+' CURRENT</span>' : v === 'upd' ? '<span class="roundBox bdBlue ml10">'+msVer()+' DRAFT</span>'+(MS.blk ? '' : cmpEditChip(lock)) : '<span class="roundBox bdGray ml10" data-tip="Default path from the approved plant items — reference only">RECALCULATED</span>';
   $t.find('thead').html('<tr><th class="al" rowspan="2">Substance / CAS</th><th class="ac itGs" colspan="'+Math.max(ks.length, 1)+'">Plant Item Upper Comparison</th><th class="ac itGs" colspan="3">System Derivation</th>'
     + '<th class="ac itGs'+(v === 'upd' ? ' itEditHead' : '')+'" colspan="5"><div class="fLine vCenter hCenter">Governed Final'+tag+'</div></th></tr>'
     + '<tr>'+(ks.length ? ks.map(function(k, i){ var c = itC(k); return '<th class="ar nowrap'+(i ? '' : ' itGs')+'" data-tip="'+itEsc(c.plant+' · '+itId(k)+' · '+bwScopeTxt(c))+'">'+msShortId(k)+'<div class="font13 grey-text">v'+(v === 'cur' ? ((MS.ver[MS.ver.length - 1] || {}).from || {})[k] || IT.ver[k] : IT.ver[k])+'</div></th>'; }).join('') : '<th class="itGs"></th>')
@@ -312,7 +324,7 @@ function msRenderAp(items){
   var m = {NONE:['bdGreen', 'Active'], DRAFT:['bdOrange', 'Draft'], RETURNED:['bdOrange', 'Returned'], IN_REVIEW:['bdBlue', 'In Approval']}[A.status];
   $('#msApSt').html('<span class="roundBox '+m[0]+' ml5">'+m[1]+'</span>'+(msOpen() ? '<span class="roundBox bdGray ml5" data-tip="One Master request — Master Item Composition and Properties are approved together">Master '+apRevLbl(msNextN())+'</span>' : ''));
   function b(act, cls, icon, label){ return '<a href="javascript:;" class="waves-effect waves-light hBtn '+cls+' hSmall jsMsAct ml10" data-act="'+act+'"><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+label+'</span></a>'; }
-  $('#msApBar').html(!open ? '' : lock ? b('approve', 'hGreen', 'check', 'Approve') + b('reject', 'hGrey', 'close', 'Reject') + b('recall', 'hGrey', 'undo', 'Recall') : b('submit', 'hViva', 'send', 'Submit for Approval'));
+  $('#msApBar').html(!open ? '' : lock ? b('approve', 'hGreen', 'check', 'Approve') + b('reject', 'hGrey', 'close', 'Reject') + b('recall', 'hGrey', 'undo', 'Recall') : b('cancel', 'hGrey', 'close', 'Cancel Update') + b('submit', 'hViva', 'send', 'Submit for Approval'));
   var note = A.status === 'RETURNED' && A.returnComment ? '<span class="orange-text">Returned: '+apEsc(A.returnComment)+'</span>'
            : A.status === 'IN_REVIEW' && A.submitComment ? '<span class="grey-text">Submitted '+A.submittedAt+' · '+apEsc(A.submitComment)+'</span>' : '';
   $('#msApNote').toggle(!!note).html(note);
@@ -332,13 +344,16 @@ function msRenderVh(items){
   }).join(''));
 }
 
+// 탭 줄 오른쪽 요청 한 줄 — Plant 탭은 늘, Master 탭은 열린 요청이 있을 때만(그게 Plant 요청이면 Master 가 보기 모드인 이유)
+function msBarShow(){ $('#cmpReqBar').toggle(MS.tab !== 'master' || msOpen() || AP.status !== 'NONE'); }
+
 // ── 탭 — Master / Plant (S-NPI 상세 fnSetLeftMenu 와 같이: 메뉴 · 카드가 0.1초 간격으로 차례로 들어옴) ──
 function msTab(t, anim){
   var m = t === 'master', $ul = $(m ? '#cmpMenuMaster' : '#cmpMenuPlant'), $cards = $('#pjContCard_1').add((m ? '#cmpTabMaster' : '#cmpTabPlant')+' > .cardBox');
   if(m && MS.ping){ MS.ping = false; $('#cmpTab a[href="#cmpTabMaster"]').removeClass('cmpPing'); }
   $('.jsSdsMenu').parent().toggle(m);
   $('#refBomBtn').parent().toggle(!m);   // Standard BOM 은 Plant Composition 에서만 (hoo 2026-12-16)
-  $('#cmpReqBar').toggle(!m);   // Plant 요청 대상 CBOM 줄은 Plant 탭에서만   // SDS Request 는 Master(Compliance Item) 쪽에서만 (hoo 2026-12-15)
+  MS.tab = t; msBarShow();   // SDS Request 는 Master(Compliance Item) 쪽에서만 (hoo 2026-12-15)
   $('.menuUl').not($ul).hide();
   $ul.find('.menu-item').removeClass('active').first().addClass('active');
   if(!anim){ $ul.show(); if(m) setTimeout(msStick, 50); return; }

@@ -271,12 +271,12 @@
             var hit = flMatch(c); if(!hit) return;
             n++; hits = hits.concat(hit.hits || []);
             var cs = ciStatus(c);
-            // 플랜트를 다 깔고, 요청이 열린 곳만 진행 마크 + CBOM · 상태. Master 도 할 일이 있을 때만. 완료는 따로 표시 안 함(왼쪽 상태 박스로 충분)
+            // 플랜트를 다 깔고, 요청이 열린 곳만 진행 마크 + CBOM · 상태. Master 도 할 일이 있을 때만 — Plant 요청이 열려 있으면 Master 는 그 다음 차례라 안 보임(한 조성에 요청은 하나, hoo 2026-12-17). 완료는 따로 표시 안 함(왼쪽 상태 박스로 충분)
             function ing(t, tip){ return '<span class="roundBox cmpSub ing" data-tip="'+tip+'"><i class="material-symbols-outlined cmpIco">play_circle</i>'+t+'</span>'; }
             var seen = {}, M = c.master, sites = c.sites.filter(function(s){ return s.req; }).map(function(s){ seen[pcode(s.p)] = 1;
                 return ing((c.direct ? 'Direct Item' : cbShort(s))+' · '+REQ_LBL[s.req.st], s.p+' — '+apRev(s.req.rev)); }).join('')
               + c.sites.filter(function(s){ var p = pcode(s.p); if(seen[p]) return false; seen[p] = 1; return true; }).map(function(s){ return '<div class="roundBox contVal1" data-tip="'+s.p+'">'+pcode(s.p)+'</div>'; }).join('')
-              + (M && M.req ? ing('Master · '+REQ_LBL[M.req.st], 'Master '+apRev(M.req.rev)) : msReview(c) ? ing('Master · Review', 'Plant item changes to review — '+M.review.join(' · ')) : '');
+              + (M && M.req ? ing('Master · '+REQ_LBL[M.req.st], 'Master '+apRev(M.req.rev)) : msReview(c) && !c.sites.some(function(s){ return s.req; }) ? ing('Master · Review', 'Plant item changes to review — '+M.review.join(' · ')) : '');
             html += '<li class="waves-effect waves-hColor animate__animated cmpRow'+(c.fresh ? ' cmpFresh' : '')+'" data-id="'+(c.uid || c.id)+'">'
                  +    '<section class="statusBox '+ciStCls(cs)+'">'+ciStLbl(cs)+'</section>'
                  +    '<section class="wd100p">'

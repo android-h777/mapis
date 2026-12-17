@@ -85,9 +85,11 @@ function cmpReqOn(k){ var r = cmpReq(); return !!r && r === k; }
 // 편집을 막는 이유(막지 않으면 '') — 카드 버튼 툴팁 공통
 function cmpReqBlk(k){
   var r = cmpReq();
+  if(!r && bwMsOpen()) return 'Master '+apRevLbl(msNextN())+' is open — one request at a time';
   if(!r) return 'View only — select a CBOM in BOM Workspace (Start Update) to edit';
   return r === k ? '' : 'The Update Request is for '+cmpReqLbl()+' — one request covers one CBOM';
 }
+function bwMsOpen(){ return typeof MS !== 'undefined' && msOpen(); }   // Master 요청이 열려 있으면 Plant 는 보기만 (hoo 2026-12-17)
 function cmpCbLbl(k){
   if(k === 'DIRECT') return 'Direct Item';
   var c = bwCtx(k); return c ? c.plant+' · '+((c.noActive && BW_DRAFT[k] && BW_DRAFT[k].code) || c.cbom) : '';
@@ -149,7 +151,7 @@ function bwNewDraft(key){
 bwNewDraft('LV01');
 // Start Update — 요청 대상 CBOM 고르기 + Working Draft 열기(Active 를 그대로 복사, 새 CBOM 은 이미 초안)
 function bwStart(k){
-  var c = bwCtx(k); if(cmpReq() || apLocked() || !c) return;
+  var c = bwCtx(k); if(cmpReq() || apLocked() || bwMsOpen() || !c) return;
   CMP_REQ.key = k; BW_TARGET = c.plant;
   if(!c.noActive && !BW_DRAFT[k]) bwNewDraft(k);
   if(typeof inFocus === 'function') inFocus(k);
@@ -224,7 +226,7 @@ function bwRenderSel(){
           //   Cancel Update = 이 CBOM 의 초안(수량 변경 포함)을 버리고 보기 모드로. 다른 카드에 변경이 남아 있으면 그 카드에서 먼저 버림
           var req = apLocked() ? '' : on
             ? '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGrey jsBwReqEnd" data-tip="Discard every change of this request — every card goes back to view mode"><i class="material-symbols-outlined left">close</i>Cancel Update</a>'
-            : rq ? ''
+            : rq || bwMsOpen() ? ''
             : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen jsBwReq" data-ctx="'+c.key+'" data-tip="Open this CBOM as a Working Draft with its Input · Item · Monomer — one approval request per CBOM"><i class="material-symbols-outlined left">edit</i>Start Update</a>';
           var chip = d ? '<span class="roundBox '+(BW_ST_CLS[d.status] || 'bdGray')+'" data-tip="'+(c.noActive ? (c.isNew ? 'New CBOM draft' : 'New Composition BOM draft') : 'Open revision draft')+' — edit it in the Working Draft column">'+d.ver+' '+d.status.replace('_', ' ')+'</span>' : '';
           var top;
@@ -240,8 +242,8 @@ function bwRenderSel(){
       })
   );
   // + New CBOM — 결재 중 · 새 조성(대상 CI 에 Active CBOM 없음)에서는 숨김. 요청 대상 CBOM 이 이미 있으면 못 만듦(한 번에 하나만)
-  $('#bwNewBtn').toggle(!apLocked() && !window.CMP_ACTIVE).toggleClass('disabled', !!cmpReq())
-    .parent().toggleClass('bwOff', !!cmpReq()).attr('data-tip', cmpReq() ? cmpReqBlk('') : null);
+  $('#bwNewBtn').toggle(!apLocked() && !window.CMP_ACTIVE).toggleClass('disabled', !!cmpReq() || bwMsOpen())
+    .parent().toggleClass('bwOff', !!cmpReq() || bwMsOpen()).attr('data-tip', cmpReq() || bwMsOpen() ? cmpReqBlk('') : null);
   bwRenderCov();
 }
 
@@ -417,6 +419,14 @@ function bwCheck(k){
 // 새 조성 Tolling 시나리오인지 (js/composition_pop_new.js 의 CMP_ACTIVE)
 function bwTolling(){ return !!(window.CMP_ACTIVE && window.CMP_ACTIVE.mode === 'TOLLING'); }
 // 개정 취소 — 확인 없이 바로 초안만 지우고 토스트 (참조엔 없는 기능, hoo 요청 2026-11-30). Active CBOM 은 그대로, In Review 는 Recall 먼저
+// 요청 대상 풀기 — 이 CBOM 의 초안을 모두 버리고 보기 모드로 (Cancel Update · Master 요청이 열릴 때). Properties 는 Master 쪽이라 안 건드림
+function bwReqEnd(k){
+  if(typeof IN !== 'undefined') inDiscard(k, true);
+  if(typeof IT !== 'undefined'){ delete IT.upd[k]; delete IT.basis[k]; IT.attrUpd = {}; if(IT.ta[k]) IT.ta[k].upd = null; }
+  if(typeof MN !== 'undefined' && MN.upd){ MN.upd = null; MN.updBasis = ''; MN.updSrc = null; }
+  if(BW_DRAFT[k]) bwCancelRev(k, true);
+  CMP_REQ.key = null;
+}
 function bwCancelRev(k, quiet){
   var c = bwCtx(k), d = BW_DRAFT[k], id = bwDraftId(k);
   delete BW_DRAFT[k]; if(BW_SELD === k) BW_SELD = null;
@@ -455,7 +465,7 @@ function bnFix(){
   if(BN.scope === 'BOM_VARIANT_OVERRIDE' && !fv.some(function(v){ return v.vid === BN.vid; })) BN.vid = fv[0].vid;
 }
 function bnOpen(){
-  if(cmpReq() || apLocked()) return;   // 요청은 한 번에 하나만 — 새 CBOM 이 곧 새 요청의 대상
+  if(cmpReq() || apLocked() || bwMsOpen()) return;   // 요청은 한 번에 하나만 — 새 CBOM 이 곧 새 요청의 대상
   BN = {scope:null, plant:BW_TARGET || 'LV01', vid:''};
   bnRender(); $('#bwNewModal').modal('open');
 }
@@ -620,12 +630,7 @@ $(function(){
       return;
     }
     var l = cmpReqLbl();
-    if(typeof IN !== 'undefined') inDiscard(k, true);
-    if(typeof IT !== 'undefined'){ delete IT.upd[k]; delete IT.basis[k]; IT.attrUpd = {}; if(IT.ta[k]) IT.ta[k].upd = null; }
-    if(typeof MN !== 'undefined' && MN.upd){ MN.upd = null; MN.updBasis = ''; MN.updSrc = null; }
-    if(typeof PR !== 'undefined') PR.upd = null;
-    if(BW_DRAFT[k]) bwCancelRev(k, true);
-    CMP_REQ.key = null;
+    bwReqEnd(k);
     tlToast({html:l+' update cancelled — every card is back in view mode', type:'info'});
     bwRender();
   });
