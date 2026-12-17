@@ -88,12 +88,12 @@ function prSupSave(){
   tlToast({html:(r.std ? r.ptype : r.label)+': '+old+' → SUPERSEDED · new '+r.basis+' value '+nv+' → ACTIVE', type:'ok'});
   prDone();
 }
-// OTHER 물성 추가 (참조 ipropAddOther — prompt 대신 모달)
-function prOtherOpen(){ $('#prOtherLbl').val(''); $('#prOtherModal').modal('open'); setTimeout(function(){ $('#prOtherLbl').focus(); }, 250); }
-function prOtherSave(){
-  var l = $.trim($('#prOtherLbl').val()); if(!l){ tlToast({html:'An OTHER property needs a label', type:'warn'}); return; }
-  prEdit().props.push(prRow('OTHER', {id:'P-'+(++PR.seq), label:l, std:false}));
-  $('#prOtherModal').modal('close'); tlToast({html:'OTHER · '+l+' added', type:'ok'}); prDone();
+// 추가 = 표 맨 아래에 줄이 바로 생기고 값은 그 줄에서 (mapis 공통 추가 방식, 모달 없음 — hoo 2026-12-17). 이름이 빈 줄이 있으면 새로 안 만들고 그 줄로
+function prFocus(body, id, f){ $(body+' tr').filter(function(){ return String($(this).data('id')) === id; }).find('[data-f="'+f+'"]').focus(); }
+function prOtherAdd(){
+  var d = prEdit(), r = d.props.find(function(x){ return !x.std && !x.label; });
+  if(!r){ r = prRow('OTHER', {id:'P-'+(++PR.seq), std:false}); d.props.push(r); prDone(); }
+  prFocus('#prTbody', r.id, 'label');
 }
 // 다른 CI 에서 복사 (참조 physCopyOpen / physCopyDo) — 스냅샷 + 출처
 function prCopyOpen(){
@@ -120,23 +120,14 @@ function prCopyDo(){
   tlToast({html:'Properties copied from '+k+' (property version '+s.ver+') as a snapshot — no live link to the source', type:'ok'});
   prDone();
 }
-// 시험 결과 (참조 istudyAdd / istudyEdit / istudySave / istudyDel)
-var PR_ST_EDIT = null;
-function prStudyOpen(id){
-  PR_ST_EDIT = id || null;
-  var e = id ? prEff().studies.find(function(s){ return s.id === id; }) : {domain:'TOX', endpoint:'', effect:'', value:'', guide:'', reliab:'Klimisch 2', batch:'', date:'', ref:''};
-  $('#prStTit').text(id ? 'Edit Study Endpoint' : 'Add Study Endpoint');
-  ['domain', 'endpoint', 'effect', 'value', 'guide', 'reliab', 'batch', 'date', 'ref'].forEach(function(f){ $('#prSt_'+f).val(e[f] === '—' ? '' : e[f]); });
-  $('#prStModal').modal('open'); setTimeout(function(){ $('#prSt_endpoint').focus(); }, 250);
+// 시험 결과 (참조 istudyAdd / istudyEdit / istudyDel) — 물성 표처럼 줄에서 바로 고침
+var PR_DOMAIN = ['TOX', 'ECO_TOX'], PR_RELIAB = ['Klimisch 1', 'Klimisch 2', 'Klimisch 3', 'Klimisch 4'];
+function prStudyAdd(){
+  var d = prEdit(), e = d.studies.find(function(x){ return !x.endpoint; });
+  if(!e){ e = {id:'S-'+(++PR.seq), domain:'TOX', endpoint:'', effect:'', value:'', guide:'', reliab:'Klimisch 2', batch:'', date:'', ref:''}; d.studies.push(e); prDone(); }
+  prFocus('#prStTbody', e.id, 'endpoint');
 }
-function prStudySave(){
-  var ep = $.trim($('#prSt_endpoint').val()); if(!ep){ tlToast({html:'Endpoint is required', type:'warn'}); return; }
-  var rec = {}; ['domain', 'endpoint', 'effect', 'value', 'guide', 'reliab', 'batch', 'date', 'ref'].forEach(function(f){ rec[f] = $.trim($('#prSt_'+f).val()); });
-  var d = prEdit();
-  if(PR_ST_EDIT){ var i = d.studies.findIndex(function(s){ return s.id === PR_ST_EDIT; }); rec.id = PR_ST_EDIT; d.studies[i] = rec; }
-  else { rec.id = 'S-'+(++PR.seq); d.studies.push(rec); }
-  $('#prStModal').modal('close'); tlToast({html:'Study endpoint '+ep+' saved', type:'ok'}); prDone();
-}
+function prStudySet(id, f, v){ var e = prEdit().studies.find(function(x){ return x.id === id; }); if(!e) return; e[f] = v; prDone(); }
 function prStudyDel(id){ var d = prEdit(); d.studies = d.studies.filter(function(s){ return s.id !== id; }); prDone(); }
 
 // 검사 · 변경 · 확정
@@ -159,11 +150,15 @@ function prApItems(){
   if(d.s) parts.push(d.s+' study endpoint'+(d.s > 1 ? 's' : ''));
   if(PR.upd.copy && (!PR.cur.copy || PR.upd.copy.at !== PR.cur.copy.at)) parts.push('snapshot from '+PR.upd.copy.ci);
   return [{card:'pjContCard_prop', cardLbl:'Properties', target:'Compliance Item '+PR_CI+' · '+PR.cur.ver+' → '+msVer(), change:parts.join(' · ') || 'no changes yet',
-           issues:prMissing(PR.upd).map(function(t){ return 'Required property unresolved ('+t+')'; }), commit:prCommit, done:'Properties '+PR_CI+' committed'}];
+           issues:prMissing(PR.upd).map(function(t){ return 'Required property unresolved ('+t+')'; })
+             .concat(PR.upd.props.some(function(r){ return !r.std && !r.label; }) ? ['OTHER property label required'] : [])
+             .concat(PR.upd.studies.some(function(e){ return !e.endpoint; }) ? ['Study endpoint required'] : []), commit:prCommit, done:'Properties '+PR_CI+' committed'}];
 }
 
 // ── 그리기 ──
 function prRender(){
+  // 다시 그려도 입력하던 칸 유지 — Tab 으로 이어서 채울 수 있게
+  var a = document.activeElement, $a = $(a).closest('#prTbody, #prStTbody'), keep = $a.length && $(a).data('f') ? {b:'#'+$a[0].id, id:String($(a).closest('tr').data('id')), f:$(a).data('f')} : null;
   var d = prEff(), lock = prLocked(), miss = prMissing(d), std = d.props.filter(function(r){ return r.std; }).length;
   // Card A 머리 — 완료 현황 칩 · 복사 출처 칩 · 버튼
   $('#prCompl').html('<span class="roundBox ml10 '+(miss.length ? 'bdOrange' : 'bdGreen')+'" data-tip="'+(miss.length ? 'Unresolved: '+miss.join(', ')+' — set a value, N/A or Pending' : 'All required properties are addressed')+'">'+(std - miss.length)+' / '+std+' Addressed</span>'
@@ -171,13 +166,19 @@ function prRender(){
   $('#prBarA').html(lock ? '' : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="prCopyBtn"><i class="material-symbols-outlined left">content_copy</i><span class="label">Copy from Existing CI</span></a>'
                              + '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5" id="prOtherBtn" data-tip="Technology Specialist / Data Steward only"><i class="material-symbols-outlined left">add</i><span class="label">Add Other Property</span></a>');
   $('#prBarB').html(lock ? '' : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="prStAddBtn" data-tip="Technology Specialist / Data Steward only"><i class="material-symbols-outlined left">add</i><span class="label">Add Endpoint</span></a>');
+  // 두 표 공통 — o = 확정값(없으면 새 줄), 다르면 파랑. 잠기면 글자로
+  function chg(r, o, f){ return PR.upd && (!o || String(o[f]) !== String(r[f])) ? ' blue-text' : ''; }
+  function inp(r, o, f, cls, ph, need){
+    if(lock) return '<span class="'+(chg(r, o, f) ? 'blue-text fontM' : '')+'">'+prEsc(r[f] || '')+'</span>';
+    return '<div class="aniInput '+cls+'"><input type="text" class="browser-default jsPrIn'+chg(r, o, f)+(need && !r[f] ? ' inNeed' : '')+'" data-f="'+f+'" value="'+prEsc(r[f] === '—' ? '' : r[f])+'"'+(ph ? ' placeholder="'+ph+'"' : '')+'><span class="focus-border"></span></div>';
+  }
+  function sel(r, o, f, opts, cls){
+    if(lock) return '<span class="'+(chg(r, o, f) ? 'blue-text fontM' : '')+'">'+r[f]+'</span>';
+    return '<select class="browser-default ht25 jsPrSel '+cls+chg(r, o, f)+(f === 'state' && r[f] === 'Missing' ? ' inNeed' : '')+'" data-f="'+f+'">'+opts.map(function(x){ return '<option'+(x === r[f] ? ' selected' : '')+'>'+x+'</option>'; }).join('')+'</select>';
+  }
   // Card A 표
-  function bl(r, f){ var o = prCurRow(r.id); return PR.upd && (!o || String(o[f]) !== String(r[f])); }
-  function inp(r, f, cls, ph){ return lock ? '<span class="'+(bl(r, f) ? 'blue-text fontM' : '')+'">'+prEsc(r[f] || '')+'</span>'
-                                          : '<div class="aniInput '+cls+'"><input type="text" class="browser-default jsPrIn'+(bl(r, f) ? ' blue-text' : '')+'" data-f="'+f+'" value="'+prEsc(r[f])+'"'+(ph ? ' placeholder="'+ph+'"' : '')+'><span class="focus-border"></span></div>'; }
-  function sel(r, f, opts, cls){ return lock ? '<span class="'+(bl(r, f) ? 'blue-text fontM' : '')+'">'+r[f]+'</span>'
-                                             : '<select class="browser-default ht25 jsPrSel '+cls+(bl(r, f) ? ' blue-text' : '')+(f === 'state' && r[f] === 'Missing' ? ' inNeed' : '')+'" data-f="'+f+'">'+opts.map(function(o){ return '<option'+(o === r[f] ? ' selected' : '')+'>'+o+'</option>'; }).join('')+'</select>'; }
   $('#prTbody').html(d.props.map(function(r){
+    var o = prCurRow(r.id);
     var key = r.key ? '<span class="prKey on" data-tip="Applied value (Key)">★</span>'
             : (lock || r.state !== 'Complete' ? '<span class="prKey">☆</span>' : '<a href="javascript:;" class="prKey jsPrKey" data-tip="Set as applied value (Key)">☆</a>');
     var hist = r.hist && r.hist.length ? '<span class="roundBox bdGray ml5" data-tip="'+prEsc(r.hist.map(function(h){ return h.val+' · '+h.basis+' · '+h.at; }).join(' / '))+'">'+r.hist.length+' superseded</span>' : '';
@@ -185,38 +186,39 @@ function prRender(){
                        + (r.std ? '' : '<a href="javascript:;" class="jsPrDel ml5" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a>');
     return '<tr data-id="'+r.id+'"><td class="ac">'+key+'</td>'
          + '<td class="al">'+(r.std ? '<span class="roundBox bdBlue">Required</span>' : '<span class="grey-text">Optional</span>')+'</td>'
-         + '<td class="al nowrap">'+(r.std ? '<span class="fontM">'+r.ptype+'</span>' : '<span class="fontM">OTHER</span><div class="font13 grey-text">'+prEsc(r.label)+'</div>')+hist+'</td>'
-         + '<td class="al">'+inp(r, 'val', 'prW110', 'value')+'</td><td class="al">'+inp(r, 'unit', 'prW60')+'</td>'
-         + '<td class="al">'+sel(r, 'basis', PR_BASIS, 'prW120')+'</td>'
-         + '<td class="al">'+inp(r, 'cond', 'prW90')+'</td><td class="al">'+inp(r, 'method', 'prW90')+'</td><td class="al">'+inp(r, 'src', 'prW80')+'</td><td class="al">'+inp(r, 'batch', 'prW70')+'</td>'
-         + '<td class="al">'+sel(r, 'state', PR_STATE, 'prW100')+'</td><td class="ac nowrap">'+act+'</td></tr>';
+         + '<td class="al nowrap">'+(r.std ? '<span class="fontM">'+r.ptype+'</span>' : '<span class="fontM">OTHER</span>')+hist
+         +   (r.std ? '' : lock ? '<div class="font13 grey-text">'+prEsc(r.label)+'</div>' : inp(r, o, 'label', 'prW130 mt5', 'Property label', true))+'</td>'
+         + '<td class="al">'+inp(r, o, 'val', 'prW110', 'value')+'</td><td class="al">'+inp(r, o, 'unit', 'prW60')+'</td>'
+         + '<td class="al">'+sel(r, o, 'basis', PR_BASIS, 'prW120')+'</td>'
+         + '<td class="al">'+inp(r, o, 'cond', 'prW90')+'</td><td class="al">'+inp(r, o, 'method', 'prW90')+'</td><td class="al">'+inp(r, o, 'src', 'prW80')+'</td><td class="al">'+inp(r, o, 'batch', 'prW70')+'</td>'
+         + '<td class="al">'+sel(r, o, 'state', PR_STATE, 'prW100')+'</td><td class="ac nowrap">'+act+'</td></tr>';
   }).join(''));
   // Card B 표
   $('#prStTbody').html(d.studies.length ? d.studies.map(function(e){
-    var o = prCurStudy(e.id), b = PR.upd && (!o || prSig(o) !== prSig(e));
-    return '<tr data-id="'+e.id+'"'+(b ? ' class="blue-text"' : '')+'><td class="al"><span class="roundBox '+(e.domain === 'ECO_TOX' ? 'bdGreen' : 'bdBlue')+'">'+e.domain+'</span></td>'
-         + '<td class="al fontM">'+prEsc(e.endpoint)+'</td><td class="al">'+prEsc(e.effect || '—')+'</td><td class="al">'+prEsc(e.value || '—')+'</td><td class="al">'+prEsc(e.guide || '—')+'</td>'
-         + '<td class="al">'+prEsc(e.reliab || '—')+'</td><td class="al">'+prEsc(e.batch || '—')+'</td><td class="ac">'+prEsc(e.date || '—')+'</td><td class="al">'+prEsc(e.ref || '—')+'</td>'
-         + '<td class="ac nowrap">'+(lock ? '' : '<a href="javascript:;" class="jsPrStEdit" data-tip="Edit"><i class="material-symbols-outlined tiny">edit</i></a><a href="javascript:;" class="jsPrStDel ml5" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a>')+'</td></tr>';
+    var o = prCurStudy(e.id);
+    return '<tr data-id="'+e.id+'"><td class="al">'+(lock ? '<span class="roundBox '+(e.domain === 'ECO_TOX' ? 'bdGreen' : 'bdBlue')+'">'+e.domain+'</span>' : sel(e, o, 'domain', PR_DOMAIN, 'prW100'))+'</td>'
+         + '<td class="al fontM">'+inp(e, o, 'endpoint', '', 'Endpoint', true)+'</td><td class="al">'+inp(e, o, 'effect', 'prW90')+'</td><td class="al">'+inp(e, o, 'value', 'prW110')+'</td><td class="al">'+inp(e, o, 'guide', 'prW90')+'</td>'
+         + '<td class="al">'+sel(e, o, 'reliab', PR_RELIAB, 'prW100')+'</td><td class="al">'+inp(e, o, 'batch', 'prW70')+'</td><td class="al">'+inp(e, o, 'date', 'prW90', 'YYYY-MM-DD')+'</td><td class="al">'+inp(e, o, 'ref', 'prW130')+'</td>'
+         + '<td class="ac">'+(lock ? '' : '<a href="javascript:;" class="jsPrStDel" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a>')+'</td></tr>';
   }).join('') : '<tr><td colspan="10" class="ac grey-text">No study endpoints registered</td></tr>');
+  if(keep) prFocus(keep.b, keep.id, keep.f);
 }
 
 $(function(){
   prRender();
   function id(el){ return String($(el).closest('tr').data('id')); }
-  $('#prTbody').on('change', '.jsPrIn', function(){ prSet(id(this), $(this).data('f'), $.trim($(this).val())); });
-  $('#prTbody').on('change', '.jsPrSel', function(){ prSet(id(this), $(this).data('f'), $(this).val()); });
+  // 값 반영은 포커스가 다음 칸으로 옮겨 간 뒤 — 다시 그릴 때 그 칸을 이어서 잡음
+  function later(set){ return function(){ var i = id(this), f = $(this).data('f'), v = $.trim($(this).val()); setTimeout(function(){ set(i, f, v); }, 0); }; }
+  $('#prTbody').on('change', '.jsPrIn, .jsPrSel', later(prSet));
+  $('#prStTbody').on('change', '.jsPrIn, .jsPrSel', later(prStudySet));
   $('#prTbody').on('click', '.jsPrKey', function(){ prSetKey(id(this)); });
   $('#prTbody').on('click', '.jsPrSup', function(){ prSupOpen(id(this)); });
   $('#prTbody').on('click', '.jsPrDel', function(){ prDel(id(this)); });
   $('#prBarA').on('click', '#prCopyBtn', prCopyOpen);
-  $('#prBarA').on('click', '#prOtherBtn', prOtherOpen);
-  $('#prBarB').on('click', '#prStAddBtn', function(){ prStudyOpen(null); });
-  $('#prStTbody').on('click', '.jsPrStEdit', function(){ prStudyOpen(id(this)); });
+  $('#prBarA').on('click', '#prOtherBtn', prOtherAdd);
+  $('#prBarB').on('click', '#prStAddBtn', prStudyAdd);
   $('#prStTbody').on('click', '.jsPrStDel', function(){ prStudyDel(id(this)); });
   $('#prSupOk').on('click', prSupSave);
-  $('#prOtherOk').on('click', prOtherSave);
   $('#prCopySrc').on('change', function(){ prCopyShow($(this).val()); });
   $('#prCopyOk').on('click', prCopyDo);
-  $('#prStOk').on('click', prStudySave);
 });

@@ -494,44 +494,31 @@ function inExBind(){
     }});
 }
 // Request New Substance (수정 요청 13장) — 요청만 만들고, Canonical ID 는 Compliance / HazCom 검토 뒤에 생김
-var NS = {step:1};
-var NS_STEPS = ['Substance Info', 'Evidence', 'Submit'];
+//   한 화면 입력 (hoo 2026-12-17 — 단계 없음). 퀵서치에 친 글자는 CAS 모양이면 CAS, 아니면 이름으로 채워 둠
 function nsOpen(q){
-  NS = {step:1, name:/\d{2,7}-\d{2}-\d/.test(q || '') ? '' : (q || ''), cas:/^\d{2,7}-\d{2}-\d$/.test($.trim(q || '')) ? $.trim(q) : '', ec:'', chem:'', sds:'', docs:'', reason:''};
-  nsRender(); $('#inNsModal').modal('open');
-}
-function nsKeep(){ $('#nsBody [data-f]').each(function(){ NS[$(this).data('f')] = $.trim($(this).val()); }); }
-function nsRow(lbl, f, req, ph){ return '<div class="row"><div class="col s4 ar pl0">'+(req ? '<span class="essential">*</span>' : '')+lbl+'</div><div class="col s8"><div class="aniInput"><input type="text" class="browser-default" data-f="'+f+'" value="'+inEsc(NS[f])+'"'+(ph ? ' placeholder="'+ph+'"' : '')+'><span class="focus-border"></span></div></div></div>'; }
-function nsVal(lbl, v){ return '<div class="row"><div class="col s4 ar pl0">'+lbl+'</div><div class="col s8 val">'+v+'</div></div>'; }
-function nsRender(){
-  var h = '<div class="cmpProg mb20">' + NS_STEPS.map(function(t, i){
-    var n = i + 1, done = n < NS.step, cur = n === NS.step;
-    return (i > 0 ? '<span class="ln'+(n <= NS.step ? ' done' : '')+'"></span>' : '')
-         + '<span class="st off'+(done ? ' done' : (cur ? ' ing cur' : ''))+'"><i class="material-icons">'+(done ? 'check_circle' : (cur ? 'play_circle_outline' : 'radio_button_unchecked'))+'</i>'+n+'. '+t+'</span>';
-  }).join('') + '</div><div class="inputArea">';
-  if(NS.step === 1) h += nsRow('Substance Name', 'name', 1) + nsRow('CAS Number', 'cas') + nsRow('EC Number', 'ec') + nsRow('Chemical Information', 'chem', 1, 'Structure · formula · chemical family');
-  else if(NS.step === 2) h += nsRow('SDS', 'sds', 0, 'File name or link') + nsRow('Supporting Documents', 'docs', 0, 'File name or link') + nsRow('Request Reason', 'reason', 1);
-  else h += nsVal('Substance', '<span class="fontM">'+inEsc(NS.name)+'</span><span class="font13 grey-text ml10">'+inEsc(NS.cas || '—')+' · '+inEsc(NS.ec || '—')+'</span>')
-          + nsVal('Request Reason', inEsc(NS.reason))
-          + nsVal('Submit to', 'Compliance / HazCom')
-          + nsVal('After review', '<div class="fLine vCenter bnTrail"><span class="roundBox bdGray">HazCom / PS Review</span><i class="material-icons bnArr">arrow_forward</i><span class="roundBox bdGray">SU No.</span><i class="material-icons bnArr">arrow_forward</i><span class="roundBox bdGray">Substance Master</span></div>');
-  $('#nsBody').html(h + '</div>');
-  var f = '';
-  if(NS.step > 1) f += '<a href="javascript:;" class="waves-effect hBtn hGrey jsNsBack"><i class="material-icons left">arrow_back</i><span class="label">Back</span></a>';
-  f += NS.step < 3 ? '<a href="javascript:;" class="waves-effect waves-light hBtn hViva ml10 jsNsNext"><span class="label ml10 mr5">Next</span><i class="material-icons mr0">arrow_forward</i></a>'
-                   : '<a href="javascript:;" class="waves-effect waves-light hBtn hBlue ml10 jsNsSubmit"><i class="material-icons left">send</i><span class="label">Submit Request</span></a>';
-  $('#nsFoot').html(f);
-}
-function nsNext(){
-  nsKeep();
-  if(NS.step === 1 && !NS.name){ tlToast({html:'Enter the substance name', type:'warn'}); return; }
-  if(NS.step === 1 && !NS.chem){ tlToast({html:'Enter the chemical information', type:'warn'}); return; }
-  if(NS.step === 2 && !NS.reason){ tlToast({html:'A request reason is required', type:'warn'}); return; }
-  NS.step++; nsRender();
+  q = $.trim(q || '');
+  var cas = /^\d{2,7}-\d{2}-\d$/.test(q);
+  function inp(f, v, ph){ return '<div class="aniInput"><input type="text" class="browser-default" data-f="'+f+'" value="'+inEsc(v || '')+'"'+(ph ? ' placeholder="'+ph+'"' : '')+'><span class="focus-border"></span></div>'; }
+  function lbl(t, req, w){ return '<div class="col s'+(w || 3)+' ar pl0">'+(req ? '<span class="essential">*</span>' : '')+t+'</div>'; }
+  function row(t, f, req, ph, v){ return '<div class="row">'+lbl(t, req)+'<div class="col s9">'+inp(f, v, ph)+'</div></div>'; }
+  var arr = '<i class="material-icons bnArr">arrow_forward</i>';
+  $('#nsBody').html('<div class="inputArea">'
+    + row('Substance Name', 'name', 1, '', cas ? '' : q)
+    + '<div class="row">'+lbl('CAS Number')+'<div class="col s3">'+inp('cas', cas ? q : '')+'</div>'+lbl('EC Number')+'<div class="col s3">'+inp('ec')+'</div></div>'
+    + row('Chemical Information', 'chem', 1, 'Structure · formula · chemical family')
+    + row('SDS', 'sds', 0, 'File name or link')
+    + row('Supporting Documents', 'docs', 0, 'File name or link')
+    + row('Request Reason', 'reason', 1)
+    + '<div class="row">'+lbl('Submit to')+'<div class="col s9 val"><div class="fLine vCenter bnTrail"><span data-tip="HazCom / PS Review">Compliance / HazCom</span>'+arr+'<span class="roundBox bdGray">SU No.</span>'+arr+'<span class="roundBox bdGray">Substance Master</span></div></div></div>'
+    + '</div>');
+  $('#inNsModal').modal('open');
 }
 function nsSubmit(){
+  var d = {}; $('#nsBody [data-f]').each(function(){ d[$(this).data('f')] = $.trim($(this).val()); });
+  var miss = [['name', 'Enter the substance name'], ['chem', 'Enter the chemical information'], ['reason', 'A request reason is required']].find(function(x){ return !d[x[0]]; });
+  if(miss){ tlToast({html:miss[1], type:'warn'}); $('#nsBody [data-f="'+miss[0]+'"]').focus(); return; }
   var id = 'NSR-'+('000'+(CMP_SUBREQ.length + 1)).slice(-4);
-  CMP_SUBREQ.push({id:id, name:NS.name, cas:NS.cas, ec:NS.ec});
+  CMP_SUBREQ.push({id:id, name:d.name, cas:d.cas, ec:d.ec});
   $('#inNsModal').modal('close');
   tlToast({html:id+' submitted — pending Compliance / HazCom review', type:'ok'});
 }
@@ -953,7 +940,5 @@ $(function(){
   $('#inExBtn').on('click', inExOpen);
   $('#inMx').on('change', '#inExMat', function(){ IN.exPend.code = $(this).val(); inRenderMx(); cmpQsGo('#inExQs'); });
   $('#inMx').on('click', '.jsInExPendDel', function(){ IN.exPend = null; inRenderMx(); });
-  $('#nsFoot').on('click', '.jsNsBack', function(){ nsKeep(); NS.step--; nsRender(); });
-  $('#nsFoot').on('click', '.jsNsNext', nsNext);
   $('#nsFoot').on('click', '.jsNsSubmit', nsSubmit);
 });

@@ -81,20 +81,8 @@ function msNotify(k, from, to){
 }
 function msNew(){ return MS.ntf.filter(function(n){ return n.st === 'NEW'; }); }
 
-// ── 변경 버리기 (두 번 눌러야) — 현재 버전으로 되돌림 ──
+// 고치는 쪽(Update)을 현재 버전 값으로
 function msReset(){ MS.upd = msCopy(msCur()); MS.view = 'upd'; MS.nzRule = ''; }
-function msCancel($b){
-  if(msApLocked()) return;
-  if(msApItems().length && !$b.hasClass('jsArmed')){
-    $b.addClass('jsArmed hViva').removeClass('hGrey').find('i').text('delete'); $b.find('.label').text('Discard All Changes');
-    setTimeout(function(){ if($b.hasClass('jsArmed')) msRenderBar(); }, 3000);
-    return;
-  }
-  msReset(); PR.upd = null;
-  MS.ap.status = 'NONE'; MS.ap.appr = null; MS.ap.dirty = false;
-  tlToast({html:'Master changes discarded'+(IT.m.ver ? ' — v'+IT.m.ver+' stays Current' : ''), type:'info'});
-  bwRender();
-}
 // Governed Final 도구 — Worst-case 를 시작값으로(참조 itemUseWorstAll: 확정 아님, 검토 후 결재) · Normalize · Add Substance
 function msUseWorst(){
   MS.upd = msCopy(msRec().rows, 'WORST_CASE');
@@ -243,7 +231,6 @@ function msRenderBar(){
     h += itBtn('jsMsNorm', 'percent', 'Normalize', 'Standard Normalization — Final Conc to 100% within each substance\'s protected minimum');
     h += itBtn('jsMsAdd', 'add', 'Add Substance', 'Search the Substance Master');
   }
-  if(!lock && msOpen()) h += itBtn('hGrey jsMsEnd', 'close', 'Discard Changes', 'Discard every change of this Master request — back to the current version');
   h += itBtn('jsMsRule', 'rule', cmpNormLbl(), 'Normalization Rule Master — the active rule of Normalized Conc and Normalize');
   $('#msBar').html(h);
 }
@@ -380,7 +367,6 @@ $(function(){
     var ti = M.Tabs.getInstance($tab[0]); quiet = true; if(ti) ti.select('cmpTabMaster'); quiet = false; msTab('master'); }
   bwRender();
   $(window).on('resize', msStick);
-  $('#msBar').on('click', '.jsMsEnd', function(){ msCancel($(this)); });
   $('#msBar').on('click', '.jsMsWorst', msUseWorst);
   $('#msBar').on('click', '.jsMsNorm', msNormOpen);
   $('#msBar').on('click', '.jsMsRule', function(){ nrOpen(); });

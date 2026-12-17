@@ -82,7 +82,7 @@
           });
 
           // 모달 (npdi 패턴 — modalBlur 배경)
-          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #nzModal, #nrModal, #bwAskModal, #bwAddModal, #bwNewModal, #inSrcModal, #prSupModal, #prOtherModal, #prCopyModal, #prStModal').modal({
+          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #nzModal, #nrModal, #bwAskModal, #bwAddModal, #bwNewModal, #inSrcModal, #prSupModal, #prCopyModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
           });
@@ -729,7 +729,7 @@
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table>
-						<thead><tr><th class="al">Domain</th><th class="al">Endpoint</th><th class="al">Effect Type</th><th class="al">Value</th><th class="al">Guideline</th><th class="al">Reliability</th><th class="al">Batch</th><th class="ac">Study Date</th><th class="al">Reference</th><th class="ac"></th></tr></thead>
+						<thead><tr><th class="al">Domain</th><th class="al">Endpoint</th><th class="al">Effect Type</th><th class="al">Value</th><th class="al">Guideline</th><th class="al">Reliability</th><th class="al">Batch</th><th class="al">Study Date</th><th class="al">Reference</th><th class="ac"></th></tr></thead>
 						<tbody id="prStTbody"></tbody>
 					</table>
 				</div>
@@ -769,7 +769,7 @@
 		</div>
 		<div class="modal-content">
 			<div id="nsBody"></div>
-			<div class="btnArea" id="nsFoot"></div>
+			<div class="btnArea" id="nsFoot"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue mr10 jsNsSubmit"><i class="material-icons left">send</i><span class="label">Submit Request</span></a></div>
 		</div>
 	</article>
 
@@ -862,20 +862,6 @@
 		</div>
 	</article>
 
-	<!-- Properties — Add Other Property (참조 ipropAddOther) -->
-	<article id="prOtherModal" class="modal" style="width:640px;max-width:94%;">
-		<div class="modal-header mochaBg">
-			<h5>Add Other Property</h5>
-			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
-		</div>
-		<div class="modal-content hScroll mFit">
-			<div class="inputArea">
-				<div class="row"><div class="col s2 ar pl0"><span class="essential">*</span>Property Label</div><div class="col s10"><div class="aniInput"><input type="text" class="browser-default" id="prOtherLbl" placeholder="e.g., Refractive index"><span class="focus-border"></span></div></div></div>
-			</div>
-			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="prOtherOk"><i class="material-symbols-outlined left">add</i><span class="label">Add Property</span></a></div>
-		</div>
-	</article>
-
 	<!-- Properties — Copy from Existing Compliance Item (참조 physCopyModal · 그림 21) -->
 	<article id="prCopyModal" class="modal" style="width:720px;max-width:94%;">
 		<div class="modal-header mochaBg">
@@ -893,38 +879,6 @@
 				</table>
 			</div>
 			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="prCopyOk"><i class="material-symbols-outlined left">content_copy</i><span class="label">Copy Properties</span></a></div>
-		</div>
-	</article>
-
-	<!-- Properties — Study Endpoint (참조 istudyModal) -->
-	<article id="prStModal" class="modal" style="width:720px;max-width:94%;">
-		<div class="modal-header mochaBg">
-			<h5 id="prStTit">Add Study Endpoint</h5>
-			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
-		</div>
-		<div class="modal-content hScroll mFit">
-			<div class="inputArea">
-				<div class="row">
-					<div class="col s2 ar pl0"><span class="essential">*</span>Domain</div><div class="col s4"><select class="browser-default ht25" id="prSt_domain"><option>TOX</option><option>ECO_TOX</option></select></div>
-					<div class="col s2 ar pl0"><span class="essential">*</span>Endpoint</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_endpoint" placeholder="e.g., Skin Irritation"><span class="focus-border"></span></div></div>
-				</div>
-				<div class="row">
-					<div class="col s2 ar pl0">Effect Type</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_effect" placeholder="e.g., LC50"><span class="focus-border"></span></div></div>
-					<div class="col s2 ar pl0">Value</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_value" placeholder="e.g., >100 mg/L"><span class="focus-border"></span></div></div>
-				</div>
-				<div class="row">
-					<div class="col s2 ar pl0">Guideline</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_guide" placeholder="e.g., OECD 439"><span class="focus-border"></span></div></div>
-					<div class="col s2 ar pl0">Reliability</div><div class="col s4"><select class="browser-default ht25" id="prSt_reliab"><option>Klimisch 1</option><option>Klimisch 2</option><option>Klimisch 3</option><option>Klimisch 4</option></select></div>
-				</div>
-				<div class="row">
-					<div class="col s2 ar pl0">Batch</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_batch" placeholder="e.g., B2401"><span class="focus-border"></span></div></div>
-					<div class="col s2 ar pl0">Study Date</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_date" placeholder="2026-07-02"><span class="focus-border"></span></div></div>
-				</div>
-				<div class="row">
-					<div class="col s2 ar pl0">Reference</div><div class="col s4"><div class="aniInput"><input type="text" class="browser-default" id="prSt_ref" placeholder="e.g., DMS-2026-118"><span class="focus-border"></span></div></div>
-				</div>
-			</div>
-			<div class="btnArea"><a href="javascript:;" class="waves-effect waves-light hBtn hBlue" id="prStOk"><i class="material-symbols-outlined left">save</i><span class="label">Save Endpoint</span></a></div>
 		</div>
 	</article>
 
