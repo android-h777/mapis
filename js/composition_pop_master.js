@@ -64,11 +64,12 @@ function msCheck(){
     var r = d[s];
     if(r.upper == null || r.upper === '' || r.conc == null || r.conc === '') is.push('Final Upper and Final Conc required ('+msName(s)+')');
     if(r.lower != null && r.lower !== '' && r.upper != null && r.upper !== '' && +r.lower > +r.upper) is.push('Final Lower must not exceed Final Upper ('+msName(s)+')');
+    else if(r.conc != null && r.conc !== '' && ((r.upper != null && r.upper !== '' && +r.conc > +r.upper) || (r.lower != null && r.lower !== '' && +r.conc < +r.lower))) is.push('Final Conc must be within Final Lower and Final Upper ('+msName(s)+')');
     if(r.basis !== 'WORST_CASE' && !$.trim(r.ref || '')) is.push('Basis Reference required ('+msName(s)+')');
   });
   var t = msSum(d, 'conc');
   if(Object.keys(d).length && Math.abs(t - 100) > 0.005) is.push('Final Conc total must be 100.00 — now '+t.toFixed(2)+' (use Normalize)');
-  if(nzStale(MS.nzRule)) is.push(nzStaleIssue(MS.nzRule));
+  if(nzStale(MS.nzRule, MS.nzSig, nzSig(d))) is.push(nzStaleIssue(MS.nzRule, MS.nzSig, nzSig(d)));
   return is;
 }
 
@@ -83,10 +84,10 @@ function msNotify(k, from, to){
 function msNew(){ return MS.ntf.filter(function(n){ return n.st === 'NEW'; }); }
 
 // 고치는 쪽(Update)을 현재 버전 값으로
-function msReset(){ MS.upd = msCopy(msCur()); MS.view = 'upd'; MS.nzRule = ''; }
+function msReset(){ MS.upd = msCopy(msCur()); MS.view = 'upd'; MS.nzRule = ''; MS.nzSig = nzSig(MS.upd); }
 // Governed Final 도구 — Worst-case 를 시작값으로(참조 itemUseWorstAll: 확정 아님, 검토 후 결재) · Normalize
 function msUseWorst(){
-  MS.upd = msCopy(msRec().rows, 'WORST_CASE');
+  MS.upd = msCopy(msRec().rows, 'WORST_CASE'); MS.nzRule = cmpNormLbl(); MS.nzSig = nzSig(MS.upd);   // 도출 Conc 는 지금 규칙으로 정규화한 값
   tlToast({html:'Governed Final seeded from the worst-case derivation — review and adjust', type:'ok'}); msTouch();
 }
 // ── Normalize — Standard Normalization (검증 → 결과 → Apply to Governed Final). Final Upper · Lower · Basis 는 그대로, Final Conc 만 바뀜 ──
@@ -96,7 +97,7 @@ function msNormOpen(){
   nzOpen({target:'Master Item Composition · Governed Final '+msVer(), applyLbl:'Apply to Governed Final',
     rows:Object.keys(MS.upd).map(function(s){ var r = MS.upd[s]; return {id:s, u:r.upper, l:r.lower}; }),
     now:function(s){ return (MS.upd[s] || {}).conc; },
-    apply:function(res){ res.rows.forEach(function(x){ var d = MS.upd[x.id]; if(d) d.conc = itR(x.n); }); MS.nzRule = res.rule; msTouch(); }});
+    apply:function(res){ res.rows.forEach(function(x){ var d = MS.upd[x.id]; if(d) d.conc = itR(x.n); }); MS.nzRule = res.rule; MS.nzSig = nzSig(MS.upd); msTouch(); }});
 }
 // 값을 직접 고치면 Basis 자동 — 도출값과 같으면 Worst-case, 고른 Plant 값과 같으면 Plant 그대로, 다르면 Tech Override (참조 itemEditFinal)
 function msSame(r, x){ return !!x && msN(r.lower) === msN(x.lower) && msN(r.upper) === msN(x.upper) && msN(r.conc) === msN(x.conc); }
@@ -237,7 +238,7 @@ function msRenderBar(){
   var h = '';
   if(!lock && MS.view === 'upd'){
     h += itBtn('jsMsWorst', 'sync', 'Use Worst-case', 'Seed every Governed Final from the worst-case derivation — still reviewed and approved');
-    h += nzStaleChip(MS.nzRule);
+    h += nzStaleChip(MS.nzRule, MS.nzSig, nzSig(MS.upd));
     h += itBtn('jsMsNorm', 'percent', 'Normalize', 'Standard Normalization — Final Conc to 100% within each substance\'s protected minimum');
   }
   h += itBtn('jsMsRule', 'rule', cmpNormLbl(), 'Normalization Rule Master — the active rule of Normalized Conc and Normalize');
@@ -245,6 +246,7 @@ function msRenderBar(){
 }
 function msRefTxt(r){ return !r.ref ? '—' : r.basis === 'PLANT' ? '<span data-tip="'+itEsc(itC(r.ref).plant+' · '+bwPlant(itC(r.ref).plant).name+' · '+itId(r.ref))+'">'+msShortId(r.ref)+'</span>' : itEsc(r.ref); }
 // Worst-case Derivation — Plant Item Upper 비교 → System Derivation → Governed Final (옛 모달 표 그대로 + Governed Final 수정)
+//   팝업 폭(1520)에 옆 스크롤 없이 — 머리글 두 줄, Worst-case Lower 는 플랜트 칸처럼 Upper 아래, Basis Reference 는 Basis 아래 (hoo 2026-12-17)
 function msRenderMx(){
   var v = MS.view, $t = $('#msMx'), lock = msApLocked();
   var der = v === 'cur' ? msCurDer() : msRec(), per = v === 'cur' ? ((IT.m.cur || {}).per || {}) : der.per, perL = (v === 'cur' ? (IT.m.cur || {}).perL : der.perL) || {};
@@ -253,35 +255,35 @@ function msRenderMx(){
   var all = {}; Object.keys(der.rows).concat(Object.keys(fin)).forEach(function(s){ all[s] = 1; });
   var subs = Object.keys(all).sort(function(a, b){ function u(s){ return +((der.rows[s] || fin[s] || {}).upper) || 0; } return u(b) - u(a); });
   var tag = v === 'cur' ? '<span class="roundBox bdGreen ml10">v'+IT.m.ver+' CURRENT</span>' : v === 'upd' ? '<span class="roundBox bdBlue ml10">'+msVer()+' DRAFT</span>'+cmpEditChip(lock) : '<span class="roundBox bdGray ml10" data-tip="Default path from the approved plant items — reference only">RECALCULATED</span>';
-  $t.find('thead').html('<tr><th class="al" rowspan="2">Substance / CAS</th><th class="ac itGs" colspan="'+Math.max(ks.length, 1)+'">Plant Item Upper Comparison</th><th class="ac itGs" colspan="4">System Derivation</th>'
-    + '<th class="ac itGs'+(v === 'upd' ? ' itEditHead' : '')+'" colspan="6"><div class="fLine vCenter hCenter">Governed Final'+tag+'</div></th></tr>'
+  $t.find('thead').html('<tr><th class="al" rowspan="2">Substance / CAS</th><th class="ac itGs" colspan="'+Math.max(ks.length, 1)+'">Plant Item Upper Comparison</th><th class="ac itGs" colspan="3">System Derivation</th>'
+    + '<th class="ac itGs'+(v === 'upd' ? ' itEditHead' : '')+'" colspan="5"><div class="fLine vCenter hCenter">Governed Final'+tag+'</div></th></tr>'
     + '<tr>'+(ks.length ? ks.map(function(k, i){ var c = itC(k); return '<th class="ar nowrap'+(i ? '' : ' itGs')+'" data-tip="'+itEsc(c.plant+' · '+itId(k)+' · '+bwScopeTxt(c))+'">'+msShortId(k)+'<div class="font13 grey-text">v'+(v === 'cur' ? ((MS.ver[MS.ver.length - 1] || {}).from || {})[k] || IT.ver[k] : IT.ver[k])+'</div></th>'; }).join('') : '<th class="itGs"></th>')
-    + '<th class="ar itGs nowrap" data-tip="Lower of the plant item that gives the worst-case Upper">Worst-case Lower</th><th class="ar nowrap">Worst-case Upper</th><th class="al nowrap">From</th><th class="ar nowrap" data-tip="Standard Normalization of the worst-case values — '+CMP_NORM_RULE.id+' '+CMP_NORM_RULE.ver+'">Normalized Conc</th>'
-    + ['Basis', 'Basis Reference', 'Final Lower', 'Final Upper', 'Final Conc', 'Status'].map(function(x, i){ return '<th class="'+(i > 1 && i < 5 ? 'ar' : i === 5 ? 'ac' : 'al')+(i === 1 ? '' : ' nowrap')+(i ? '' : ' itGs')+(v === 'upd' ? ' itEditHead' : '')+'">'+x+'</th>'; }).join('')+'</tr>');
+    + '<th class="ar itGs nowrap" data-tip="Largest Upper across the plant items — Lower is of the same plant item">Worst-case<br>Upper</th><th class="al nowrap">From</th><th class="ar nowrap" data-tip="Standard Normalization of the worst-case values — '+CMP_NORM_RULE.id+' '+CMP_NORM_RULE.ver+'">Normalized<br>Conc</th>'
+    + ['Basis<br>Basis Reference', 'Final<br>Lower', 'Final<br>Upper', 'Final<br>Conc', 'Status'].map(function(x, i){ return '<th class="'+(i === 4 ? 'ac' : i ? 'ar' : 'al')+' nowrap'+(i ? '' : ' itGs')+(v === 'upd' ? ' itEditHead' : '')+'">'+x+'</th>'; }).join('')+'</tr>');
   var ec = v === 'upd' ? ' itEditCell' : '';
-  if(!subs.length){ $t.find('tbody').html('<tr><td colspan="'+(Math.max(ks.length, 1) + 11)+'" class="ac grey-text">'+'No Master yet — Use Worst-case'+'</td></tr>'); return; }
+  if(!subs.length){ $t.find('tbody').html('<tr><td colspan="'+(Math.max(ks.length, 1) + 9)+'" class="ac grey-text">'+'No Master yet — Use Worst-case'+'</td></tr>'); return; }
   function bl(s, f){ var c = cur[s], r = fin[s]; return v !== 'cur' && r && (!c || msN(c[f]) !== msN(r[f])) ? ' blue-text' : ''; }
   function inp(s, f, val, cls){ return '<div class="aniInput inNumIn"><input type="text" class="browser-default ar jsMsNum'+cls+'" data-k="'+itEsc(s)+'" data-f="'+f+'" value="'+(val == null || val === '' ? '' : itNum(val))+'" placeholder="—"><span class="focus-border"></span></div>'; }
   $t.find('tbody').html(subs.map(function(s){
     var d = der.rows[s], r = fin[s], mt = IT.meta[s] || {name:s, cas:'—'};
     var tr = '<tr data-k="'+itEsc(s)+'"><td class="al msName"><span class="fontM">'+mt.name+'</span>'+(mt.svhc ? '<span class="roundBox bdRed ml5">SVHC</span>' : '')+nzHazChip(s)+'<div class="font13 grey-text">'+mt.cas+'</div></td>'
       + (ks.length ? ks.map(function(k, i){ var u = (per[s] || {})[k], l = (perL[s] || {})[k]; return '<td class="ar nowrap'+(i ? '' : ' itGs')+(d && k === d.from ? ' itMdMax' : '')+'">'+(u == null ? '—' : itNum(u))+(l == null ? '' : '<div class="font13 grey-text">Lower '+itNum(l)+'</div>')+'</td>'; }).join('') : '<td class="itGs"></td>')
-      + (d ? '<td class="ar itGs">'+itNum(d.lower)+'</td><td class="ar fontM">'+itNum(d.upper)+'</td><td class="al nowrap">'+msShortId(d.from)+'</td><td class="ar fontM'+(d.conc == null ? ' grey-text' : '')+'">'+itNum(d.conc)+'</td>' : '<td class="ar itGs grey-text">—</td><td class="ar grey-text">—</td><td></td><td class="ar grey-text">—</td>');
-    if(!r) return tr + '<td class="al itGs grey-text'+ec+'" colspan="6">—</td></tr>';
+      + (d ? '<td class="ar nowrap itGs"><span class="fontM">'+itNum(d.upper)+'</span>'+(d.lower == null ? '' : '<div class="font13 grey-text">Lower '+itNum(d.lower)+'</div>')+'</td><td class="al nowrap">'+msShortId(d.from)+'</td><td class="ar fontM'+(d.conc == null ? ' grey-text' : '')+'">'+itNum(d.conc)+'</td>' : '<td class="ar itGs grey-text">—</td><td></td><td class="ar grey-text">—</td>');
+    if(!r) return tr + '<td class="al itGs grey-text'+ec+'" colspan="5">—</td></tr>';
     var wc = r.basis === 'WORST_CASE', st = wc ? '<span class="roundBox bdGray" data-tip="Default path — Final = worst-case derivation">DEFAULT</span>' : '<span class="roundBox bdOrange" data-tip="Set by the Master owner — '+apEsc(MS_BASIS[r.basis] || r.basis)+'">OVERRIDE</span>';
-    if(!edit) return tr + '<td class="al nowrap itGs'+ec+'">'+(MS_BASIS[r.basis] || r.basis)+'</td><td class="al nowrap'+ec+'">'+(wc ? (r.from ? msShortId(r.from) : '—') : msRefTxt(r))+'</td>'
+    if(!edit) return tr + '<td class="al nowrap itGs'+ec+'">'+(MS_BASIS[r.basis] || r.basis)+'<div class="font13 grey-text">'+(wc ? (r.from ? msShortId(r.from) : '—') : msRefTxt(r))+'</div></td>'
       + '<td class="ar'+ec+bl(s, 'lower')+'">'+itNum(r.lower)+'</td><td class="ar'+ec+bl(s, 'upper')+'">'+itNum(r.upper)+'</td><td class="ar'+ec+bl(s, 'conc')+'">'+itNum(r.conc)+'</td><td class="ac'+ec+'">'+st+'</td></tr>';
     var sel = '<select class="browser-default ht25 jsMsBasis" data-k="'+itEsc(s)+'">'+Object.keys(MS_BASIS).map(function(b){ return '<option value="'+b+'"'+(b === r.basis ? ' selected' : '')+'>'+MS_BASIS[b]+'</option>'; }).join('')+'</select>';
-    var ref = wc ? (d ? msShortId(d.from) : '—')
+    var ref = wc ? '<div class="font13 grey-text">'+(d ? msShortId(d.from) : '—')+'</div>'
             : '<div class="aniInput"><input type="text" class="browser-default '+(r.basis === 'PLANT' ? 'jsMsPlant' : 'jsMsRef')+($.trim(r.ref || '') ? '' : ' inNeed')+'" data-k="'+itEsc(s)+'" value="'+(r.basis === 'PLANT' ? (r.ref ? msShortId(r.ref) : '') : itEsc(r.ref || ''))+'" placeholder="'+(r.basis === 'PLANT' ? 'Search plant" autocomplete="off' : 'Reason')+'"><span class="focus-border"></span></div>';
-    return tr + '<td class="al itGs'+ec+'">'+sel+'</td><td class="al nowrap'+ec+'">'+ref+'</td>'
+    return tr + '<td class="al itGs'+ec+'">'+sel+ref+'</td>'
       + '<td class="ar'+ec+'">'+inp(s, 'lower', r.lower, bl(s, 'lower'))+'</td>'
       + '<td class="ar'+ec+'">'+inp(s, 'upper', r.upper, bl(s, 'upper')+(r.upper == null || r.upper === '' ? ' inNeed' : ''))+'</td>'
       + '<td class="ar'+ec+'">'+inp(s, 'conc', r.conc, bl(s, 'conc')+(r.conc == null || r.conc === '' ? ' inNeed' : ''))+'</td>'
       + '<td class="ac nowrap'+ec+'"><div class="fLine vCenter hCenter">'+st+'<a href="javascript:;" class="jsMsDel ml5" data-tip="Remove from Update"><i class="material-symbols-outlined tiny">close</i></a></div></td></tr>';
-  }).join('') + '<tr class="fontB"><td class="al fontB" colspan="'+(Math.max(ks.length, 1) + 1)+'">TOTAL</td><td class="itGs"></td><td class="ar fontB">'+msSum(der.rows, 'upper').toFixed(2)+'</td><td></td>'
+  }).join('') + '<tr class="fontB"><td class="al fontB" colspan="'+(Math.max(ks.length, 1) + 1)+'">TOTAL</td><td class="ar fontB itGs">'+msSum(der.rows, 'upper').toFixed(2)+'</td><td></td>'
     + '<td class="ar fontB">'+(der.norm && !der.norm.ok ? '<span class="roundBox bdRed" data-tip="'+apEsc(der.norm.msg)+'">'+der.norm.code.replace(/_/g, ' ')+'</span>' : msSum(der.rows, 'conc').toFixed(2))+'</td>'
-    + '<td class="itGs'+ec+'" colspan="3"></td><td class="ar fontB'+ec+'">'+msSum(fin, 'upper').toFixed(2)+'</td><td class="ar fontB'+ec+(Math.abs(msSum(fin, 'conc') - 100) > 0.005 ? ' red-text' : '')+'">'+msSum(fin, 'conc').toFixed(2)+'</td><td class="'+ec+'"></td></tr>');
+    + '<td class="itGs'+ec+'" colspan="2"></td><td class="ar fontB'+ec+'">'+msSum(fin, 'upper').toFixed(2)+'</td><td class="ar fontB'+ec+(Math.abs(msSum(fin, 'conc') - 100) > 0.005 ? ' red-text' : '')+'">'+msSum(fin, 'conc').toFixed(2)+'</td><td class="'+ec+'"></td></tr>');
   msStick();
   $t.find('.jsMsPlant').each(function(){ var s = String($(this).data('k')); cmpQs(this, {src:msPlantQs(s), pick:function(k){ msPlantPick(s, k); }}); });
 }

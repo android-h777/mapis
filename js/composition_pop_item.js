@@ -182,7 +182,10 @@ function itMasterFrom(keys, valOf){
       if(l != null) (perL[s] = perL[s] || {})[k] = l;
       var o = mx[s];
       if(!o){ mx[s] = {upper:u, lower:l, from:k}; order.push(s); }
-      else if(u > o.upper + 1e-9 || (Math.abs(u - o.upper) <= 1e-9 && l != null && (o.lower == null || l > o.lower))) mx[s] = {upper:u, lower:l, from:k};
+      else {
+        var eq = Math.abs(u - o.upper) <= 1e-9, same = eq && (l == null ? o.lower == null : o.lower != null && Math.abs(l - o.lower) <= 1e-9);
+        if((u > o.upper && !eq) || (eq && l != null && (o.lower == null || l > o.lower + 1e-9)) || (same && itId(k) < itId(o.from))) mx[s] = {upper:u, lower:l, from:k};   // Upper · Lower 까지 같으면 Item ID 빠른 쪽
+      }
     });
   });
   var sum = order.reduce(function(a, s){ return a + mx[s].upper; }, 0), rows = {};
@@ -232,7 +235,8 @@ function itCheck(k){
   });
   if(!n) issues.push('At least one substance with a concentration is required');
   else if(IT.ver[k] && !itDiff(k) && !itAttrChanged()) issues.push('No change vs '+itId(k)+' v'+IT.ver[k]+' — no new version needed');
-  if(nzStale((IT.nzRule || {})[k])) issues.push(nzStaleIssue(IT.nzRule[k]));
+  var nr = (IT.nzRule || {})[k], ns = (IT.nzSig || {})[k];   // ns = Normalize 를 적용한 때의 성분 · Lower · Upper
+  if(nzStale(nr, ns, nzSig(d))) issues.push(nzStaleIssue(nr, ns, nzSig(d)));
   return issues;
 }
 function itDiff(k){ return itMapDiff(IT.cur[k], IT.upd[k]); }
@@ -388,7 +392,7 @@ function itRenderHead(){
 // ── 오른쪽 도구 — Add Substance (Master 는 Master 탭으로, hoo 2026-12-15) ──
 function itRenderSel(){
   var k = itWk();
-  $('#itTool').html(IT.upd[k] && !itLocked() ? nzStaleChip((IT.nzRule || {})[k]) + itBtn('', 'percent', 'Normalize', 'Standard Normalization — Update Conc to 100% from Upper · Lower, within each substance\'s protected minimum', 'itNormBtn') + itBtn('', 'add', 'Add Substance', 'Search the Substance Master', 'itAddBtn') : '');
+  $('#itTool').html(IT.upd[k] && !itLocked() ? nzStaleChip((IT.nzRule || {})[k], (IT.nzSig || {})[k], nzSig(IT.upd[k])) + itBtn('', 'percent', 'Normalize', 'Standard Normalization — Update Conc to 100% from Upper · Lower, within each substance\'s protected minimum', 'itNormBtn') + itBtn('', 'add', 'Add Substance', 'Search the Substance Master', 'itAddBtn') : '');
 }
 // Normalize — Update 의 Upper · Lower 로 (Conc 만 바뀜). Conc · Upper 둘 다 빈 줄(막 추가한 줄)은 빼고, Upper 만 빈 줄은 범위 오류로 보임
 function itNormOpen(){
@@ -396,7 +400,7 @@ function itNormOpen(){
   nzOpen({target:itTgt(k)+' · Update '+cmpVer(k), applyLbl:'Apply to Update',
     rows:Object.keys(d).filter(function(s){ var v = d[s]; return +v.conc > 0 || (v.upper != null && v.upper !== ''); }).map(function(s){ return {id:s, u:d[s].upper, l:d[s].lower}; }),
     now:function(s){ return (d[s] || {}).conc; },
-    apply:function(res){ res.rows.forEach(function(x){ if(d[x.id]) d[x.id].conc = itR(x.n); }); (IT.nzRule = IT.nzRule || {})[k] = res.rule; apDirty(); bwRender(); }});
+    apply:function(res){ res.rows.forEach(function(x){ if(d[x.id]) d[x.id].conc = itR(x.n); }); (IT.nzRule = IT.nzRule || {})[k] = res.rule; (IT.nzSig = IT.nzSig || {})[k] = nzSig(d); apDirty(); bwRender(); }});
 }
 
 // ── 넓은 표 — 맥락(작업 맥락 + 비교) × 상태 ──
@@ -513,8 +517,11 @@ function itAuto(){
   Object.keys(IT.upd).forEach(function(k){ if(k !== r){ delete IT.upd[k]; delete IT.basis[k]; } });
   Object.keys(IT.ta).forEach(function(k){ if(k !== r && IT.ta[k].upd) IT.ta[k].upd = null; });
   if(!itAnyDraft()) IT.attrUpd = {};
-  if(r && !apLocked() && !IT.upd[r] && (IT.direct ? r === 'DIRECT' : !!bwCtx(r)))
+  if(r && !apLocked() && !IT.upd[r] && (IT.direct ? r === 'DIRECT' : !!bwCtx(r))){
     IT.upd[r] = itCopy(IT.ver[r] ? IT.cur[r] : (IT.direct ? {} : itSimInfo(r).map));
+    if(IT.nzRule) delete IT.nzRule[r];
+    if(IT.nzSig) delete IT.nzSig[r];   // 새 초안 — 지난 정규화 표시는 안 이어 감
+  }
 }
 // Simulated 열 — 위(CBOM · Input)가 바뀌어 Current 와 달라졌을 때만 자동으로 (처음 만드는 Item 은 늘)
 function itUpstream(k){ return !IT.direct && (!IT.ver[k] || itMapDiff(IT.simAt[k], itSim(k)) > 0); }

@@ -25,9 +25,12 @@ function nzHazChip(id){
 }
 
 // 규칙이 바뀐 뒤의 적용값 — 칩 · 검사 문구 (Master · Plant Item · NPI 공통)
-function nzStale(lbl){ return !!lbl && lbl !== cmpNormLbl(); }
-function nzStaleChip(lbl){ return nzStale(lbl) ? '<span class="roundBox bdOrange ml5" data-tip="Normalized with '+lbl+' — the active rule is now '+cmpNormLbl()+'. Normalize again">STALE</span>' : ''; }
-function nzStaleIssue(lbl){ return 'Conc normalized with '+lbl+' — the rule is now '+cmpNormLbl()+' (Normalize again)'; }
+//   규칙이 새 버전이 됐거나(lbl), 정규화한 뒤 성분 · Lower · Upper 가 바뀌었거나(was ≠ now, nzSig) — 둘 다 다시 Normalize (가이드 STALE = Input / Rule changed)
+function nzSig(map){ return Object.keys(map || {}).filter(function(s){ var u = map[s].upper; return u != null && u !== ''; }).sort().map(function(s){ var r = map[s]; return s+':'+(r.lower == null || r.lower === '' ? '' : +r.lower)+'/'+(+r.upper); }).join('|'); }
+function nzStaleIn(was, now){ return was != null && was !== now; }
+function nzStale(lbl, was, now){ return (!!lbl && lbl !== cmpNormLbl()) || nzStaleIn(was, now); }
+function nzStaleChip(lbl, was, now){ return nzStale(lbl, was, now) ? '<span class="roundBox bdOrange ml5" data-tip="'+nzStaleIssue(lbl, was, now)+'">STALE</span>' : ''; }
+function nzStaleIssue(lbl, was, now){ return nzStaleIn(was, now) ? 'Substance, Lower or Upper changed since Conc was normalized (Normalize again)' : 'Conc normalized with '+lbl+' — the rule is now '+cmpNormLbl()+' (Normalize again)'; }
 
 function nzOpen(opt){
   if(!opt.rows.length) return;
