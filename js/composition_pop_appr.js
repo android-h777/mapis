@@ -2,7 +2,7 @@
 //   참조 v265 는 CBOM(Approve & Activate) · Input(Commit) · Item(Update Request) 을 따로 확정하지만,
 //   가이드 33장이 Input / Item 결재 경로는 "설정 가능"으로 열어 둬서 결재(경로)만 하나로 묶는다.
 //   버전 · 스냅샷 · 확정 단위는 그대로 — 마지막 승인 때 CBOM 활성화 → Input 확정 → Item 확정 순서로 한 번에 처리.
-//   카드가 요청에 넣을 변경을 내놓는 방식: bwApItems() · inApItems() · itApItems() · mnApItems()  (Master · Properties 는 Master 탭 결재 — composition_pop_master.js)
+//   카드가 요청에 넣을 변경을 내놓는 방식: bwApItems() · inApItems() · itApItems()  (Master · Properties 는 Master 탭 결재 — composition_pop_master.js)
 //     → [{card, cardLbl, target, change, issues:[], fail:function, commit:function, done:'토스트용 한마디'}]
 //   저장 = 왼쪽 아래 공통 Save. Submit 때 모든 카드 검사를 한꺼번에.
 
@@ -34,7 +34,6 @@ function apItems(){
   if(typeof bwApItems === 'function') a = a.concat(bwApItems());
   if(typeof inApItems === 'function') a = a.concat(inApItems());
   if(typeof itApItems === 'function') a = a.concat(itApItems());
-  if(typeof mnApItems === 'function') a = a.concat(mnApItems());
   // 요청 = 고른 CBOM 하나 — 다른 CBOM 의 초안(새 조성은 플랜트마다 v1 초안)은 그 CBOM 차례에 따로 올라감
   var r = typeof cmpReq === 'function' ? cmpReq() : null;
   return a.filter(function(it){ return !it.key || it.key === r; });

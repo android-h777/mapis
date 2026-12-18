@@ -11524,3 +11524,49 @@ body.elnPopPage .fixed-action-btn .btn-floating.mochaBg:hover,body.elnPopPage .f
 #msMx td.msName { width: 180px; min-width: 180px; }
 #msMx td .roundBox { padding: 0 5px; }   /* Governed Final Status 칩 — 팝업 폭(1520)에 옆 스크롤 없이 들어오게 */
 #msMx .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
+
+/* ── EU REACH Composition 탭 (EU REACH 가이드 Part 2, 2026-12-18) — 기존 BOM Workspace · Monomer 표 토큰을 REACH 표 범위로 ── */
+#cmpTabReach .roundBox.bdGreen  { background-color: rgba(137,159,106,.16); border-color: transparent; color: #6f8553; }
+#cmpTabReach .roundBox.bdBlue   { background-color: rgba(115,145,201,.15); border-color: transparent; color: #5a78b3; }
+#cmpTabReach .roundBox.bdOrange { background-color: rgba(232,126,5,.12);   border-color: transparent; color: #c46a04; }
+#cmpTabReach .roundBox.bdRed    { background-color: rgba(187,38,73,.10);   border-color: transparent; color: #bb2649; }
+#cmpTabReach .roundBox.bdGray   { background-color: rgba(168,154,143,.16); border-color: transparent; color: #7d7064; }
+#cmpTabReach td .roundBox { padding: 0 5px; }
+#cmpTabReach .hBtn.disabled { cursor: not-allowed; color: #d2d2d2 !important; border-color: #d2d2d2 !important; }
+#cmpTabReach .hBtn.disabled i { color: #d2d2d2 !important; }
+/* Source CBOM — 고른 열 = #fdf7ef 바탕(murex 선택 · 편집 표준), 계산 제외 칸 = 회색 바탕 */
+#rcSrcMx .rcGs, #rcMx .rcGs { border-left: 1px solid #d9cfc2; }
+#rcSrcMx td.rcExcl { background-color: #f5f5f5; color: #9e9e9e; }
+#rcSrcMx th.rcSel, #rcSrcMx td.rcSel, #rcSrcMx td.rcSel.rcExcl { background-color: #fdf7ef; }   /* 고른 열 = 작업 맥락 행(inCtxOn)과 같은 바탕. 제외 칸은 회색 글자로만 */
+#rcSrcMx th label { display: inline-flex; align-items: center; }
+#rcSrcMx th label [type="radio"] + span { height: 25px; padding-left: 30px; line-height: 25px; }
+#pjContCard_reachSrc .fixedTable.hBorderTable.xScroll { max-height: none; }   /* 원료 줄이 적어 높이 제한 없이 — 합계 두 줄이 늘 보이게 */
+#rcSrcMx tr.rcTot td, #rcMx tr.rcTot td { border-top: 1px solid #9a8b4e; }
+/* REACH Compositions — Current 글자 · Simulated 바탕 · Update 편집 칸 (Monomer · Item 표와 같은 값) */
+#rcMx td.rcCur { color: #7d7064; }
+#rcMx .rcSimCell { background-color: #f3f6fb; }
+#rcMx .rcEditCell, #rcMx th.rcEditHead { background-color: #fdf7ef; }
+#rcMx .rcNumIn { width: 90px; }
+#rcMx select.jsRcCt { display: block; width: 110px; margin-left: auto; }
+#rcMx .inNeed, #pjContCard_reachWork .inNeed { box-shadow: inset 0 -1px 0 #e87e05; }
+#rcSum .rcSumArea .row .col { min-height: 25px; }
+#rcSum .rcBtns { flex-wrap: wrap; justify-content: flex-end; gap: 5px 10px; }
+#rcSum .rcBtns .hBtn { margin: 0; }
+/* 검사 실패 목록 — 실패했을 때만 (Reaction Template #rtIssues 와 같은 색) */
+.rcIssues { padding: 10px 15px; border-radius: 10px; background-color: rgba(232,126,5,.08); }
+.rcIssue { min-height: 25px; line-height: 25px; font-size: 14px; color: #c46a04; }
+#rcTrace .jsRcTrBar .material-symbols-outlined.tiny { vertical-align: middle; margin-left: 5px; }
+/* 탭 줄 오른쪽 — 판단 표시 스위치 · 목록 (머리 위 흰 글자) */
+.popup header .npdiTabMenu .cmpReqBar .rcJudgeSw label { display: inline-flex; align-items: center; }
+.popup header .npdiTabMenu .cmpReqBar .rcJudgeSw [type="checkbox"].filled-in + span { height: 20px; line-height: 20px; padding-left: 25px; font-size: 13px; color: #fff; }
+.popup header .npdiTabMenu .cmpReqBar .rcJudgeSw [type="checkbox"].filled-in:not(:checked) + span:after { border-color: rgba(255,255,255,.7); }
+.popup header .npdiTabMenu .cmpReqBar .rcJudgeSw [type="checkbox"].filled-in:checked + span:after { background-color: #fff; border-color: #fff; }
+.popup header .npdiTabMenu .cmpReqBar .rcJudgeSw [type="checkbox"].filled-in:checked + span:before { border-right-color: #a47764; border-bottom-color: #a47764; }
+.popup header .npdiTabMenu .cmpReqBar .jsRcJudgeList { color: #fff; text-decoration: underline; }
+/* 판단 표시 — 도움말(주황 ? 아이콘)과 구분: 빨간 원 안의 흰 느낌표, 판단한 영역은 빨간 점선. 툴팁은 빨간 왼쪽 선 (빨강은 murex #d65a5a) */
+.material-icons.cmpJudge { width: 18px; height: 18px; margin-left: 5px; border-radius: 50%; background-color: #d65a5a; color: #fff; font-size: 14px; line-height: 18px; text-align: center; vertical-align: middle; cursor: help; box-shadow: 0 0 0 3px rgba(214,90,90,.18); }
+.cmpJudgeArea { outline: 1px dashed rgba(214,90,90,.6); outline-offset: 2px; border-radius: 5px; }
+body.rcJudgeOff .cmpJudge { display: none; }
+body.rcJudgeOff .cmpJudgeArea { outline: none; }
+.material-tooltip.glassTip.tlFixedTip.rcJudgeTipOn { max-width: 420px; border-left: 3px solid #d65a5a; }
+.material-tooltip.glassTip.tlFixedTip.rcJudgeTipOn .tooltip-content { white-space: pre-line; text-align: left; }

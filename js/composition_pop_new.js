@@ -70,7 +70,6 @@ function cnApply(){
   function card(id, show){ $('#'+id).toggle(show); $('.menu-item[data-target="'+id+'"]').toggleClass('menuNa', !show); }
   card('pjContCard_2', cnSv('cbom') !== 'na');
   card('pjContCard_3', cnSv('input') !== 'na');
-  card('pjContCard_5', cnSv('mono') !== 'na');
   $('#pjContCard_3 .jsRxnOnly').toggle(cnSv('rxn') !== 'na');
 }
 

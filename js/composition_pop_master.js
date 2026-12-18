@@ -345,17 +345,23 @@ function msRenderVh(items){
 }
 
 // 탭 줄 오른쪽 요청 한 줄 — Plant 탭은 늘, Master 탭은 열린 요청이 있을 때만(그게 Plant 요청이면 Master 가 보기 모드인 이유)
-function msBarShow(){ $('#cmpReqBar').toggle(MS.tab !== 'master' || msOpen() || AP.status !== 'NONE'); }
+//   EU REACH 탭은 자기 요청 줄(#rcReqBar, composition_pop_reach.js 2026-12-18)
+function msBarShow(){ $('#cmpReqBar').toggle(MS.tab === 'plant' || (MS.tab === 'master' && (msOpen() || AP.status !== 'NONE'))); $('#rcReqBar').toggle(MS.tab === 'reach'); }
 
-// ── 탭 — Master / Plant (S-NPI 상세 fnSetLeftMenu 와 같이: 메뉴 · 카드가 0.1초 간격으로 차례로 들어옴) ──
+// ── 탭 — Master / Plant / EU REACH (S-NPI 상세 fnSetLeftMenu 와 같이: 메뉴 · 카드가 0.1초 간격으로 차례로 들어옴) ──
+//   EU REACH 탭은 Basic Data 카드 없이 — 품목 요약은 Source CBOM 카드 위에 (2026-12-18)
+var MS_TAB = {master:['#cmpMenuMaster', '#cmpTabMaster'], plant:['#cmpMenuPlant', '#cmpTabPlant'], reach:['#cmpMenuReach', '#cmpTabReach']};
 function msTab(t, anim){
-  var m = t === 'master', $ul = $(m ? '#cmpMenuMaster' : '#cmpMenuPlant'), $cards = $('#pjContCard_1').add((m ? '#cmpTabMaster' : '#cmpTabPlant')+' > .cardBox');
+  var m = t === 'master', r = t === 'reach', $ul = $(MS_TAB[t][0]), $cards = (r ? $() : $('#pjContCard_1')).add(MS_TAB[t][1]+' > .cardBox');
+  $('#pjContCard_1').toggle(!r);
   if(m && MS.ping){ MS.ping = false; $('#cmpTab a[href="#cmpTabMaster"]').removeClass('cmpPing'); }
   $('.jsSdsMenu').parent().toggle(m);
-  $('#refBomBtn').parent().toggle(!m);   // Standard BOM 은 Plant Composition 에서만 (hoo 2026-12-16)
+  $('#refBomBtn').parent().toggle(t === 'plant');   // Standard BOM 은 Plant Composition 에서만 (hoo 2026-12-16)
   MS.tab = t; msBarShow();   // SDS Request 는 Master(Compliance Item) 쪽에서만 (hoo 2026-12-15)
   $('.menuUl').not($ul).hide();
   $ul.find('.menu-item').removeClass('active').first().addClass('active');
+  if(r && typeof rcRender === 'function') rcRender();   // EU REACH 탭 — 숨은 동안 안 그렸으니 들어올 때 최신으로
+  if(typeof rcHdrSync === 'function') rcHdrSync();   // 왼쪽 아래 Save · 제목 옆 칩 — 탭마다 규칙이 다름
   if(!anim){ $ul.show(); if(m) setTimeout(msStick, 50); return; }
   $(window).scrollTop(0);
   var $items = $ul.find('.menu-item').removeClass('animate__fadeInLeft').attr('style', 'display: none !important');
@@ -364,7 +370,7 @@ function msTab(t, anim){
   $ul.show();
   $items.each(function(i, o){ setTimeout(function(){ $(o).css('display', '').addClass('animate__fadeInLeft'); }, i * 100); });
   $cards.each(function(i, o){ setTimeout(function(){ $(o).show().addClass('animate__fadeInLeft'); }, i * 100); });
-  setTimeout(m ? msStick : (typeof itStick === 'function' ? itStick : $.noop), $cards.length * 100 + 50);   // 숨어 있던 표는 높이가 0 — 보인 뒤 다시 잼
+  setTimeout(m ? msStick : r ? $.noop : (typeof itStick === 'function' ? itStick : $.noop), $cards.length * 100 + 50);   // 숨어 있던 표는 높이가 0 — 보인 뒤 다시 잼
 }
 
 $(function(){
@@ -384,12 +390,13 @@ $(function(){
   if(/^#cmpTab/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);   // 새로고침해도 처음은 Plant
   var $tab = $('#cmpTab');
   var quiet = false;   // 코드로 탭을 고를 땐(?card=) 애니메이션 없이 — 카드로 스크롤할 위치가 바로 잡히게
-  $tab.tabs({onShow:function(el){ msTab(el && el.id === 'cmpTabMaster' ? 'master' : 'plant', !quiet); }});
+  $tab.tabs({onShow:function(el){ msTab(el && el.id === 'cmpTabMaster' ? 'master' : el && el.id === 'cmpTabReach' ? 'reach' : 'plant', !quiet); }});
   msTab('plant');
   // 리스트 · 링크에서 Master 쪽 카드로 들어오면(?card=) Master 탭으로
   var card = new URLSearchParams(location.search).get('card');
   if(card && $('#cmpTabMaster #'+card).length && !msTabOff()){   // Master 탭이 막힌 경우(신규 · Direct Item)엔 그대로 Plant
     var ti = M.Tabs.getInstance($tab[0]); quiet = true; if(ti) ti.select('cmpTabMaster'); quiet = false; msTab('master'); }
+  else if(card && $('#cmpTabReach #'+card).length){ var tr = M.Tabs.getInstance($tab[0]); quiet = true; if(tr) tr.select('cmpTabReach'); quiet = false; msTab('reach'); }
   bwRender();
   $(window).on('resize', msStick);
   $('#msBar').on('click', '.jsMsWorst', msUseWorst);

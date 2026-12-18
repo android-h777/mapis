@@ -25,7 +25,6 @@
     <script type="text/javascript" charset="utf-8" src="js/composition_norm.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_norm.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_item.js"></script>
-    <script type="text/javascript" charset="utf-8" src="js/composition_pop_monomer.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_prop.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_ref.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_appr.js"></script>
@@ -34,6 +33,9 @@
     <script type="text/javascript" charset="utf-8" src="js/composition_scenario.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_new.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_fresh.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_reach.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_reach_data.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_reach.js"></script>
 
     <script>
         // ── Composition 상세 팝업 — 공통 껍데기(메뉴 · 스크롤 · 모달 · 토스트). 카드 로직은 js/composition_pop_*.js ──
@@ -82,7 +84,7 @@
           });
 
           // 모달 (npdi 패턴 — modalBlur 배경)
-          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #nzModal, #nrModal, #bwAskModal, #bwNewModal, #inSrcModal, #prSupModal, #prCopyModal').modal({
+          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #nzModal, #nrModal, #bwAskModal, #bwNewModal, #inSrcModal, #prSupModal, #prCopyModal, #rcJudgeModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
           });
@@ -344,9 +346,12 @@
 			<ul class="tabs" id="cmpTab">
 				<li class="tab"><a href="#cmpTabMaster">Master Composition<span class="cmpTabDot"></span></a></li>
 				<li class="tab"><a href="#cmpTabPlant" class="active">Plant Composition</a></li>
+				<li class="tab"><a href="#cmpTabReach">EU REACH Composition</a></li>
 			</ul>
 			<!-- Plant 탭 — 지금 Update Request 대상 CBOM 을 탭 줄 오른쪽에 고정으로 (카드마다 되풀이하지 않음, hoo 2026-12-15) -->
 			<div class="cmpReqBar" id="cmpReqBar"></div>
+			<!-- EU REACH 탭 — REACH 요청 한 줄 + 판단 표시 스위치 (js/composition_pop_reach.js, 2026-12-18) -->
+			<div class="cmpReqBar" id="rcReqBar" style="display:none;"></div>
 		</section>
 	</header>
 
@@ -365,10 +370,21 @@
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_4">
 					<i class="material-symbols-outlined left">widgets</i><span>Item Composition</span>
 				</li>
-				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_5">
-					<i class="material-symbols-outlined left">hub</i><span>Monomer Composition</span>
-				</li>
 				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_appr">
+					<i class="material-symbols-outlined left">local_library</i><span>Approval</span>
+				</li>
+			</ul>
+			<ul class="menuUl" id="cmpMenuReach" style="display:none;">
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_reachSrc">
+					<i class="material-symbols-outlined left">account_tree</i><span>Source CBOM</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_reachWork">
+					<i class="material-symbols-outlined left">hub</i><span>REACH Compositions</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_reachTrace">
+					<i class="material-symbols-outlined left">route</i><span>Calculation Trace</span>
+				</li>
+				<li class="menu-item animate__animated animate__fadeInLeft waves-effect waves-hColor" data-target="pjContCard_reachAppr">
 					<i class="material-symbols-outlined left">local_library</i><span>Approval</span>
 				</li>
 			</ul>
@@ -598,33 +614,6 @@
 				<div class="inputArea mt10" id="itTa"></div>
 			</section>
 
-			<!-- ── Card 5 : Monomer Composition (참조 v265 · 가이드 25장 · 그림 18) — js/composition_pop_monomer.js. 국가별 Legal/REACH 작성은 MERP 쪽(COMPASS 단계 아님) ── -->
-			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_5">
-				<div class="cardTit2 type2">
-					<div><i class="material-symbols-outlined left">hub</i>Monomer Composition</div>
-				</div>
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Downstream Legal Compositions <i class="material-icons helpTooltip" data-tip="Country Legal / REACH compositions are generated and owned in MERP (Product Stewardship / HazCom). Shown here read-only — the Monomer Composition below is the Technology input to them.">help</i></div>
-				</div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-					<table>
-						<colgroup><col style="width:15%;"><col style="width:25%;"><col style="width:auto;"><col style="width:180px;"></colgroup>
-						<thead><tr><th class="al">Jurisdiction</th><th class="al">Regulation</th><th class="al">Owner</th><th class="ac">Status</th></tr></thead>
-						<tbody id="mnLegal"></tbody>
-					</table>
-				</div>
-
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Monomer Composition / Polymer Breakdown <i class="material-icons helpTooltip" data-tip="Technology authoring in COMPASS — Precursor (precursor-side breakdown before the polymer is formed) and Monomer / REACH Composition (the Technology breakdown used downstream, not a country Legal Composition). Current = committed · Simulated = result for the selected Source CBOM · Update = governed draft, it exists only after Start Update. The Precursor Update total must be ≥ 100%; the Monomer Update total may be any value ≥ 0 and is not normalized. The simulation method and the REACH Component Type master are TBD with the client.">help</i><span id="mnHd"></span></div>
-					<div class="fLine vCenter mr10" id="mnBar"></div>
-				</div>
-				<!-- Simulation Source CBOM (수정 요청 17A) — Simulated 가 서는 원본 CBOM 버전 + 확정 버전 · Update 의 원본 계보 -->
-				<div class="inputArea mt10" id="mnCtx"></div>
-				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
-					<table id="mnMx"><thead></thead><tbody></tbody></table>
-				</div>
-			</section>
-
 			<!-- ── Card : Approval — 통합 결재. BOM · Input · Item 의 열린 변경을 한 요청(Update Request)으로 (js/composition_pop_appr.js) ── -->
 			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_appr">
 				<div class="cardTit2 type2">
@@ -632,7 +621,7 @@
 				</div>
 
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One approval request covers one CBOM (MFG BOM) — pick it in BOM Workspace with Start Update; until then every card is view only. While a Master request is open, the plant side is view only. Its CBOM revision, Input, Item, Technical Assessment, CT / TS and Monomer changes go together, one request at a time. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed → Monomer committed. Changed plant items are then sent to the Master tab for review. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
+					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One approval request covers one CBOM (MFG BOM) — pick it in BOM Workspace with Start Update; until then every card is view only. While a Master request is open, the plant side is view only. Its CBOM revision, Input, Item, Technical Assessment and CT / TS changes go together, one request at a time. On the last approval they take effect together, in this order: Composition BOM activated → Input committed → Item committed. Changed plant items are then sent to the Master tab for review. Until then every Current stays unchanged. Changed values are shown in blue on each card; the request contents are listed on top of Version History.">help</i> <span id="apSt"></span></div>
 					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsVhOpen" data-vh="refVhModal"><i class="material-symbols-outlined left">history</i><span class="label">Version History</span></a><div class="fLine vCenter" id="apBar"></div></div>
 				</div>
 				<div class="font13 mt10 ml10" id="apNote"></div>
@@ -749,6 +738,92 @@
 
 			</div>
 
+			<!-- ── EU REACH Composition 탭 (EU REACH 가이드 Part 2, 2026-12-18) — 옛 Monomer Composition 카드를 대신함. js/composition_pop_reach.js ── -->
+			<div id="cmpTabReach">
+
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_reachSrc">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">account_tree</i>Source CBOM</div>
+				</div>
+				<div class="inputArea mt10 cmpJudgeArea" id="rcCi"></div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">CBOM Revisions <i class="material-icons helpTooltip" data-tip="Every valid CBOM revision of this item, side by side by plant: Active and open Working Draft. Grey cells are not included in the REACH calculation (only Blend, Reagent and Separates lines count). Select one column with its radio button, then Simulate. Simulating never changes the Current or an Update.">help</i></div>
+					<div class="fLine vCenter mr10" id="rcSrcBar"></div>
+				</div>
+				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
+					<table id="rcSrcMx"><thead></thead><tbody></tbody></table>
+				</div>
+			</section>
+
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_reachWork">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">hub</i>REACH Compositions</div>
+				</div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Simulation <i class="material-icons helpTooltip" data-tip="Each Kind is calculated on its own from the selected CBOM: CBOM % x ingredient substance % / 100, added up by Substance ID, never normalized. Precursor uses the ingredient's Precursor, or its EU REACH when there is none (Fallback). EU REACH uses only the ingredient's EU REACH. A missing source blocks only that Kind.">help</i></div>
+					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="rcExport"><i class="material-symbols-outlined left">download</i><span class="label">Export CSV</span></a></div>
+				</div>
+				<div class="inputArea mt10" id="rcSimLn"></div>
+				<div id="rcSum"></div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Current / Simulated / Update <i class="material-icons helpTooltip" data-tip="Current and Simulated are read only. Only the Update is edited. A Simulation or a new CBOM selection never overwrites an Update: copy it with Copy Simulated.">help</i></div>
+				</div>
+				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+					<table id="rcMx"><thead></thead><tbody></tbody></table>
+				</div>
+			</section>
+
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_reachTrace">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">route</i>Calculation Trace</div>
+				</div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Ingredient Sources <i class="material-icons helpTooltip" data-tip="For each CBOM line: type, CBOM %, which ingredient composition and version was used, Fallback, and the contribution to each substance. A blocked Kind shows the missing ingredient and kind.">help</i></div>
+					<div class="fLine vCenter mr10" id="rcTrView"></div>
+				</div>
+				<div id="rcTrace"></div>
+			</section>
+
+			<section class="cardBox animate__animated animate__fadeInLeft mt10" id="pjContCard_reachAppr">
+				<div class="cardTit2 type2">
+					<div><i class="material-symbols-outlined left">local_library</i>Approval</div>
+				</div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One EU REACH request at a time. It opens with the first Precursor or EU REACH Update. On the last approval each Update becomes the Current of its Kind. Until then every Current stays unchanged.">help</i> <span id="rcApSt"></span></div>
+					<div class="fLine vCenter mr10" id="rcApBar"></div>
+				</div>
+				<div class="font13 mt10 ml10" id="rcApNote"></div>
+				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+					<table>
+						<colgroup><col style="width:auto;"><col style="width:35%;"><col style="width:160px;"><col style="width:120px;"></colgroup>
+						<thead><tr><th class="ac">Approval Type</th><th class="ac">Name</th><th class="ac">Date</th><th class="ac">Status</th></tr></thead>
+						<tbody id="rcApLine"></tbody>
+					</table>
+				</div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Version History <i class="material-icons helpTooltip" data-tip="Precursor and EU REACH keep their own versions. A new version is created only by an approved REACH request.">help</i></div>
+				</div>
+				<div class="fixedTable hBorderTable vMiddle mg10">
+					<table>
+						<colgroup><col style="width:11%;"><col style="width:8%;"><col style="width:12%;"><col style="width:11%;"><col style="width:20%;"><col style="width:16%;"><col style="width:auto;"></colgroup>
+						<thead><tr><th class="al">Kind</th><th class="al">Version</th><th class="ac">Status</th><th class="ac">Effective</th><th class="al">Source</th><th class="al">Request</th><th class="al">Reason</th></tr></thead>
+						<tbody id="rcVh"></tbody>
+					</table>
+				</div>
+				<div class="cardSubTitArea mt30">
+					<div class="cardSubTit">Downstream Legal Compositions <i class="material-icons helpTooltip" data-tip="Country Legal / REACH compositions are generated and owned in MERP (Product Stewardship / HazCom). Shown here read only.">help</i> <i class="material-icons cmpJudge" id="rcJ5"></i></div>
+				</div>
+				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
+					<table>
+						<colgroup><col style="width:15%;"><col style="width:25%;"><col style="width:auto;"><col style="width:180px;"></colgroup>
+						<thead><tr><th class="al">Jurisdiction</th><th class="al">Regulation</th><th class="al">Owner</th><th class="ac">Status</th></tr></thead>
+						<tbody id="rcLegal"></tbody>
+					</table>
+				</div>
+			</section>
+
+			</div>
+
 		</article>
 	</div>
 
@@ -843,9 +918,12 @@
 		</div>
 		<div class="modal-content hScroll mFit">
 			<div class="fixedTable hBorderTable vMiddle">
-				<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
-						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
-						<tbody id="refVhTbody"></tbody>
+				<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
+
+						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
+
+						<tbody id="refVhTbody"></tbody>
+
 					</table>
 			</div>
 		</div>
@@ -859,9 +937,12 @@
 		</div>
 		<div class="modal-content hScroll mFit">
 			<div class="fixedTable hBorderTable vMiddle">
-				<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
-						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
-						<tbody id="msVhTbody"></tbody>
+				<table><colgroup><col style="width:90px;"><col style="width:140px;"><col style="width:auto;"><col style="width:120px;"><col style="width:130px;"><col style="width:130px;"></colgroup>
+
+						<thead><tr><th class="al">Rev</th><th class="ac">Status</th><th class="al">Approved Together</th><th class="ac">Approved</th><th class="al">Drafter</th><th class="al">Approver</th></tr></thead>
+
+						<tbody id="msVhTbody"></tbody>
+
 					</table>
 			</div>
 		</div>
@@ -942,6 +1023,22 @@
 				<table><colgroup><col style="width:auto;"><col style="width:22%;"><col style="width:22%;"><col style="width:22%;"></colgroup>
 					<thead><tr><th class="al">Plant</th><th class="ar">MFG BOM %</th><th class="ar">Active CBOM %</th><th class="al">Ingredient Type</th></tr></thead>
 					<tbody id="bwIngUse"></tbody>
+				</table>
+			</div>
+		</div>
+	</article>
+
+	<!-- EU REACH — 판단 목록 (회의용, js/composition_reach_data.js REACH_JUDGE) -->
+	<article id="rcJudgeModal" class="modal" style="width:1200px;max-width:96%;">
+		<div class="modal-header mochaBg">
+			<h5 class="fLine vCenter">확인할 판단 목록<i class="material-icons helpTooltip" data-tip="EU REACH 요청에서 분명하지 않아 화면 동작을 정한 곳입니다. 화면에는 빨간 느낌표로 표시됩니다.">help</i></h5>
+			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
+		</div>
+		<div class="modal-content hScroll mFit">
+			<div class="fixedTable hBorderTable vMiddle">
+				<table><colgroup><col style="width:50px;"><col style="width:170px;"><col style="width:auto;"><col style="width:26%;"><col style="width:150px;"></colgroup>
+					<thead><tr><th class="al">번호</th><th class="al">주제</th><th class="al">현재 화면</th><th class="al">다른 안</th><th class="al">확인할 곳</th></tr></thead>
+					<tbody id="rcJudgeBody"></tbody>
 				</table>
 			</div>
 		</div>

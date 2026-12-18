@@ -864,7 +864,6 @@ function inRender(){
   if(!ex && IN.exPend){ IN.exPend = null; inRenderMx(); }   // 초안이 닫히면 빈 줄도 정리
   if($('#inRxModal').is(':visible')) inRenderRx();
   if(typeof itRender === 'function') itRender();
-  if(typeof mnRender === 'function') mnRender();
   if(typeof msRender === 'function') msRender();   // Master 탭 — Master Item Composition · Properties · Master 결재 · 이력
   apRender();   // 통합 결재
   if(typeof refVhRender === 'function') refVhRender();   // Version History 카드 — 열린 초안 · 승인 계보 — 요청에 담긴 변경 · 검사 결과 다시

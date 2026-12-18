@@ -479,17 +479,6 @@ function frIt(){
   );
 }
 
-function frMn(){
-  $('#fr_pjContCard_5').html(
-      frSub('Downstream Legal Compositions', 'Country Legal / REACH compositions are generated and owned in MERP — read-only here.')
-    + frTbl(['15%', '25%', 'auto', '180px'], '<th class="al">Jurisdiction</th><th class="al">Regulation</th><th class="al">Owner</th><th class="ac">Status</th>', frEmpty(4, 'No downstream legal compositions assigned'))
-    + frSub('Monomer Composition / Polymer Breakdown', 'Not calculated without relevant source data and confirmed calculation rules.')
-    + '<div class="inputArea mt10">'+frRow2('Simulation Source CBOM', frCbLbl()+' · '+(frLock() ? 'In Approval' : 'Working Draft'), 'Current Source', '')+'</div>'
-    + frTbl(['auto', '13%', '9%', '9%', '9%', '9%', '9%', '9%'], '<tr><th class="al nowrap" rowspan="2">Substance / Substance ID · CAS</th><th class="al nowrap" rowspan="2">REACH Comp Type</th><th class="ac nowrap inGs" colspan="3">Precursor (Conc %)</th><th class="ac nowrap inGs" colspan="3">Monomer / REACH Composition (Conc %)</th></tr>'
-            + '<tr>'+[0, 1].map(function(){ return '<th class="ar nowrap inGs">Current</th><th class="ar nowrap">Simulated</th><th class="ar nowrap bwEditHead">Update</th>'; }).join('')+'</tr>', frEmpty(8, 'Not calculated — no polymer breakdown data'))
-  );
-}
-
 function frAp(){
   var lock = frLock(), why = frSubmitWhy(), ok = frReady() && !why;
   var st = lock ? frChip('bdBlue ml5', 'In Approval') : frChip('bdOrange ml5', 'Draft');
@@ -512,7 +501,7 @@ function frMaster(){
   );
 }
 
-function frRender(){ if(frLock()) FR.pend = {ing:false, rp:false}; frHdr(); frBasic(); frBom(); frIn(); frIt(); frMn(); frAp(); }
+function frRender(){ if(frLock()) FR.pend = {ing:false, rp:false}; frHdr(); frBasic(); frBom(); frIn(); frIt(); frAp(); }
 
 function frSave(){
   if(frLock()) return;
@@ -570,7 +559,7 @@ $(function(){
   $('body').addClass('cmpFresh');
   $('header .statusTit .tit').text(FR.nm);
   // 기존 카드 내용은 숨기고(모듈은 그대로 돎) 같은 카드 자리에 새로 그림
-  ['pjContCard_2', 'pjContCard_3', 'pjContCard_4', 'pjContCard_5', 'pjContCard_appr', 'pjContCard_master'].forEach(function(id){
+  ['pjContCard_2', 'pjContCard_3', 'pjContCard_4', 'pjContCard_appr', 'pjContCard_master'].forEach(function(id){
     var $c = $('#'+id); $c.children().not('.cardTit2').wrapAll('<div class="hide frOrig"></div>'); $c.append('<div class="frBody" id="fr_'+id+'"></div>');
   });
   // 제조 맥락이 없어 Standard BOM · Change / MOC 는 쓸 수 없음 (참조 v6)

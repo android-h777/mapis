@@ -97,7 +97,7 @@ function cmpCbLbl(k){
 function cmpReqLbl(){ var r = cmpReq(); return r ? cmpCbLbl(r) : ''; }
 function bwTarget(){ var r = cmpReq(); return r && r !== 'DIRECT' ? bwCtx(r).plant : BW_TARGET; }
 // 요청이 열려 있나 — CBOM 초안 · Input Update 초안 · Item / Monomer Update 중 하나라도 있으면
-function bwOpen(){ return Object.keys(BW_DRAFT).length > 0 || (typeof inOpen === 'function' && inOpen()) || (typeof itOpen === 'function' && IT.ready && itOpen()) || (typeof MN !== 'undefined' && !!MN.upd); }
+function bwOpen(){ return Object.keys(BW_DRAFT).length > 0 || (typeof inOpen === 'function' && inOpen()) || (typeof itOpen === 'function' && IT.ready && itOpen()); }
 
 // 보이기 상태 — 참조 초기값: LV01 표준 BOM + LV01 Applicable Active CBOM.
 //   Working Draft 는 체크 대상이 아님 — 열린 초안(=고칠 대상)은 항상 표에 보임 (hoo 결정 2026-11-30, 참조의 Working Draft 체크 행은 뺌)
@@ -423,7 +423,6 @@ function bwTolling(){ return !!(window.CMP_ACTIVE && window.CMP_ACTIVE.mode === 
 function bwReqEnd(k){
   if(typeof IN !== 'undefined') inDiscard(k, true);
   if(typeof IT !== 'undefined'){ delete IT.upd[k]; delete IT.basis[k]; IT.attrUpd = {}; if(IT.ta[k]) IT.ta[k].upd = null; }
-  if(typeof MN !== 'undefined' && MN.upd){ MN.upd = null; MN.updBasis = ''; MN.updSrc = null; }
   if(BW_DRAFT[k]) bwCancelRev(k, true);
   CMP_REQ.key = null;
 }
