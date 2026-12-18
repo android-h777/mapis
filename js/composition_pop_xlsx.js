@@ -85,8 +85,6 @@ function cmpXlsxItem(){ return $.trim($('header .statusTit .tit').first().text()
 
 // 표 목록 — 버튼 data-x 와 같은 키. tab · card = 화면 위치, ctx = 그 표의 조회 조건, el = 표, data = 데이터에서 만드는 시트
 function cmpXlsxTry(f){ try { return f(); } catch(e){ return ''; } }
-// 화면에서 고른 보기 글자 — select 는 고른 option, 라디오 묶음은 체크된 것의 label
-function cmpXlsxSel(sel){ var $s = $(sel), o = $s.find('option:selected'); if(o.length) return $.trim(o.text()); var r = $s.filter(':checked').first(); return r.length ? $.trim(r.closest('label').text()) : ''; }
 var CMP_XLSX = {
   bwSel: {tab:'Plant Composition', card:'BOM Workspace', name:'Display Selection', el:function(){ return $('#bwSelHead').closest('table')[0]; }},
   bwCov: {tab:'Plant Composition', card:'BOM Workspace', name:'CBOM Coverage', el:function(){ return $('#bwCovBody').closest('table')[0]; }},
@@ -106,8 +104,17 @@ var CMP_XLSX = {
           ctx:function(){ return [['Selected Source', cmpXlsxTry(function(){ return RC.sim ? RC.sim.lbl : 'None'; })], ['Only REACH-relevant ingredients', cmpXlsxTry(function(){ return RC.onlyRel ? 'On' : 'Off'; })]]; }},
   rcMx:  {tab:'EU REACH Composition', card:'REACH Compositions', name:'REACH Compositions', data:function(){ return [{name:'REACH Compositions', rows:rcExportRows()}]; },
           ctx:function(){ return CMP_XLSX.rcSrc.ctx().slice(0, 1); }},
-  rcTr:  {tab:'EU REACH Composition', card:'Calculation Trace', name:'Calculation Trace', data:function(){ return rcTraceSheets(); },
-          ctx:function(){ return [['View', cmpXlsxSel('#rcTrView select')]]; }}
+  rcTr:  {tab:'EU REACH Composition', card:'Calculation Trace', name:'Calculation Trace', data:function(){ return rcTraceSheets(); }},
+  // 신규 CI 화면(composition_pop_fresh.js) — 같은 카드 자리에 따로 그린 표 (설계자 최종 요청 12)
+  frSel: {tab:'Plant Composition', card:'BOM Workspace', name:'Display Selection', el:function(){ return $('.frX_frSel table')[0]; }},
+  frBom: {tab:'Plant Composition', card:'BOM Workspace', name:'CBOM Matrix', el:function(){ return $('.frX_frBom table')[0]; },
+          ctx:function(){ return [['Ingredient Details', FR && FR.det ? 'Shown' : 'Hidden']]; }},
+  frIn:  {tab:'Plant Composition', card:'Input & Transformation', name:'Input Composition', el:function(){ return $('.frX_frIn table')[0]; },
+          ctx:function(){ return [['Input Context', cmpXlsxTry(function(){ return FR.inId + ' v1, ' + FR.cb + ' v1 Working Draft'; })], ['Totals', '% w/w (UoM changes Input Value and Upper only)']]; }},
+  frRg:  {tab:'Plant Composition', card:'Input & Transformation', name:'Reagents', el:function(){ return $('.frX_frRg table')[0]; }, ctx:function(){ return CMP_XLSX.frIn.ctx().slice(0, 1); }},
+  frRp:  {tab:'Plant Composition', card:'Input & Transformation', name:'Reaction Products', el:function(){ return $('.frX_frRp table')[0]; }, ctx:function(){ return CMP_XLSX.frIn.ctx().slice(0, 1); }},
+  frRm:  {tab:'Plant Composition', card:'Input & Transformation', name:'Removed Components', el:function(){ return $('.frX_frRm table')[0]; }, ctx:function(){ return CMP_XLSX.frIn.ctx().slice(0, 1); }},
+  frIt:  {tab:'Plant Composition', card:'Item Composition', name:'Item Composition', el:function(){ return $('.frX_frIt table')[0]; }}
 };
 function cmpXlsxExport(key){
   var x = CMP_XLSX[key]; if(!x) return;

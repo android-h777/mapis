@@ -180,7 +180,7 @@ function bwStart(k){
   CMP_REQ.key = k; BW_TARGET = c.plant;
   if(!c.noActive && !BW_DRAFT[k]) bwNewDraft(k);
   if(typeof inFocus === 'function') inFocus(k);
-  tlToast({html:'Update started for '+cmpReqLbl()+' — '+BW_DRAFT[k].ver+' Working Draft is open; Input · Item · Monomer can be edited too', type:'ok'});
+  tlToast({html:'Update started for '+cmpReqLbl()+' — '+BW_DRAFT[k].ver+' Working Draft is open; Input and Item can be edited too', type:'ok'});
   bwRender();
 }
 
@@ -224,7 +224,8 @@ function bwAddCell(ing, nm){
 function cmpTot(rows, inc){
   var a = 0, i = 0;
   rows.forEach(function(r){ if(r.val == null || r.val === '') return; a += +r.val; if(inc && inc.indexOf(r.type) > -1) i += +r.val; });
-  return {all:+a.toFixed(4), inc:+i.toFixed(4), exc:+(a - i).toFixed(4)};
+  var all = +a.toFixed(4), ic = +i.toFixed(4);
+  return {all:all, inc:ic, exc:+(all - ic).toFixed(4)};   // excluded = 보이는 TOTAL - included (세 줄이 늘 맞게)
 }
 // 100% 판정 — partial(Tolling 부분 CBOM) 은 0 초과 100 이하. 자동 Normalize 없음
 function cmpTotOk(t, partial){ return partial ? t > 0 && t <= 100 : t === 100; }
@@ -262,7 +263,7 @@ function bwRenderSel(){
           var req = apLocked() ? '' : on
             ? '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGrey jsBwReqEnd" data-tip="Discard every change of this request — every card goes back to view mode"><i class="material-symbols-outlined left">close</i>Cancel Update</a>'
             : rq || bwMsOpen() ? ''
-            : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen jsBwReq" data-ctx="'+c.key+'" data-tip="Open this CBOM as a Working Draft with its Input · Item · Monomer — one approval request per CBOM"><i class="material-symbols-outlined left">edit</i>Start Update</a>';
+            : '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall hGreen jsBwReq" data-ctx="'+c.key+'" data-tip="Open this CBOM as a Working Draft with its Input and Item, one approval request per CBOM"><i class="material-symbols-outlined left">edit</i>Start Update</a>';
           var chip = d ? '<span class="roundBox '+(BW_ST_CLS[d.status] || 'bdGray')+'" data-tip="'+(c.noActive ? (c.isNew ? 'New CBOM draft' : 'New Composition BOM draft') : 'Open revision draft')+' — edit it in the Working Draft column">'+d.ver+' '+d.status.replace('_', ' ')+'</span>' : '';
           var top;
           if(c.noActive && !d) return '<span class="grey-text">—</span>';   // 새 조성 — 이 플랜트엔 Active 도 초안도 없음
@@ -682,6 +683,7 @@ $(function(){
     var k = $(this).closest('td').data('ctx'), cid = String($(this).closest('tr').data('cid')), d = BW_DRAFT[k];
     var raw = $(this).val().replace(/[^0-9.\-]/g, ''), v = raw === '' ? null : parseFloat(raw);
     if(raw !== '' && isNaN(v)){ $(this).val(bwNum((d.lines[cid] || {}).val)); return; }
+    if(/\.\d{5,}/.test(raw)){ tlToast({html:'Wt % takes at most 4 decimals (0.0001%)', type:'warn'}); $(this).val(bwNum((d.lines[cid] || {}).val)); return; }   // 보이는 값 = 합계에 든 값
     if(v != null && (v < 0 || v > 100)){ tlToast({html:'Wt % must be between 0 and 100', type:'warn'}); $(this).val(bwNum((d.lines[cid] || {}).val)); return; }
     if(v == null){ if(bwAddLine(cid)) d.lines[cid].val = null; else delete d.lines[cid]; }   // 추가한 줄은 남김 — 빼는 건 x 로
     else { if(!d.lines[cid]) d.lines[cid] = {val:v, type:bwIng(cid).type}; d.lines[cid].val = v; }

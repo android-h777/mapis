@@ -19,7 +19,7 @@
     <script>
         // ── Composition 목록 (참조 v265 Overview — MATERIALS 를 Compliance Item 으로 묶음) ──
         //   화면 구조는 mapis 리스트(왼쪽 목록 + 오른쪽 서머리) 그대로, 항목은 참조 Overview · Product Context 기준 (hoo 2026-11-30)
-        //   결재 단위 그대로 (hoo 2026-12-17) — Plant 요청 = CBOM 하나(BOM · Input · Item · Monomer 같이), Master 요청 = Master Item + Properties
+        //   결재 단위 그대로 (hoo 2026-12-17) — Plant 요청 = CBOM 하나(BOM · Input · Item 같이, EU REACH 는 따로), Master 요청 = Master Item + Properties
         //     sites[] = 적용 중인 CBOM 하나씩: v · at = 승인된 버전 · 날짜, req = 열린 요청 {rev, st, parts(바뀐 카드), by, at, next(결재 차례)} — 한 조성에 하나뿐
         //     master = {v · at = Master Item + Properties 한 쌍의 버전 · 승인일, done = Properties 채운 표준 항목 수(10 중), review = 아직 검토 안 한 Plant Item 변경, req}
         //     E14P60K 값은 상세 팝업과 같음(적용 안 되는 CBOM WTFD-001 은 뺌), 나머지는 예시값
@@ -41,7 +41,7 @@
            sites:[{p:'BZ01 · Boz Factory-NL', cb:'CB-AF1270-BZ01-001', sc:'Plant Default', bom:'v1.4 · Var0', v:1, at:'2026-04-25'}],
            master:{v:1, at:'2026-04-27', done:10, review:[]}},
           {id:'RTV133', name:'RTV133 Cartridge', mats:['009353', '10000311'],
-           sites:[{p:'WTFD · Momentive Waterford', cb:'CB-RTV133-WTFD-001', sc:'Plant Default', bom:'v2.7 · Var0', v:2, at:'2026-03-18', req:{rev:3, st:'DRAFT', parts:['Input', 'Item', 'Monomer'], by:'M. Diaz', at:'2026-06-06'}}],
+           sites:[{p:'WTFD · Momentive Waterford', cb:'CB-RTV133-WTFD-001', sc:'Plant Default', bom:'v2.7 · Var0', v:2, at:'2026-03-18', req:{rev:3, st:'DRAFT', parts:['Input', 'Item'], by:'M. Diaz', at:'2026-06-06'}}],
            master:{v:2, at:'2026-03-20', done:10, review:[]}},
           {id:'E14P5A', name:'ELEMENT14 PDMS 5-A', mats:['086702'],
            sites:[{p:'LV01 · Leverkusen Factory-DE', cb:'CB-E14P5A-LV01-001', sc:'Plant Default', bom:'v5.0 · Var0', v:5, at:'2026-03-15'}],
@@ -51,7 +51,7 @@
            sites:[{p:'LV01 · Leverkusen Factory-DE', cb:'CB-E14P30KP-LV01-001', sc:'Plant Default', bom:'v1.0 · Var0', v:null, at:'', req:{rev:1, st:'DRAFT', parts:['BOM', 'Input'], by:'L. Schmidt', at:'2026-06-09'}}],
            master:null},
           {id:'SILAXLC', name:'SILSOFT AX LC Fluid', mats:['164488'],
-           sites:[{p:'CH01 · Momentive India', cb:'CB-SILAXLC-CH01-001', sc:'Plant Default', bom:'v6.1 · Var0', v:6, at:'2025-10-02', req:{rev:7, st:'IN_REVIEW', parts:['Monomer'], by:'R. Nair', at:'2026-02-20', next:'Charles Kim'}}],
+           sites:[{p:'CH01 · Momentive India', cb:'CB-SILAXLC-CH01-001', sc:'Plant Default', bom:'v6.1 · Var0', v:6, at:'2025-10-02', req:{rev:7, st:'IN_REVIEW', parts:['Item'], by:'R. Nair', at:'2026-02-20', next:'Charles Kim'}}],
            master:{v:6, at:'2025-10-06', done:10, review:[]}},
           {id:'AF1290',   fresh:true, name:'Silicone Antifoam S-1290', mats:[], sites:[]},
           {id:'E14P10K', name:'ELEMENT14 PDMS 10K', mats:['092244'],
@@ -84,7 +84,7 @@
         var CMP_NEW_N = 0;
         function cmpAddCreated(q, ci, url){
           var s = SCN[q.sc], direct = s.ctx === 'DIRECT_ITEM', today = new Date().toISOString().slice(0, 10), by = 'R. Wijnands';
-          var parts = [['cbom', 'BOM'], ['input', 'Input'], ['item', 'Item'], ['mono', 'Monomer']].filter(function(x){ return stageVal(q.sc, q.proc, x[0]) !== 'na'; }).map(function(x){ return x[1]; });
+          var parts = [['cbom', 'BOM'], ['input', 'Input'], ['item', 'Item']].filter(function(x){ return stageVal(q.sc, q.proc, x[0]) !== 'na'; }).map(function(x){ return x[1]; });
           var src = COMPOSITIONS.find(function(x){ return x.id === q.ci && !x.created; });
           COMPOSITIONS.unshift({uid:'NEW-'+(++CMP_NEW_N), created:true, direct:direct, sc:q.sc, proc:q.proc, url:url, id:q.ci, name:ci.name,
             mats:src ? src.mats : [],

@@ -56,7 +56,7 @@ var SCN_STAGES = [
   { key:'rxn',    label:'Reaction Details' },
   { key:'item',   label:'Item Composition' },
   { key:'assess', label:'Technical Assessment (SiH / PCAA)' },
-  { key:'mono',   label:'Monomer / Polymer Breakdown' },
+  { key:'mono',   label:'EU REACH Composition' },
   { key:'phys',   label:'Physical Properties' }
 ];
 var STAGE_VAL = {

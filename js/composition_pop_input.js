@@ -366,7 +366,7 @@ function inRenderMx(){
   var h3 = '<tr>' + groups.map(function(g){ return g.parts.map(function(p){
              var c = stCls[p.mode];
              return '<th class="al nowrap inGs'+c+'">Behavior</th><th class="ar nowrap'+c+'">Res</th>'
-                  + (p.mode === 'cur' ? '<th class="ar nowrap">Conc</th>' : '<th class="ar nowrap'+c+'" data-tip="Composition BOM amount × source material composition, in the UoM of the row">Input Value</th>')
+                  + (p.mode === 'cur' ? '<th class="ar nowrap" data-tip="Committed Input, in the UoM of the row">Input Value</th>' : '<th class="ar nowrap'+c+'" data-tip="Composition BOM amount × source material composition, in the UoM of the row">Input Value</th>')
                   + '<th class="ar nowrap'+c+'">Upper</th>'; }).join(''); }).join('') + '</tr>';
   $t.find('thead').html(h1 + h2 + h3);
 

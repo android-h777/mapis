@@ -147,6 +147,21 @@ function frBtn(id, icon, label, cls, off, tip){ return '<a href="javascript:;" c
 function frNum(cls, v, data, ph, wrap){ if(frLock()) return v == null || v === '' ? '—' : frEsc(v); return '<div class="aniInput'+(wrap ? ' '+wrap : '')+'"><input type="text" class="browser-default ar '+cls+'"'+(data || '')+' value="'+(v == null ? '' : frEsc(v))+'" placeholder="'+(ph || '—')+'"'+(frLock() ? ' disabled' : '')+'><span class="focus-border"></span></div>'; }
 function frSel(cls, v, opts, data, need){ if(frLock()) return v ? frEsc(v) : '—'; return '<select class="browser-default ht25 '+cls+(need && !v ? ' inNeed' : '')+'"'+(data || '')+(frLock() ? ' disabled' : '')+'>'+(v ? '' : '<option value="" selected>— Select —</option>')+opts.map(function(o){ return '<option'+(o === v ? ' selected' : '')+'>'+o+'</option>'; }).join('')+'</select>'; }
 function frCbLbl(){ return FR.cb+' v1'; }
+// Export Excel — 표마다 하나, 제목 줄 오른쪽 (설계자 최종 요청 12, 일반 상세와 같은 버튼 · composition_pop_xlsx.js 의 fr* 키)
+function frX(key){ return '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="'+key+'" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a>'; }
+// Ingredient Details (설계자 최종 요청 03) — 일반 상세와 같은 8칸. Active CBOMs = 이 Compliance Item 의 Active CBOM 수(신규 CI 는 0), 나머지는 원료 참조값(BW_ING_DET)
+function frDetHead(){ return BW_DET_COLS.map(function(c, i){ return '<th class="'+(i < 4 ? 'ac' : 'al')+' nowrap bwDet'+(i ? '' : ' bwGs')+'"'+(i ? '' : ' data-tip="Active CBOMs of this Compliance Item that contain the ingredient"')+'>'+c+'</th>'; }).join(''); }
+function frDetCells(r){
+  var d = !r || r.pending ? null : (BW_ING_DET[r.cid] || {});
+  function v(x){ return x == null || x === '' ? '<span class="grey-text">—</span>' : x; }
+  var a = d ? [0, v(d.ic), v(d.sds), d.eu == null ? v(null) : d.eu ? 'Yes' : 'No', v(d.cbu), v(d.inu), v(d.itu), v(d.leu)] : BW_DET_COLS.map(function(){ return v(null); });
+  return a.map(function(x, i){ return '<td class="'+(i < 4 ? 'ac' : 'al')+' nowrap bwDet'+(i ? '' : ' bwGs')+'">'+x+'</td>'; }).join('');
+}
+// Input Value + UoM (설계자 최종 요청 06, 일반 상세와 같은 inVal) — UoM 은 성분 행마다 보기 설정. 저장 · 합계 · 계산은 %
+function frUom(key){ return (FR.s.uom || {})[key] || '%'; }
+function frInVal(v, key){ return inVal(v, frUom(key)); }
+function frUomCell(key){ var u = frUom(key); return '<select class="browser-default ht25 jsFrUom" data-k="'+frEsc(key)+'">'+Object.keys(IN_UOM).map(function(x){ return '<option'+(x === u ? ' selected' : '')+'>'+x+'</option>'; }).join('')+'</select>'; }
+function frDetBlank(){ return FR.det ? BW_DET_COLS.map(function(c, i){ return '<td class="bwDet'+(i ? '' : ' bwGs')+'"></td>'; }).join('') : ''; }
 // 초안 칩 — 기존 상세와 같은 'v1 DRAFT'(파랑, 대문자) · 결재 중 'IN APPROVAL'
 function frDraft(cls){ return frChip('bdBlue'+(cls ? ' '+cls : ''), frLock() ? 'IN APPROVAL' : 'v1 DRAFT'); }
 function frCbSt(){ return frDraft(); }
@@ -186,7 +201,7 @@ function frBom(){
   var sel = frTbl(['28%', 'auto'], '<th class="al">Location / Material</th><th class="al">Not Assigned</th>',
     '<tr><td class="al fontM">Standard Manufacturing BOM (Primary Source)</td><td class="al"><span class="grey-text">—</span></td></tr>'
     + '<tr><td class="al fontM">Other Manufacturing BOM Variants</td><td class="al"><span class="grey-text">—</span></td></tr>'
-    + '<tr><td class="al fontM">Applicable Active CBOM</td><td class="al">'+FR.cb+'<div class="fLine vCenter mt5">'+frCbSt()+'</div></td></tr>');   // 체크박스가 없어 기존 bwCbBlk 의 30px 들여쓰기는 안 씀
+    + '<tr><td class="al fontM">Applicable Active CBOM</td><td class="al">'+FR.cb+'<div class="fLine vCenter mt5">'+frCbSt()+'</div></td></tr>', '', 'frX_frSel');   // 체크박스가 없어 기존 bwCbBlk 의 30px 들여쓰기는 안 씀
   var rows = FR.s.rows.map(function(r, i){
     var m = frCat(r.cid) || {};
     var cid = r.pending ? frChip('bdOrange', 'Pending registration', 'Not in the material master yet — registered from the attached documentation') : (m.comp || frChip('bdRed', 'Missing', 'This material has no Compliance Item yet'));
@@ -197,19 +212,22 @@ function frBom(){
                       : '<a href="javascript:;" class="jsFrDoc font13 orange-text"><i class="material-symbols-outlined tiny mr5">attach_file</i>Attach documentation (required)</a>')+'<input type="file" class="hide jsFrDocIn" multiple>');
     return '<tr data-i="'+i+'"><td class="al nowrap">'+cid+'</td>'
          + '<td class="al'+(r.pending ? '' : ' nowrap')+'">'+(r.pending ? '<span class="fontM">'+frEsc(r.name)+'</span><div class="pt5">'+doc+'</div>' : '<span class="matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+frEsc(r.name)+'</span>')+'</td>'
+         + (FR.det ? frDetCells(r) : '')
          + '<td class="ar nowrap bwEditCell">'+frNum('jsFrQty', r.qty === '' || r.qty == null ? '' : (+r.qty).toFixed(4), '', '', 'bwValIn')+(lock ? '<div class="font13">'+(r.type || '—')+'</div>' : frSel('jsFrType mt5', r.type, FR_TYPES, '', true))+'</td>'   // 기존 Working Draft 칸처럼 Wt % 아래 Ingredient Type
          + '<td class="ac">'+(lock ? '' : '<a href="javascript:;" class="jsFrDel" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a>')+'</td></tr>';
   }).join('');
-  if(FR.pend.ing) rows += '<tr class="frPend"><td class="al grey-text">—</td><td class="al">'+cmpQsIn('frIngQs', 'Search material')+'</td><td class="bwEditCell"></td><td class="ac">'+cmpQsDel('jsFrPendDel')+'</td></tr>';
-  var foot = '<tr class="fontB"><td class="al fontB" colspan="2" data-tip="'+(FR.s.rows.length && !cmpTotOk(t) ? frEsc(cmpTotMsg(t)) : 'CBOM total of every ingredient row, Process Aid included')+'">TOTAL</td><td class="ar fontB bwEditCell'+(FR.s.rows.length && !cmpTotOk(t) ? ' red-text' : '')+'">'+f4(t)+'</td><td></td></tr>';   // 비어 있어도 0.0000 (참조 v6)
+  if(FR.pend.ing) rows += '<tr class="frPend"><td class="al grey-text">—</td><td class="al">'+cmpQsIn('frIngQs', 'Search material')+'</td>'+frDetBlank()+'<td class="bwEditCell"></td><td class="ac">'+cmpQsDel('jsFrPendDel')+'</td></tr>';
+  var foot = '<tr class="fontB"><td class="al fontB" colspan="'+(FR.det ? 2 + BW_DET_COLS.length : 2)+'" data-tip="'+(FR.s.rows.length && !cmpTotOk(t) ? frEsc(cmpTotMsg(t)) : 'CBOM total of every ingredient row, Process Aid included')+'">TOTAL</td><td class="ar fontB bwEditCell'+(FR.s.rows.length && !cmpTotOk(t) ? ' red-text' : '')+'">'+f4(t)+'</td><td></td></tr>';   // 비어 있어도 0.0000 (참조 v6)
   $('#fr_pjContCard_2').html(
       frSub('Display Selection', 'No manufacturing context is assigned to this Compliance Item yet — Manufacturing BOM and CBOM Coverage are not displayed. Display Selection only changes visibility.',
-            frBtn('frNewBtn', 'add', 'New CBOM', 'hBlue', true))
+            frBtn('frNewBtn', 'add', 'New CBOM', 'hBlue', true) + frX('frSel'))
     + sel
-    + frSub('Composition BOM', 'Manual authoring of the Working Draft CBOM — add ingredients, then set Wt % and Ingredient Type. Process Aid / Clean-up / Filter Aid and Alt Ingredient / Recycle are not part of the composition-bearing total.',
-            frBtn('frAddBtn', 'add', 'Add Ingredient', '', lock))
-    + frTbl(['15%', 'auto', '22%', '50px'], '<th class="al">Compliance ID</th><th class="al">Ingredient</th><th class="ar nowrap bwEditHead">Working Draft CBOM<div class="font13 grey-text">'+frCbLbl()+'</div></th><th class="ac"></th>',
-            rows || frEmpty(4, 'No ingredients added — select Add Ingredient to start building this CBOM'), foot)
+    + frSub('Composition BOM', 'Manual authoring of the Working Draft CBOM — add ingredients, then set Wt % and Ingredient Type. TOTAL = every ingredient row, Process Aid / Clean-up / Filter Aid included, and must be 100%.',
+            frBtn('frAddBtn', 'add', 'Add Ingredient', '', lock) + frX('frBom'))
+    + '<div class="mt10 ml10 mr10 fLine vCenter"><label class="bwDetChk"><input type="checkbox" class="filled-in jsFrDet"'+(FR.det ? ' checked' : '')+'><span>Ingredient Details</span></label></div>'
+    + frTbl(FR.det ? ['10%', 'auto', '6%', '7%', '7%', '8%', '7%', '7%', '7%', '7%', '13%', '40px'] : ['15%', 'auto', '22%', '50px'],
+            '<th class="al">Compliance ID</th><th class="al">Ingredient</th>'+(FR.det ? frDetHead() : '')+'<th class="ar nowrap bwEditHead">Working Draft CBOM<div class="font13 grey-text">'+frCbLbl()+'</div></th><th class="ac"></th>',
+            rows || frEmpty(FR.det ? 4 + BW_DET_COLS.length : 4, 'No ingredients added — select Add Ingredient to start building this CBOM'), foot, 'frX_frBom'+(FR.det ? ' xScroll' : ''))   // 상세 열을 켜면 넓은 표 — 일반 상세 #bwMx 처럼 가로 스크롤
   );
   if(keep && keep.cls){ var $f = $('#fr_pjContCard_2 tr[data-i="'+keep.i+'"] .'+keep.cls); if($f.length) $f[0].focus(); }
   if(FR.pend.ing) cmpQs('#frIngQs', {src:frIngQs, pick:frIngPick});
@@ -324,14 +342,21 @@ function frIn(){
     var first = !n || x[n - 1].i !== p.i;
     var ing = first ? '<td class="al inName inIng"'+(span[p.i] > 1 ? ' rowspan="'+span[p.i]+'"' : '')+'><span class="fontM matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+frEsc(p.ing)+'</span><div class="font13 grey-text">'+p.cid+'</div></td>' : '';
     return '<tr>'+ing+'<td class="al inName">'+frSubLink(p.name, p.cid)+'<div class="font13 grey-text">'+(p.cas || '—')+' · '+(p.ec || '—')+'</div></td><td class="al nowrap">'+ct+'</td>'
-         + '<td class="al nowrap inGs bwEditCell">'+beh+'</td><td class="ar nowrap bwEditCell">'+res+'</td><td class="ar bwEditCell">'+frN2(p.c)+'</td><td class="ar bwEditCell">'+frN2(p.u)+'</td></tr>';
+         + '<td class="al nowrap inGs bwEditCell">'+beh+'</td><td class="ar nowrap bwEditCell">'+res+'</td><td class="ar bwEditCell">'+frInVal(p.c, p.key)+'</td><td class="al bwEditCell">'+frUomCell(p.key)+'</td><td class="ar bwEditCell">'+frInVal(p.u, p.key)+'</td></tr>';
   }).join('');
-  var nx = x.filter(function(p){ return p.b !== 'Excluded'; });
-  var inFoot = x.length ? '<tr class="fontB"><td class="al fontB" colspan="3" data-tip="Excluded substances are not counted">TOTAL</td><td class="inGs bwEditCell"></td><td class="bwEditCell"></td><td class="ar fontB bwEditCell">'+frN2(nx.reduce(function(a, p){ return a + p.c; }, 0))+'</td><td class="ar fontB bwEditCell">'+frN2(nx.reduce(function(a, p){ return a + p.u; }, 0))+'</td></tr>' : '';
+  // 합계 두 줄 (설계자 최종 요청 05, 일반 상세와 같음) — Excluded subtotal(참고) · Included TOTAL(Excluded 뺀 실제 합계), 둘 다 %
+  function inTot(cls, lbl, tip, ex){ var r = x.filter(function(p){ return (p.b === 'Excluded') === ex; });
+    return '<tr class="fontB '+cls+'"><td class="al fontB" colspan="3" data-tip="'+tip+'">'+lbl+'</td><td class="inGs bwEditCell"></td><td class="bwEditCell"></td><td class="ar fontB bwEditCell">'+frN2(r.reduce(function(a, p){ return a + p.c; }, 0))+'</td><td class="bwEditCell"></td><td class="ar fontB bwEditCell">'+frN2(r.reduce(function(a, p){ return a + p.u; }, 0))+'</td></tr>'; }
+  var inFoot = x.length ? inTot('inTotEx grey-text', 'Excluded subtotal (%)', 'Process Aid, Clean-up and Filter Aid rows. Shown for reference, not added to the total', true)
+                        + inTot('inTot', 'Included TOTAL (%)', 'Every row except Excluded. This total flows on to Item Composition', false) : '';
+  // TOTAL 줄 (설계자 최종 요청 07, 일반 상세와 같음) — 보이는 행 값의 합
+  var rgIn = 0, rgRes = 0, rgMiss = 0;
   var rg = x.filter(function(p){ return p.b === 'Reacts'; }).map(function(p){
     var ok = p.res !== '';
+    rgIn += +frN2(p.c); if(ok) rgRes += +frN2(p.c * p.res / 100); else rgMiss++;
     return '<tr><td class="al">'+frSubCell(p.name, p.cid, p.cas)+'</td><td class="al">Reacts</td><td class="ar">'+frN2(p.c)+'</td><td class="ar">'+(ok ? frN2(p.c * p.res / 100) : '<span class="orange-text" data-tip="Residual not entered yet">—</span>')+'</td></tr>';
   }).join('');
+  if(rg) rg += '<tr class="fontB inTotRow"><td class="al fontB" colspan="2">TOTAL</td><td class="ar fontB">'+rgIn.toFixed(2)+'</td><td class="ar fontB'+(rgMiss ? ' orange-text' : '')+'"'+(rgMiss ? ' data-tip="'+rgMiss+' residual'+(rgMiss > 1 ? 's' : '')+' not entered yet, not counted"' : '')+'>'+rgRes.toFixed(2)+'</td></tr>';
   var rp = FR.s.rp.map(function(p, i){
     var d = ' data-i="'+i+'"';
     return '<tr><td class="al">'+frSubCell(p.name, '', p.cas)+'</td>'
@@ -342,8 +367,14 @@ function frIn(){
          + '<td class="al nowrap">Technology</td><td class="ac">'+(lock ? '' : '<a href="javascript:;" class="jsFrRpDel"'+d+' data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a>')+'</td></tr>';
   }).join('');
   if(FR.pend.rp) rp += '<tr class="frPend"><td class="al">'+cmpQsIn('frRpQs', 'Search substance')+'</td><td colspan="7"></td><td class="ac">'+cmpQsDel('jsFrPendDel')+'</td></tr>';
-  var rpSum = FR.s.rp.reduce(function(a, p){ return a + (+p.c || 0); }, 0);
-  var rm = z.removed.map(function(p){ return '<tr><td class="al">'+frSubCell(p[0], p[5], p[4])+'</td><td class="al">'+p[1]+'</td><td class="al">'+frEsc(p[2])+'</td><td class="ar">'+f4(p[3])+'</td></tr>'; }).join('');
+  var rpSum = FR.s.rp.reduce(function(a, p){ return a + +(+p.c || 0).toFixed(2); }, 0);
+  // TOTAL 줄 (설계자 최종 요청 07) — Current % · Conc % 합(신규 CI 는 Current 없음). Residual % 는 비율이라 안 더함
+  if(FR.s.rp.length) rp += '<tr class="fontB inTotRow"><td class="al fontB" colspan="4">TOTAL</td><td class="ar grey-text" data-tip="Residual % is a rate per product, not summed">—</td><td class="ar grey-text">—</td>'
+    + '<td class="ar fontB"'+(z.consumed ? ' data-tip="Reacted input '+z.consumed.toFixed(2)+'%, not auto-balanced"' : '')+'>'+rpSum.toFixed(2)+'</td><td colspan="2"></td></tr>';
+  var rmBy = {Removed:0, Excluded:0, Loss:0};
+  var rm = z.removed.map(function(p){ rmBy[p[1] === 'Removed' || p[1] === 'Excluded' ? p[1] : 'Loss'] += +f4(p[3]); return '<tr><td class="al">'+frSubCell(p[0], p[5], p[4])+'</td><td class="al">'+p[1]+'</td><td class="al">'+frEsc(p[2])+'</td><td class="ar">'+f4(p[3])+'</td></tr>'; }).join('');
+  // TOTAL 줄 (설계자 최종 요청 07) — Excluded 와 실제 Removed, Reaction Product 잔류 손실을 나눠 보임
+  if(rm) rm += '<tr class="fontB inTotRow"><td class="al fontB" colspan="2">TOTAL</td><td class="al font13">Removed '+rmBy.Removed.toFixed(4)+' / Excluded '+rmBy.Excluded.toFixed(4)+' / Residual loss '+rmBy.Loss.toFixed(4)+'</td><td class="ar fontB">'+(rmBy.Removed + rmBy.Excluded + rmBy.Loss).toFixed(4)+'</td></tr>';
   // Reaction Scheme — 기존 상세 inRenderAr 와 같은 칸 · 순서 · 폭(s2 s3 s2 s5). Expected Yield 는 NPI 에서 Reaction Details 로 정하는 값이라 끝에 한 칸
   var a = FR.s.ar || {}, tp = frTpl(), on = frArOn();
   function av(f, unit){ var v = a[f]; return v === '' || v == null ? '—' : frEsc(v)+(unit || ''); }
@@ -363,24 +394,23 @@ function frIn(){
     + lin
     + frSub('Input Composition Contexts', 'No plant yet — one context: the Working Draft CBOM v1.')
     + ctx
-    + frSub('Input Composition', 'Starting-material substances — Composition BOM line × source material composition. Behavior follows the Ingredient Type: Blend → Remains 100%, Process Aid / Clean-up / Filter Aid → Excluded 0%. Reagent and Separates need Technology confirmation.', '', cur ? '<span class="inHdTxt">'+FR.cb+'</span>'+frDraft('ml10') : '')
-    + frTbl(['18%', 'auto', '10%', '13%', '10%', '9%', '9%'], '<th class="al">Ingredient</th><th class="al">Substance / CAS / EC</th><th class="al">CT</th><th class="al inGs bwEditHead">Behavior</th><th class="ar bwEditHead">Res</th><th class="ar bwEditHead">Input %</th><th class="ar bwEditHead">Upper</th>',
-            cur ? (inRows || frEmpty(7, 'No source substance composition available')) : frEmpty(7, wait), cur ? inFoot : '')
-    + frSub('Reagents', 'Auto-derived from Input Composition (Behavior = Reacts) · read-only.')
+    + frSub('Input Composition', 'Starting-material substances — Composition BOM line × source material composition. Behavior follows the Ingredient Type: Blend → Remains 100%, Process Aid / Clean-up / Filter Aid → Excluded 0%. Reagent and Separates need Technology confirmation. UoM changes how Input Value and Upper are shown; totals stay in %.', frX('frIn'), cur ? '<span class="inHdTxt">'+FR.cb+'</span>'+frDraft('ml10') : '')
+    + frTbl(['17%', 'auto', '9%', '13%', '10%', '9%', '80px', '9%'], '<th class="al">Ingredient</th><th class="al">Substance / CAS / EC</th><th class="al">CT</th><th class="al inGs bwEditHead">Behavior</th><th class="ar bwEditHead">Res</th><th class="ar bwEditHead" data-tip="Composition BOM amount × source material composition, in the UoM of the row">Input Value</th><th class="al bwEditHead">UoM</th><th class="ar bwEditHead">Upper</th>',
+            cur ? (inRows || frEmpty(8, 'No source substance composition available')) : frEmpty(8, wait), cur ? inFoot : '', 'frX_frIn')
+    + frSub('Reagents', 'Auto-derived from Input Composition (Behavior = Reacts) · read-only.', frX('frRg'))
     + frTbl(['auto', '16%', '16%', '16%'], '<th class="al">Substance / CAS</th><th class="al">Behavior</th><th class="ar">Input %</th><th class="ar">Residual %</th>',
-            cur ? (rg || frEmpty(4, 'No reacting substances')) : frEmpty(4, wait))
+            cur ? (rg || frEmpty(4, 'No reacting substances')) : frEmpty(4, wait), '', 'frX_frRg')
     + frSub('Reaction Scheme', 'A Reaction Template is optional — conversion and yield are reference values, not automatic commitments.',
             frBtn('frTplBtn', 'swap_horiz', 'Change Template', '', lock || !cur, 'Applicable Active templates for this Compliance Item') + frBtn('frRxBtn', 'science', 'Reaction Details', '', !cur))
     + ar
     + frArTables(cur)
     + frSub('Reaction Products', 'Technology-authored. Conc. is a batch-basis concentration; Retained = Conc. × Residual, the rest goes to Removed Components. Not auto-balanced against the reacted input.',
-            frBtn('frRpAdd', 'add', 'Add Substance', '', lock || !cur || !FR.s.rows.length))
+            frBtn('frRpAdd', 'add', 'Add Substance', '', lock || !cur || !FR.s.rows.length) + frX('frRp'))
     + frTbl(['auto', '12%', '12%', '12%', '10%', '9%', '10%', '11%', '50px'], '<th class="al">Substance / CAS</th><th class="al">REACH Type</th><th class="al">Origin</th><th class="al">Component Type</th><th class="ar">Residual %</th><th class="ar nowrap" data-tip="Committed Current value (read-only)">Current %</th><th class="ar nowrap">Conc. %</th><th class="al">Source</th><th class="ac"></th>',
-            cur ? (rp || frEmpty(9, 'No reaction products')) : frEmpty(9, wait))
-    + (cur ? '<div class="font13 grey-text ml10">Generated Reaction Product total (Σ Conc): <span class="fontM"'+(z.consumed ? ' data-tip="Reacted input '+z.consumed.toFixed(2)+'% — not auto-balanced"' : '')+'>'+rpSum.toFixed(2)+'%</span> of batch</div>' : '')
-    + frSub('Removed Components', 'Auto-derived · read-only. Excluded quantities are trace only; reacted consumption is not physical removal.')
+            cur ? (rp || frEmpty(9, 'No reaction products')) : frEmpty(9, wait), '', 'frX_frRp')
+    + frSub('Removed Components', 'Auto-derived · read-only. Excluded quantities are trace only; reacted consumption is not physical removal.', frX('frRm'))
     + frTbl(['auto', '14%', '30%', '14%'], '<th class="al">Substance / CAS</th><th class="al">Source</th><th class="al">Origin</th><th class="ar">Removed %</th>',
-            cur ? (rm || frEmpty(4, 'Nothing removed')) : frEmpty(4, wait))
+            cur ? (rm || frEmpty(4, 'Nothing removed')) : frEmpty(4, wait), '', 'frX_frRm')
   );
   if(FR.pend.rp) cmpQs('#frRpQs', {src:cmpSubQs(function(x){ return FR.s.rp.some(function(p){ return p.cas === x.cas && p.name === x.name; }); }), pick:frRpPick});
 }
@@ -471,11 +501,11 @@ function frIt(){
       frSub('Item Composition Contexts', 'No plant yet — one context: the Working Draft CBOM v1.')
     + ctx
     + frSub('Item Composition', 'Final technical product composition — Remains + residual reactants + retained Reaction Products, Removed / Excluded taken out, identical substances combined and normalized to the retained mass.',
-            (FR.s.nz ? nzStaleChip(FR.s.nzRule) : '') + frBtn('frItNorm', 'percent', 'Normalize', '', lock || !ok, 'Standard Normalization — Conc to 100% from Upper, within each substance\'s protected minimum'), ok ? '<span class="inHdTxt">'+FR.itId+'</span>'+frDraft('ml10') : '')
+            (FR.s.nz ? nzStaleChip(FR.s.nzRule) : '') + frBtn('frItNorm', 'percent', 'Normalize', '', lock || !ok, 'Standard Normalization — Conc to 100% from Upper, within each substance\'s protected minimum') + frX('frIt'), ok ? '<span class="inHdTxt">'+FR.itId+'</span>'+frDraft('ml10') : '')
     + (e.length ? '<div class="font13 red-text ml10 mt10">'+e.map(frEsc).join('<br>')+'</div>' : '')
     + frTbl(['auto', '130px', '130px', '22%', '11%', '11%', '11%'], '<tr><th class="al" rowspan="2">Substance / CAS</th>'+frAttrHead()+'<th class="ac inGs bwEditHead" colspan="4"><div class="fLine vCenter hCenter">Update'+frDraft('ml10')+'</div></th></tr>'
-            + '<tr><th class="al inGs bwEditHead">Src</th><th class="ar bwEditHead">Conc</th><th class="ar bwEditHead">Lower</th><th class="ar bwEditHead">Upper</th></tr>', body, foot)
-    + frSub('Technical Composition Assessment', 'SiH and PCAA confirmation after Item Composition and before Monomer.')
+            + '<tr><th class="al inGs bwEditHead">Src</th><th class="ar bwEditHead">Conc</th><th class="ar bwEditHead">Lower</th><th class="ar bwEditHead">Upper</th></tr>', body, foot, 'frX_frIt')
+    + frSub('Technical Composition Assessment', 'SiH and PCAA confirmation after Item Composition. EU REACH compositions are kept in the EU REACH Composition tab.')
     + frTa(ok, z)
   );
 }
@@ -597,7 +627,11 @@ $(function(){
   });
   $b.on('change', '.jsFrTaPpm', function(){ FR.s.ta = frTaV(); FR.s.ta.ppm = $.trim($(this).val()); frTouch(); });
   $b.on('click', '.jsFrIng', function(){ frIngOpen(+$(this).closest('tr').data('i')); });
-  $b.on('change', '.jsFrQty', function(){ var i = +$(this).closest('tr').data('i'), raw = $(this).val().replace(/[^0-9.]/g, ''); FR.s.rows[i].qty = raw === '' ? '' : +raw; frBomChanged(); });
+  $b.on('change', '.jsFrQty', function(){ var i = +$(this).closest('tr').data('i'), raw = $(this).val().replace(/[^0-9.]/g, '');
+    if(/\.\d{5,}/.test(raw)){ tlToast({html:'Wt % takes at most 4 decimals (0.0001%)', type:'warn'}); var q = FR.s.rows[i].qty; $(this).val(q === '' || q == null ? '' : (+q).toFixed(4)); return; }   // 보이는 값 = 합계에 든 값
+    FR.s.rows[i].qty = raw === '' ? '' : +raw; frBomChanged(); });
+  $b.on('change', '.jsFrUom', function(){ FR.s.uom = FR.s.uom || {}; FR.s.uom[$(this).data('k')] = $(this).val(); frRender(); });   // 보기 설정 — 값 · 저장 상태 그대로
+  $b.on('change', '.jsFrDet', function(){ FR.det = this.checked; frBom(); });   // 보기 설정 — 저장 대상 아님
   $b.on('change', '.jsFrType', function(){
     var r = FR.s.rows[+$(this).closest('tr').data('i')]; r.type = $(this).val();
     Object.keys(FR.s.rules).forEach(function(k){ if(k.indexOf(r.cid+':') === 0) delete FR.s.rules[k]; });   // 유형이 바뀌면 그 원료의 Behavior 판단은 처음부터

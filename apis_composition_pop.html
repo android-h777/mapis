@@ -617,7 +617,7 @@
 
 				<!-- Technical Composition Assessment — SiH · PCAA (참조 v265 · 가이드 24장, Item 다음 · Monomer 전) -->
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Technical Composition Assessment <i class="material-icons helpTooltip" data-tip="Technology confirmation after Item Composition and before Monomer — saved with the Item context it was assessed on (no automatic Master roll-up). SiH: is SiH present, its band and the maximum test value. PCAA: needed when D4 of this Item is between 250 ppm and 3% — can the Partition Coefficient Analogy be followed, and which category. These are technical attributes, not Legal / REACH decisions.">help</i></div>
+					<div class="cardSubTit">Technical Composition Assessment <i class="material-icons helpTooltip" data-tip="Technology confirmation after Item Composition, saved with the Item context it was assessed on (no automatic Master roll-up). SiH: is SiH present, its band and the maximum test value. PCAA: needed when D4 of this Item is between 250 ppm and 3% — can the Partition Coefficient Analogy be followed, and which category. These are technical attributes, not Legal / REACH decisions.">help</i></div>
 				</div>
 				<div class="inputArea mt10" id="itTa"></div>
 			</section>
@@ -767,14 +767,14 @@
 					<div><i class="material-symbols-outlined left">hub</i>REACH Compositions</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">REACH Update <i class="material-icons helpTooltip" data-tip="One Update for Precursor and EU REACH together, one version for both. It opens when a source CBOM is picked in Source CBOM. Each Kind is calculated on its own from the selected CBOM: CBOM % x ingredient substance % / 100, added up by Substance ID, never normalized. Precursor uses the ingredient's Precursor, or its EU REACH when there is none (Fallback). EU REACH uses only the ingredient's EU REACH. A missing source blocks only that Kind.">help</i> <span id="rcUpdSt"></span></div>
-					<div class="fLine vCenter mr10 rcBtns" id="rcUpdBar"></div>
+					<div class="cardSubTit">REACH Update <i class="material-icons helpTooltip" data-tip="One Update for Precursor and EU REACH together, one version for both. Pick a source CBOM in Source CBOM to see its calculation, then Start Update opens the Update from it (or from Current when no CBOM is selected). Each Kind is calculated on its own from the selected CBOM: CBOM % x ingredient substance % / 100, added up by Substance ID, never normalized. Precursor uses the ingredient's Precursor, or its EU REACH when there is none (Fallback). EU REACH uses only the ingredient's EU REACH. A missing source blocks only that Kind.">help</i> <span id="rcUpdSt"></span></div>
+					<div class="fLine vCenter mr10" id="rcStartBar"></div>
 				</div>
 				<div class="inputArea mt10" id="rcSimLn"></div>
 				<div id="rcSum"></div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Current / Simulated / Update <i class="material-icons helpTooltip" data-tip="Current and Simulated are read only. Only the Update is edited. Selecting a CBOM fills the Update from its calculation; Copy Current or Copy Simulated refills one Kind.">help</i></div>
-					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="rcMx" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
+					<div class="cardSubTit">Current / Simulated / Update <i class="material-icons helpTooltip" data-tip="Current and Simulated are read only. Only the Update is edited. Start Update fills the Update from the selected calculation. Picking another CBOM afterwards only recalculates. The Update line of each Kind refills it from Copy Simulated or Copy Current. Add Substance adds a row to one or both Kinds.">help</i></div>
+					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="rcMxBar"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="rcMx" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table id="rcMx"><thead></thead><tbody></tbody></table>
@@ -787,7 +787,7 @@
 				</div>
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Ingredient Sources <i class="material-icons helpTooltip" data-tip="For each CBOM line: type, CBOM %, which ingredient composition and version was used, Fallback, and the contribution to each substance. A blocked Kind shows the missing ingredient and kind.">help</i></div>
-					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="rcTrView"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="rcTr" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
+					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="rcTr" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div id="rcTrace"></div>
 			</section>

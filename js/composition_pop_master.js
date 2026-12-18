@@ -110,8 +110,8 @@ function msNormOpen(){
   nzOpen({target:'Master Item Composition, Governed Final '+msVer()+(pins ? ' ('+pins+' Plant / Tech Override row'+(pins > 1 ? 's' : '')+' held)' : ''), applyLbl:'Apply to Governed Final',
     rows:Object.keys(MS.upd).map(function(s){ var r = MS.upd[s]; return msPinned(r) ? {id:s, u:r.conc, l:r.conc, pin:true} : {id:s, u:r.upper, l:r.lower}; }),
     // 고정 행이 있을 때 막힌 사유를 그 뜻대로 (엔진 문구는 Upper 합계 기준이라 헷갈림)
-    msgOf:function(res){ return !pins ? '' : res.code === 'UNDER_100' ? 'Worst-case Upper total plus the held Plant / Tech Override values is below 100%. Raise a Final Upper or lower a held value'
-      : res.code === 'MIN_GT_100' ? 'The held Plant / Tech Override values plus the protected minimums of the other rows exceed 100%. Lower a held value' : ''; },
+    msgOf:function(res){ return !pins ? '' : res.code === 'UNDER_100' ? 'Worst-case Upper total plus the held Plant / Tech Override values is below 100%. Raise a Final Upper, or raise a held value with Tech Override'
+      : res.code === 'MIN_GT_100' ? 'The held Plant / Tech Override values plus the protected minimums of the other rows exceed 100%. Lower a Tech Override value, or pick another Basis for a held row' : ''; },
     now:function(s){ return (MS.upd[s] || {}).conc; },
     apply:function(res){ res.rows.forEach(function(x){ var d = MS.upd[x.id]; if(d && !msPinned(d)) d.conc = itR(x.n); }); MS.nzRule = res.rule; MS.nzSig = nzSig(MS.upd); msTouch(); }});
 }
