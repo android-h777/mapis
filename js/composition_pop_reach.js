@@ -59,14 +59,18 @@ function rcComp(cid, l){ var g = typeof bwIng === 'function' ? bwIng(cid) : null
 function rcCol(id){ return rcCols().find(function(c){ return c.id === id; }) || null; }
 // CBOM 합계 (설계자 최종 요청 11) — TOTAL = 모든 줄, included = Blend · Reagent · Separates, excluded = 나머지. BOM Workspace 와 같은 판정(cmpTot)
 function rcColTot(c){ return cmpTot(c.lines.map(function(l){ return {val:l.pct, type:l.type}; }), CMP_RC_TYPES); }
-function rcColOk(c){ return cmpTotOk(rcColTot(c).all, c.wd && bwTolling()); }
+function rcColTotOk(c){ return cmpTotOk(rcColTot(c).all, c.wd && bwTolling()); }
+// 출처가 될 수 있나 — 합계 100% + 줄마다 Ingredient Type 이 있음 (Type 이 빈 줄은 포함 · 제외를 정할 수 없음, BOM Workspace 검사와 같음. 신규 CI 화면에서만 생김)
+function rcNoType(c){ return c.lines.filter(function(l){ return !l.type; }).map(function(l){ return l.name; }); }
+function rcColOk(c){ return rcColTotOk(c) && !rcNoType(c).length; }
+function rcColMsg(c){ var n = rcNoType(c); return !rcColTotOk(c) ? cmpTotMsg(rcColTot(c).all) : n.length ? 'Ingredient Type missing: '+n.join(', ')+'. Select it in BOM Workspace.' : ''; }
 // 고른 출처가 지금 유효하지 않으면 그 사유 — 고를 때 · 새로고침 복원 · 상신 세 곳에서 같은 판정
 //   + 고른 뒤 그 CBOM 줄(값 · Type)이 바뀌었으면 계산이 낡은 것 → 같은 열을 다시 골라 재계산할 때까지 상신 막음
 function rcColSig(c){ return JSON.stringify(c.lines.map(function(l){ return [l.cid, l.type, l.pct]; })); }
 function rcSrcStale(){ var c = RC.sim ? rcCol(RC.sim.col) : null; return !!(c && RC.sim.sig && rcColSig(c) !== RC.sim.sig); }
 function rcSrcBad(){
   var c = RC.sim ? rcCol(RC.sim.col) : null;
-  if(c && !rcColOk(c)) return 'Source CBOM '+RC.sim.lbl+': '+cmpTotMsg(rcColTot(c).all);
+  if(c && !rcColOk(c)) return 'Source CBOM '+RC.sim.lbl+': '+rcColMsg(c);
   return rcSrcStale() ? 'Source CBOM '+RC.sim.lbl+' changed after it was selected. Select it again in CBOM Revisions to recalculate' : '';
 }
 function rcSimOf(col, at){ var lines = JSON.parse(JSON.stringify(col.lines)); return {col:col.id, lbl:col.lbl+(col.wd ? ' Working Draft' : ''), plant:col.plant, at:at, lines:lines, sig:rcColSig(col), P:cmpReachCalc(lines, 'P', RC_ING), E:cmpReachCalc(lines, 'E', RC_ING)}; }
@@ -88,7 +92,7 @@ function rcSelect(id){
   if(rcLocked()) return;
   RC.arm = null;   // 출처가 바뀌면 출발값 두 번 고르기 대기도 풂
   var col = id ? rcCol(id) : null; if(id && !col) return;
-  if(col && !rcColOk(col)){ tlToast({html:rcEsc(cmpTotMsg(rcColTot(col).all)), type:'warn'}); rcRender(); return; }   // 100% 가 아닌 CBOM 은 계산에 안 씀
+  if(col && !rcColOk(col)){ tlToast({html:rcEsc(rcColMsg(col)), type:'warn'}); rcRender(); return; }   // 100% 가 아니거나 Type 이 빈 줄이 있는 CBOM 은 계산에 안 씀
   var open = rcOpen();
   RC.sim = col ? rcSimOf(col, bwNow()) : null;
   if(open) rcStoreSt();
@@ -105,9 +109,9 @@ function rcStart(){
   RC.arm = null;
   function base(k){ return RC.sim && RC.sim[k].ok ? 'SIMULATED' : (RC.k[k].cur ? 'CURRENT' : 'MANUAL'); }
   ['P', 'E'].forEach(function(k){ rcNewD(k); rcFill(k, base(k)); });
-  var bl = RC.sim ? ['P', 'E'].filter(function(k){ return !RC.sim[k].ok; }).map(function(k){ return RC_KIND[k]; }) : [];
+  var bl = RC.sim ? ['P', 'E'].filter(function(k){ return !RC.sim[k].ok; }).map(function(k){ return '. '+RC_KIND[k]+' blocked, started '+(RC.k[k].cur ? 'from Current' : 'empty'); }) : [];
   rcApSync(); rcStoreSt();
-  tlToast({html:(RC.sim ? 'Update opened from '+rcEsc(RC.sim.lbl) : 'Update opened without a CBOM, from Current')+(bl.length ? '. '+bl.join(' and ')+' blocked, started from Current' : ''), type:bl.length ? 'warn' : 'ok'});
+  tlToast({html:(RC.sim ? 'Update opened from '+rcEsc(RC.sim.lbl) : 'Update opened without a CBOM, from Current')+bl.join(''), type:bl.length ? 'warn' : 'ok'});
   rcRender();
 }
 function rcArm($b, txt, icon){
@@ -299,7 +303,7 @@ function rcRender(){
 // 제목 옆 진행 상태 · 왼쪽 아래 Save — 다른 탭 상태와 합침
 function rcHdrSync(){
   // 신규 CI 화면 — Save 는 Plant 초안 상태로 그려짐. REACH 탭에서는 REACH 기준으로 (Plant 를 상신해도 REACH 는 따로 저장, Save Draft 를 뺀 뒤 유일한 저장)
-  if(rcFresh()){ if(typeof MS !== 'undefined' && MS.tab === 'reach'){ var $b = $('#cmpSaveBtn').toggle(rcOpen() && !rcLocked()); $b.find('i').text('save'); $b.find('.label').text('Save'); $b.attr('data-tip', 'Save the EU REACH Update'); } return; }
+  if(rcFresh()){ if(typeof MS !== 'undefined' && MS.tab === 'reach'){ var $b = $('#cmpSaveBtn').toggle(rcOpen() && !rcLocked()); $b.find('i').text('save'); $b.find('.label').text('Save'); $b.attr('data-tip', 'Save the EU REACH Update'); } else if(typeof frHdr === 'function') frHdr(); return; }   // 다른 탭으로 나가면 Plant 기준 Save 로 되돌림
   if(typeof apHdr === 'function') apHdr();   // 감싼 apHdr — Plant · Master · REACH 요청을 함께 봄
   if(typeof MS === 'undefined') return;
   if(MS.tab === 'reach') $('#cmpSaveBtn').toggle(rcOpen() && !rcLocked());
@@ -361,7 +365,7 @@ function rcRenderSrc(){
     var chips = (c.ctx ? bwScopeChip(c.ctx) : '') + (c.wd ? rcChip('bdBlue ml5', 'Working Draft') : '')
       + (cm ? (cm.old ? rcChip('bdOrange ml5', 'Current v'+cm.rev+' from v'+cm.from, 'The Current REACH compositions were calculated from v'+cm.from+' of this CBOM. Select it to recalculate from '+c.lbl.split(' ')[1])
                       : rcChip('bdGreen ml5', 'Current v'+cm.rev, 'The Current REACH compositions were calculated from this CBOM')) : '');
-    var bad = rcColOk(c) ? '' : 'Cannot be the source. '+cmpTotMsg(rcColTot(c).all);
+    var bad = rcColOk(c) ? '' : 'Cannot be the source. '+rcColMsg(c);
     return '<th class="al nowrap'+cls(c)+'">'+radio(c.id, c.id === sel, c.lbl, bad)+'<div class="mt5">'+chips+'</div></th>';
   }).join('') + '</tr>';
   $t.find('thead').html(h1 + h2);
@@ -379,10 +383,10 @@ function rcRenderSrc(){
   if(!cids.length) body = '<tr><td colspan="'+(2 + cols.length)+'" class="ac grey-text">No ingredient</td></tr>';
   // 합계 네 줄 (설계자 최종 요청 11) — 필터와 상관없이 전체 줄로 (가이드 R13). CBOM TOTAL = included + excluded, 100% 아니면 FAIL (자동 Normalize 없음)
   function totRow(trCls, lbl, tip, f){ return '<tr class="'+trCls+'"><td class="al'+(trCls.indexOf('fontB') > -1 ? ' fontB' : '')+'" colspan="2">'+lbl+'</td>'+cols.map(function(c){ return f(c, rcColTot(c)); }).join('')+'</tr>'; }
-  body += totRow('fontB rcTot', 'CBOM TOTAL', '', function(c, t){ var ok = rcColOk(c); return '<td class="ar fontB'+cls(c)+(ok ? '' : ' red-text')+'" data-tip="'+(ok ? 'Every ingredient line of the CBOM, Process Aid included' : rcEsc(cmpTotMsg(t.all)))+'">'+t.all.toFixed(4)+'</td>'; })
+  body += totRow('fontB rcTot', 'CBOM TOTAL', '', function(c, t){ var ok = rcColTotOk(c); return '<td class="ar fontB'+cls(c)+(ok ? '' : ' red-text')+'" data-tip="'+(ok ? 'Every ingredient line of the CBOM, Process Aid included' : rcEsc(cmpTotMsg(t.all)))+'">'+t.all.toFixed(4)+'</td>'; })
         + totRow('fontM rcInc', 'REACH included', '', function(c, t){ return '<td class="ar fontM'+cls(c)+'" data-tip="Blend, Reagent and Separates lines, used by the calculation">'+t.inc.toFixed(4)+'</td>'; })
         + totRow('rcExc', 'REACH excluded', '', function(c, t){ return '<td class="ar grey-text'+cls(c)+'" data-tip="Process Aid and other excluded lines">'+t.exc.toFixed(4)+'</td>'; })
-        + totRow('rcVal', 'Validation', '', function(c, t){ return '<td class="ar'+cls(c)+'">'+(rcColOk(c) ? rcChip('bdGreen', 'PASS') : rcChip('bdRed', 'FAIL', cmpTotMsg(t.all)))+'</td>'; });
+        + totRow('rcVal', 'Validation', '', function(c, t){ return '<td class="ar'+cls(c)+'">'+(rcColOk(c) ? rcChip('bdGreen', 'PASS') : rcChip('bdRed', 'FAIL', rcColMsg(c)))+'</td>'; });
   $t.find('tbody').html(body);
   $('#rcSrcBar').html('<div class="switch"><label><span class="font13">Only REACH-relevant ingredients</span><input type="checkbox" class="jsRcRel"'+(RC.onlyRel ? ' checked' : '')+'><span class="lever"></span></label></div>');
 }

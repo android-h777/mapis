@@ -754,7 +754,7 @@
 					<div><i class="material-symbols-outlined left">account_tree</i>Source CBOM</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">CBOM Revisions <i class="material-icons helpTooltip" data-tip="Pick the source CBOM with the radio in its column header: Precursor and EU REACH are calculated from it automatically and can be edited right away, as one Update for both. The CBOM itself is not changed. You can pick another CBOM while editing: a Kind you have not changed is recalculated, a changed Kind is kept. Current vN marks the CBOM the Current came from. Grey cells are not included in the REACH calculation (only Blend, Reagent and Separates count). An item without an Active CBOM shows its Working Draft CBOMs.">help</i></div>
+					<div class="cardSubTit">CBOM Revisions <i class="material-icons helpTooltip" data-tip="Pick a source CBOM with the radio in its column header to calculate Precursor and EU REACH from it. Picking only calculates: no Update opens and the CBOM itself is not changed. Start Update in REACH Update opens the Update from that calculation. Picking another CBOM later recalculates only, the Update stays as it is. Click the picked radio again to clear it. Current vN marks the CBOM the Current came from. Grey cells are not included in the REACH calculation (only Blend, Reagent and Separates count). An item without an Active CBOM shows its Working Draft CBOMs.">help</i></div>
 					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="rcSrcBar"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="rcSrc" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
@@ -797,7 +797,7 @@
 					<div><i class="material-symbols-outlined left">local_library</i>Approval</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One EU REACH request at a time, separate from the Plant and Master requests. It opens when a source CBOM (or Manual) is picked in Source CBOM. On the last approval Precursor and EU REACH become Current together as one new version; a Kind that was not changed keeps its values. Until then Current stays unchanged.">help</i> <span id="rcApSt"></span></div>
+					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One EU REACH request at a time, separate from the Plant and Master requests. It opens with Start Update in REACH Update. On the last approval Precursor and EU REACH become Current together as one new version; a Kind that was not changed keeps its values. Until then Current stays unchanged.">help</i> <span id="rcApSt"></span></div>
 					<div class="fLine vCenter mr10" id="rcApBar"></div>
 				</div>
 				<div class="font13 mt10 ml10" id="rcApNote"></div>
