@@ -46,7 +46,9 @@ function nzApply(){
 }
 
 function nzRender(){
-  var r = NZ.res, o = NZ.opt, rule = CMP_NORM_RULE, bad = {}, ok = r.ok;
+  var r = NZ.res, o = NZ.opt, rule = CMP_NORM_RULE, bad = {}, ok = r.ok, pin = {};
+  o.rows.forEach(function(x){ if(x.pin) pin[x.id] = 1; });   // 고정 행(Master 의 Plant · Tech Override) — 엔진엔 Upper = Lower = Final Conc 로 들어감
+  var msg = o.msgOf ? o.msgOf(r) || r.msg : r.msg;
   r.bad.forEach(function(id){ bad[id] = 1; });
   var rows = r.rows.length ? r.rows.slice() : o.rows.map(function(x){ return {id:x.id, u:x.u, l:x.l, h:nzHaz(x.id)}; });
   rows.sort(function(a, b){ return (+b.u || 0) - (+a.u || 0); });
@@ -56,7 +58,7 @@ function nzRender(){
   var tip = '<i class="material-icons helpTooltip" data-tip="'+r.rule+' — largest of: hazard lock (Upper ≤ '+rule.hazCut+'%), max reduction '+rule.maxRed+'%, Lower, threshold ('+rule.thr.join(' / ')+')">help</i>';
   // 요약 = 대상 · 규칙 · 결과만 (Upper · Minimum 합계는 표 TOTAL 줄에 있음). 통과면 칩만(문구는 툴팁), 막히면 이유를 그대로 보임 (hoo 2026-12-17 화면 정리)
   $('#nzSum').html('<div class="row">'+fld('Target', o.target)+fld('Rule', '<a href="javascript:;" class="link jsNzRule" data-tip="Normalization Rule Master">'+r.rule+'</a>')+'</div>'
-    + '<div class="row">'+fld('Result', ok ? chip.replace('class="roundBox', 'data-tip="'+r.msg+'" class="roundBox') : chip+'<span class="ml10 red-text">'+r.msg+'</span>', ok ? 4 : 10)+'</div>');
+    + '<div class="row">'+fld('Result', ok ? chip.replace('class="roundBox', 'data-tip="'+msg+'" class="roundBox') : chip+'<span class="ml10 red-text">'+msg+'</span>', ok ? 4 : 10)+'</div>');
   $('#nzHead').html('<tr><th class="al" rowspan="2">Substance / CAS</th><th class="ar nowrap" rowspan="2">Lower</th><th class="ar nowrap" rowspan="2">Upper</th>'
     + '<th class="ar nowrap" rowspan="2">Protected Minimum '+tip+'</th><th class="al nowrap" rowspan="2">Limited By</th><th class="ac nowrap" colspan="2">Conc</th></tr>'
     + '<tr><th class="ar nowrap">Before</th><th class="ar nowrap">After</th></tr>');
@@ -64,10 +66,11 @@ function nzRender(){
     var mt = nzMeta(x.id), b = o.now(x.id), a = ok ? x.n : null, chg = ok && nzP4(a) !== nzP4(b);
     // 위험 여부 = 이름 옆 HAZ 칩(다른 Item 표와 같음) — 열로 따로 두지 않음
     return '<tr'+(bad[x.id] ? ' class="red-text"' : '')+'><td class="al"><span class="fontM">'+mt.name+'</span>'+nzHazChip(x.id)+'<div class="font13 grey-text">'+(mt.cas || '—')+'</div></td>'
-      + '<td class="ar">'+nzP4(x.l)+'</td><td class="ar">'+nzP4(x.u)+'</td><td class="ar">'+(x.mTk == null ? '—' : nzP4(x.m))+'</td>'
-      + '<td class="al nowrap">'+(x.lim ? NZ_LIM[x.lim]+(x.lim === 'D' ? ' '+cmpNormPct(x.d) : x.lim === 'B' ? ' '+rule.maxRed+'%' : '') : '—')+'</td>'
+      + (pin[x.id] ? '<td class="ar grey-text">—</td><td class="ar grey-text" data-tip="Held at its Final Conc">'+nzP4(x.u)+'</td><td class="ar grey-text">—</td><td class="al nowrap">Held (Plant / Tech Override)</td>'
+        : '<td class="ar">'+nzP4(x.l)+'</td><td class="ar">'+nzP4(x.u)+'</td><td class="ar">'+(x.mTk == null ? '—' : nzP4(x.m))+'</td>'
+        + '<td class="al nowrap">'+(x.lim ? NZ_LIM[x.lim]+(x.lim === 'D' ? ' '+cmpNormPct(x.d) : x.lim === 'B' ? ' '+rule.maxRed+'%' : '') : '—')+'</td>')
       + '<td class="ar grey-text">'+nzP4(b)+'</td><td class="ar fontB'+(chg ? ' blue-text' : '')+'"'+(ok && x.by ? ' data-tip="'+NZ_BY[x.by]+'"' : '')+'>'+(ok ? nzP4(a) : '—')+'</td></tr>';
-  }).join('') + '<tr class="fontB"><td class="al fontB" colspan="2">TOTAL</td><td class="ar fontB">'+nzP4(sumU)+'</td><td class="ar fontB">'+(r.sumM == null ? '—' : nzP4(r.sumM))+'</td><td></td>'
+  }).join('') + '<tr class="fontB"><td class="al fontB" colspan="2">TOTAL</td><td class="ar fontB"'+(Object.keys(pin).length ? ' data-tip="Upper of the normalized rows plus the held Final Conc"' : '')+'>'+nzP4(sumU)+'</td><td class="ar fontB">'+(r.sumM == null ? '—' : nzP4(r.sumM))+'</td><td></td>'
     + '<td class="ar fontB grey-text">'+nzP4(now)+'</td><td class="ar fontB">'+(ok ? '100.0000' : '—')+'</td></tr>');
   // 계산 단계 — 반복(고정 → 비례) · 반올림 배분, 접어서 봄
   var it = ok && r.iters.length;
@@ -119,7 +122,7 @@ function nrRender(){
   var ver = d ? '<span class="fontM">'+nx+'</span><span class="roundBox bdBlue ml10">DRAFT</span><span class="grey-text ml10">from '+a.ver+'</span>' : '<span class="fontM">'+a.ver+'</span><span class="roundBox bdGreen ml10">ACTIVE</span>';
   var ex = d ? '<label class="fLine vCenter ht25"><input type="checkbox" class="filled-in jsNrEx"'+(d.allHazEx ? ' checked' : '')+'/><span>Enabled</span></label>' : (a.allHazEx ? 'Enabled' : 'Disabled');
   $('#nrSum').html('<div class="row">'+fld('Rule ID', a.id)+fld('Version', ver)+'</div>'
-    + '<div class="row">'+fld('Effective From', d ? '<span class="grey-text">On activation</span>' : a.eff)+fld('Precision', a.dp+' decimals · 0.0001%')+'</div>'
+    + '<div class="row">'+fld('Effective From', d ? '<span class="grey-text">On activation</span>' : a.eff)+fld('Precision', '<span data-tip="Fixed by the calculation engine, not changed by a new rule version">'+a.dp+' decimals, 0.0001%</span>')+'</div>'
     + '<div class="row">'+fld('Max Reduction', d ? inp('maxRed', d.maxRed)+'<span class="ml5">%</span>' : a.maxRed+'%', 'Conc may go down to Upper × (100 − this)%', 4, d)
       + fld('Hazard Cutoff', d ? inp('hazCut', d.hazCut)+'<span class="ml5">%</span>' : a.hazCut+'%', 'A hazardous substance with Upper ≤ this is held at its Upper', 4, d)+'</div>'
     + '<div class="row">'+fld('All Hazardous Exception', ex, 'When every substance is hazardous and below the cutoff, none is held at its Upper', 4, d)+'</div>'   // Boundary 줄은 뺌 — 아래 Threshold 표 Applies When 이 같은 내용 (hoo 2026-12-17 화면 정리)

@@ -39,8 +39,9 @@ function bwCb(val, type, ov){
   o.LV01_003 = {val:ov ? ov[0] : val, type:type}; o.WTFD_002 = {val:ov ? ov[1] : val, type:type};
   return o;
 }
+// CBOM 은 모든 행 합계 100 (Process Aid 1.50 포함, 설계자 최종 요청 02, 2026-12-18). WTFD_002 v1 만 101.50 으로 둔 오류 예시 (D4 59.50)
 var BW_ING = [
-  {comp:'CMP-005786',  cid:'005786',  name:'Octamethylcyclotetrasiloxane (D4)',  type:'Reagent',        mfg:{LV01:97.60, WTFD:97.20, TG01:98.00}, cb:bwCb(60.00, 'Reagent', [60.50, 59.50])},
+  {comp:'CMP-005786',  cid:'005786',  name:'Octamethylcyclotetrasiloxane (D4)',  type:'Reagent',        mfg:{LV01:97.60, WTFD:97.20, TG01:98.00}, cb:bwCb(58.50, 'Reagent', [59.00, 59.50])},
   {comp:'CMP-00D5',    cid:'SUB-D5',  name:'Decamethylcyclopentasiloxane (D5)',  type:'Reagent',        mfg:{LV01:0.80,  WTFD:1.20,  TG01:1.00},  cb:bwCb(10.50, 'Reagent', [10.00, 11.00])},
   {comp:'CMP-079840',  cid:'079840',  name:'KOH Catalyst (EVH 6041)',            type:'Process Aid',    mfg:{LV01:0.052, WTFD:0.050, TG01:0.050}, cb:bwCb(14.00, 'Separates')},
   {comp:'CMP-006532',  cid:'006532',  name:'Silopren S-10 (process fluid)',      type:'Process Aid',    mfg:{LV01:1.50,  WTFD:null,  TG01:null},  cb:bwCb(0.85,  'Process Aid')},
@@ -49,6 +50,30 @@ var BW_ING = [
   {comp:'CMP-091650',  cid:'091650',  name:'Y-10980 (additive, alt)',            type:'Alt Ingredient', mfg:{LV01:null,  WTFD:0.69,  TG01:null},  cb:bwCb(11.00, 'Blend')},
   {comp:'CMP-ADD-SA2', cid:'ADD-SA2', name:'Siloxane additive SA-2',             type:'Blend',          mfg:{LV01:null,  WTFD:null,  TG01:null},  cb:bwCb(4.50,  'Blend')}
 ];
+
+// Ingredient Details (설계자 최종 요청 03, 참조 v254 BOMW_DET) — 원료 참조 정보, 읽기 전용. 실제 개발: 원료 마스터 · CBOM · Item · Legal 에서 조회
+//   ic = 유효 Item Composition 수, sds = SDS / Label 에 쓰는 Item Composition 합계, eu = Active EU Legal / REACH 있음, 날짜 4종 = 마지막 갱신일. 빈 값 = —
+var BW_DET_ON = false;
+var BW_DET_COLS = ['Active CBOMs', 'Valid Item Comps', 'SDS / Label Total', 'EU Legal / REACH Active?', 'Last CBOM Update', 'Last Input Update', 'Last Item Update', 'Last Legal Update'];
+var BW_ING_DET = {
+  '005786':  {ic:1, sds:'100%', eu:true,  cbu:'2026-04-28', inu:'2026-04-28', itu:'2026-04-28', leu:'2026-04-30'},
+  'SUB-D5':  {ic:1, sds:'100%', eu:true,  cbu:'',           inu:'',           itu:'2025-12-08', leu:'2025-12-08'},
+  '079840':  {ic:1, sds:'100%', eu:true,  cbu:'',           inu:'',           itu:'',           leu:'2025-05-12'},
+  '006532':  {ic:1, sds:'100%', eu:false, cbu:'',           inu:'',           itu:'',           leu:''},
+  '005816':  {ic:1, sds:'100%', eu:true,  cbu:'',           inu:'',           itu:'2025-12-19', leu:'2025-12-19'},
+  '079974':  {ic:1, sds:'100%', eu:true,  cbu:'',           inu:'',           itu:'2025-10-10', leu:'2025-10-10'},
+  '091650':  {ic:1, sds:'100%', eu:false, cbu:'',           inu:'',           itu:'',           leu:''},
+  'ADD-SA2': {ic:1, sds:'100%', eu:true,  cbu:'2026-02-16', inu:'2026-02-16', itu:'2026-02-20', leu:'2026-03-02'}
+};
+// Active CBOMs = 이 Compliance Item 의 Active CBOM 중 이 원료에 값이 있는 것의 수 (BOM Matrix 의 Active 열을 셈). 나머지 열은 샘플값
+function bwDetCbCount(cid){ var g = bwIng(cid); return g ? BW_CTX.filter(function(c){ return !c.noActive && g.cb[c.key] && g.cb[c.key].val != null; }).length : 0; }
+function bwDetCells(cid){
+  var d = BW_ING_DET[cid] || {};
+  function v(x){ return x == null || x === '' ? '<span class="grey-text">—</span>' : x; }
+  return [bwDetCbCount(cid), v(d.ic), v(d.sds), d.eu == null ? v(null) : d.eu ? 'Yes' : 'No', v(d.cbu), v(d.inu), v(d.itu), v(d.leu)]
+    .map(function(x, i){ return '<td class="'+(i < 4 ? 'ac' : 'al')+' nowrap bwDet'+(i ? '' : ' bwGs')+'">'+x+'</td>'; }).join('');
+}
+function bwDetBlank(){ return BW_DET_ON ? BW_DET_COLS.map(function(c, i){ return '<td class="bwDet'+(i ? '' : ' bwGs')+'"></td>'; }).join('') : ''; }
 
 // Add Ingredient 검색 대상 — 참조 MAT_MASTER (internal = 사내 반제품, childCbOk = 그 원료 자체 CBOM 이 Active)
 var BW_MAT_MASTER = [
@@ -194,7 +219,17 @@ function bwAddCell(ing, nm){
   return '<div class="fLine vCenter">'+nm+'<a href="javascript:;" class="jsBwAddDel ml5 fLine" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a></div>'
        + '<div class="aniInput bwReasonIn mt5"><input type="text" class="browser-default jsBwReason'+(l.reason ? '' : ' inNeed')+'" value="'+$('<div>').text(l.reason).html().replace(/"/g, '&quot;')+'" placeholder="Reason (required)"><span class="focus-border"></span></div>';
 }
-function bwCounts(cell, kind){ return cell.val != null && (kind === 'MFG' || BW_CONTRIB.indexOf(cell.type) > -1); }
+// CBOM 합계 (설계자 최종 요청 02 · 11, 2026-12-18) — 값 있는 모든 행(Process Aid 포함). 표시와 판정이 같은 4자리 값
+//   rows = [{val, type}], inc = 포함 Type 목록(화면마다: BOM 은 BW_CONTRIB, REACH 는 CMP_RC_TYPES) → {all, inc, exc}
+function cmpTot(rows, inc){
+  var a = 0, i = 0;
+  rows.forEach(function(r){ if(r.val == null || r.val === '') return; a += +r.val; if(inc && inc.indexOf(r.type) > -1) i += +r.val; });
+  return {all:+a.toFixed(4), inc:+i.toFixed(4), exc:+(a - i).toFixed(4)};
+}
+// 100% 판정 — partial(Tolling 부분 CBOM) 은 0 초과 100 이하. 자동 Normalize 없음
+function cmpTotOk(t, partial){ return partial ? t > 0 && t <= 100 : t === 100; }
+function cmpTotMsg(t){ return 'CBOM total must equal 100%. Current total: '+t.toFixed(4)+'%. Please review ingredient concentrations.'; }
+function bwCounts(cell){ return cell.val != null; }
 
 // ── Display Selection ──
 function bwRenderSel(){
@@ -286,8 +321,9 @@ function bwRenderMx(){
   });
   function gc(col){ return col.gs ? ' bwGs' : ''; }   // 공장 구분 — 플랜트 묶음 첫 열 세로선
   var h1 = '<tr><th class="al nowrap" rowspan="2">Compliance ID</th><th class="al nowrap" rowspan="2">Ingredient</th>'
+         + (BW_DET_ON ? '<th class="ac nowrap bwGs bwDet" colspan="'+BW_DET_COLS.length+'">Ingredient Details</th>' : '')
          + groups.map(function(g){ return '<th class="ac nowrap bwGs" colspan="'+g.n+'">'+g.plant.key+' · Mat '+g.plant.mat+'</th>'; }).join('') + '</tr>';
-  var h2 = '<tr>' + cols.map(function(col){
+  var h2 = '<tr>' + (BW_DET_ON ? BW_DET_COLS.map(function(c, i){ return '<th class="'+(i < 4 ? 'ac' : 'al')+' nowrap bwDet'+(i ? '' : ' bwGs')+'"'+(i ? '' : ' data-tip="Active CBOMs of this Compliance Item that contain the ingredient"')+'>'+c+'</th>'; }).join('') : '') + cols.map(function(col){
     var c = col.ctx;
     if(col.kind === 'CBOM'){
       // 같은 플랜트 CBOM 여러 개 — 코드 + Applicability 칩으로 구분 (MFG BOM 머리와 같은 2줄 모양)
@@ -313,9 +349,10 @@ function bwRenderMx(){
   var body = BW_ING.filter(function(ing){ return editing || cols.some(function(col){ return bwCell(ing, col).val != null; }); }).map(function(ing){
     return '<tr data-cid="'+ing.cid+'"><td class="al nowrap">'+(ing.comp === '—' ? '<span class="grey-text">—</span>' : '<a href="javascript:;" class="link jsBwIng" data-tip="Open ingredient composition" data-tip-pos="bottom">'+ing.comp+'</a>')+'</td>'
          + '<td class="al nowrap">'+bwAddCell(ing, '<span class="matLink" data-tip="Open in Raw Material Hub" data-tip-pos="bottom">'+ing.name+'</span>'+bwAddTag(ing, cols))+'</td>'
+         + (BW_DET_ON ? bwDetCells(ing.cid) : '')
          + cols.map(function(col, i){
              var cell = bwCell(ing, col);
-             if(bwCounts(cell, col.kind)) sums[i] += cell.val;
+             if(bwCounts(cell)) sums[i] += cell.val;
              if(col.kind === 'MFG') return '<td class="ar nowrap'+gc(col)+'">'+bwFmt(cell.val)+'</td>';
              if(col.kind === 'CBOM') return '<td class="ar nowrap'+gc(col)+'">'+bwFmt(cell.val)+(cell.val != null ? '<div class="font13 grey-text">'+cell.type+'</div>' : '')+'</td>';
              // Working Draft — 현재 Active 와 다르면 파란 글씨
@@ -330,16 +367,18 @@ function bwRenderMx(){
                   +   '</select></td>';
            }).join('') + '</tr>';
   }).join('');
-  if(BW_PEND && bwAddKey()) body += '<tr class="bwPend"><td class="al grey-text">—</td><td class="al"><div class="fLine vCenter">'+cmpQsIn('bwQs', 'Search material').replace('class="aniInput"', 'class="aniInput bwReasonIn"')+'<span class="ml5">'+cmpQsDel('jsBwPendDel')+'</span></div></td>'
+  if(BW_PEND && bwAddKey()) body += '<tr class="bwPend"><td class="al grey-text">—</td><td class="al"><div class="fLine vCenter">'+cmpQsIn('bwQs', 'Search material').replace('class="aniInput"', 'class="aniInput bwReasonIn"')+'<span class="ml5">'+cmpQsDel('jsBwPendDel')+'</span></div></td>' + bwDetBlank()
          + cols.map(function(col){ return '<td class="'+(col.gs ? 'bwGs' : '')+(col.ctx.key === bwAddKey() && col.kind === 'DRAFT' ? ' bwEditCell' : '')+'"></td>'; }).join('') + '</tr>';
-  body += '<tr class="fontB bwTot"><td class="al fontB" colspan="2">TOTAL</td>' + sums.map(function(s, i){
+  body += '<tr class="fontB bwTot"><td class="al fontB" colspan="2">TOTAL</td>' + bwDetBlank() + sums.map(function(s, i){
+    s = +s.toFixed(4);
     var comp = cols[i].kind !== 'MFG';
     // Tolling 새 조성(참조 renderBOMW · CC_ACTIVE.mode TOLLING): 부분 CBOM — 100% 미만도 유효(모르는 몫 = 수탁사 조달), 100% 로 맞추지 않음
-    var partial = cols[i].kind === 'DRAFT' && bwTolling() && s < 100 - 0.01 && s > 0;
-    var bad = cols[i].kind === 'DRAFT' && Math.abs(s - 100) > 0.01 && !partial;
+    var partial = cols[i].kind === 'DRAFT' && bwTolling() && s > 0 && s < 100;
+    var bad = comp && !cmpTotOk(s, cols[i].kind === 'DRAFT' && bwTolling());   // Active 열도 100 이 아니면 빨강 (읽기 전용이어도 사실대로)
     var editTot = cols[i].kind === 'DRAFT' && !bwLocked(BW_DRAFT[cols[i].ctx.key]);
-    var tip = partial ? 'Valid Partial Tolling CBOM · '+(100 - s).toFixed(2)+'% toller-procured (not normalized to 100%)'
-            : (comp ? 'Composition Total (contributor types only — Process Aid / Clean-up / Filter Aid excluded)' : 'Display Total (all Manufacturing BOM rows)');
+    var tip = bad ? cmpTotMsg(s)
+            : partial ? 'Valid Partial Tolling CBOM · '+(100 - s).toFixed(2)+'% toller-procured (not normalized to 100%)'
+            : (comp ? 'CBOM total of every ingredient row, Process Aid included' : 'Display Total (all Manufacturing BOM rows)');
     return '<td class="ar fontB nowrap'+gc(cols[i])+(editTot ? ' bwEditCell' : '')+(bad ? ' red-text' : '')+(partial ? ' green-text' : '')+'" data-tip="'+tip+'">'+s.toFixed(4)+'</td>';
   }).join('') + '</tr>';
   $t.find('tbody').html(body);
@@ -366,7 +405,8 @@ function bwStick(){
 // ── 통합 결재(Approval 카드)에 내놓는 변경 — 열린 초안마다 한 줄 ──
 function bwChanged(k){
   var d = BW_DRAFT[k], n = 0;
-  BW_ING.forEach(function(ing){ var a = ing.cb[k] || {val:null}, l = d.lines[ing.cid] || {val:null}; if(l.val !== a.val || (l.val != null && l.type !== a.type)) n++; });
+  // 추가한 줄(ADD)은 값을 아직 안 넣었어도 변경 — 결재에 들어가 값 · 유형 · 사유 검사를 받게
+  BW_ING.forEach(function(ing){ var a = ing.cb[k] || {val:null}, l = d.lines[ing.cid] || {val:null}; if((l.action === 'ADD' && l.val == null) || l.val !== a.val || (l.val != null && l.type !== a.type)) n++; });
   return n;
 }
 // Approve & Activate — 초안 값이 이 플랜트의 Applicable Active CBOM 이 되고 버전이 올라감
@@ -394,26 +434,28 @@ function bwApItems(){
 // ── 검사 (참조 bomwDraftValidate) — Submit · Recall · Return · Approve 는 통합 결재(apAct) ──
 function bwDirty(k){ var d = BW_DRAFT[k]; if(d.status !== 'RETURNED') d.status = 'DRAFT'; apDirty(); }
 function bwCheck(k){
-  var d = BW_DRAFT[k], tot = 0, any = false, issues = [];
+  var d = BW_DRAFT[k], any = false, issues = [], rows = [];
   Object.keys(d.lines).forEach(function(cid){
     var r = d.lines[cid];
     if(r.action === 'ADD' && !r.reason) issues.push('Add reason required ('+cid+')');
     if(r.action === 'ADD' && r.val == null) issues.push('Wt % required ('+cid+')');
     if(r.val == null) return;
     any = true;
+    rows.push(r);
+    if(r.val < 0 || r.val > 100) issues.push('Wt % must be between 0 and 100 ('+cid+')');
     if(!r.type) issues.push('Ingredient Type missing ('+cid+')');
-    else if(BW_CONTRIB.indexOf(r.type) > -1) tot += r.val;
     if((r.type === 'Alt Ingredient' || r.type === 'Recycle') && r.val > 0 && r.action !== 'EXCLUDE') issues.push(r.type+' must be 0 ('+cid+')');
   });
+  var tot = cmpTot(rows).all;
   if(!any) issues.push('Draft has no ingredients');
   // Change Validation (수정 요청 ⑥) — Revision 이 Active 와 실제로 다른 게 없으면 새 버전을 만들지 않음
   else if(!bwCtx(k).noActive && !bwChanged(k)) issues.push('No effective change vs '+bwCtx(k).cbom+' '+bwCtx(k).ver+' — no new version needed');
   // Tolling 새 조성 = 부분 CBOM: 아는 합계 0% 초과 · 100% 이하 (참조 bomwDraftCheck 문구 그대로)
   else if(bwTolling()){
-    if(tot <= 0.01) issues.push('Partial Tolling CBOM known total = 0% (must be > 0%)');
-    else if(tot > 100.01) issues.push('Partial Tolling CBOM known total = '+tot.toFixed(4)+'% (must be ≤ 100%)');
+    if(tot <= 0) issues.push('Partial Tolling CBOM known total = 0% (must be > 0%)');
+    else if(tot > 100) issues.push('Partial Tolling CBOM known total = '+tot.toFixed(4)+'% (must be ≤ 100%)');
   }
-  else if(Math.abs(tot - 100) > 0.01) issues.push('Contributor Total = '+tot.toFixed(4)+'% (must = 100%)');
+  else if(!cmpTotOk(tot)) issues.push(cmpTotMsg(tot));
   return issues;
 }
 // 새 조성 Tolling 시나리오인지 (js/composition_pop_new.js 의 CMP_ACTIVE)
@@ -536,8 +578,9 @@ function bwAsk(title, label, okLbl, done, warn){
 //   Creation Basis = Manual 인 초안에서만 (참조의 옛 Edit 화면 출신 — v12 기준 표에는 없음, hoo 2026-11-30)
 var BW_PEND = false;
 function bwEditable(){ return BW_CTX.map(function(c){ return c.key; }).filter(function(k){ return BW_DRAFT[k] && !bwLocked(BW_DRAFT[k]); }); }
-function bwAddKey(){ return bwEditable().find(function(k){ return BW_DRAFT[k].basis === 'MANUAL'; }) || null; }   // 고칠 수 있는 초안 = 요청 대상 하나
-function bwRenderAddBtn(){ var k = bwAddKey(); if(!k) BW_PEND = false; $('#bwAddRow').toggle(!!k); }
+// 원료를 추가할 초안 = 요청 대상 CBOM 의 편집 가능한 Working Draft (새 조성 · 개정 모두, 설계자 최종 요청 04). Active 열은 읽기 전용 그대로
+function bwAddKey(){ var r = cmpReq(); return r && BW_DRAFT[r] && !bwLocked(BW_DRAFT[r]) ? r : null; }
+function bwRenderAddBtn(){ var k = bwAddKey(); if(!k) BW_PEND = false; $('#bwAddBtn').toggle(!!k); }   // 줄(Details · Export)은 늘 보이고 Add 버튼만
 function bwAddOpen(){ if(!bwAddKey()) return; BW_PEND = true; bwRenderMx(); cmpQsGo('#bwQs'); }
 function bwMatQs(q){
   var d = BW_DRAFT[bwAddKey()];
@@ -607,6 +650,7 @@ $(function(){
   $(window).on('resize', bwStick);
   // 스크롤해서 뒤 열이 고정 열 밑으로 들어가면 고정 열 오른쪽에 옅은 그림자
   $('#bwMx').parent().on('scroll', function(){ $(this).toggleClass('bwScrolled', this.scrollLeft > 0); });
+  $('#bwDetChk').on('change', function(){ BW_DET_ON = this.checked; cmpAnimTable('#bwMx', bwRenderMx); });   // 표만 다시 그림
   $('#bwSelBody').on('change', '.jsBwVar', function(){ BW_SEL.vars[$(this).data('id')] = this.checked; cmpAnimTable('#bwMx', bwRenderMx); });
   $('#bwSelBody').on('change', '.jsBwCbom', function(){ BW_SEL.cb[$(this).data('ctx')] = this.checked; cmpAnimTable('#bwMx', bwRenderMx); });
   // + New CBOM 마법사
@@ -616,8 +660,8 @@ $(function(){
   $('#bnFoot').on('click', '.jsBnCreate:not(.disabled)', bnCreate);
   $('#bwAddBtn').on('click', bwAddOpen);
   $('#bwMx').on('click', '.jsBwPendDel', function(){ BW_PEND = false; bwRenderMx(); });
-  $('#bwMx').on('change', '.jsBwReason', function(){ var l = bwAddLine($(this).closest('tr').data('cid')); if(l){ l.reason = $.trim($(this).val()); bwDirty(bwAddKey()); bwRender(); } });
-  $('#bwMx').on('click', '.jsBwAddDel', function(){ var k = bwAddKey(); if(k){ delete BW_DRAFT[k].lines[$(this).closest('tr').data('cid')]; bwDirty(k); bwRender(); } });
+  $('#bwMx').on('change', '.jsBwReason', function(){ var l = bwAddLine(String($(this).closest('tr').data('cid'))); if(l){ l.reason = $.trim($(this).val()); bwDirty(bwAddKey()); bwRender(); } });
+  $('#bwMx').on('click', '.jsBwAddDel', function(){ var k = bwAddKey(); if(k){ delete BW_DRAFT[k].lines[String($(this).closest('tr').data('cid'))]; bwDirty(k); bwRender(); } });
   // 요청 대상 CBOM 고르기 · 풀기
   $('#bwSelBody').on('click', '.jsBwReq', function(){ bwStart($(this).data('ctx')); });
   // 변경이 있으면 한 번 더 눌러야 버림 (버튼이 'Discard All Changes' 로 바뀌고 3초 뒤 돌아옴)
@@ -635,15 +679,16 @@ $(function(){
   });
   // Working Draft 셀 편집 — 값은 입력 끝날 때(change) 반영, 빈 값 = 이 초안에서 뺌
   $('#bwMx').on('change', '.jsBwVal', function(){
-    var k = $(this).closest('td').data('ctx'), cid = $(this).closest('tr').data('cid'), d = BW_DRAFT[k];
+    var k = $(this).closest('td').data('ctx'), cid = String($(this).closest('tr').data('cid')), d = BW_DRAFT[k];
     var raw = $(this).val().replace(/[^0-9.\-]/g, ''), v = raw === '' ? null : parseFloat(raw);
     if(raw !== '' && isNaN(v)){ $(this).val(bwNum((d.lines[cid] || {}).val)); return; }
+    if(v != null && (v < 0 || v > 100)){ tlToast({html:'Wt % must be between 0 and 100', type:'warn'}); $(this).val(bwNum((d.lines[cid] || {}).val)); return; }
     if(v == null){ if(bwAddLine(cid)) d.lines[cid].val = null; else delete d.lines[cid]; }   // 추가한 줄은 남김 — 빼는 건 x 로
     else { if(!d.lines[cid]) d.lines[cid] = {val:v, type:bwIng(cid).type}; d.lines[cid].val = v; }
     bwDirty(k); bwRender();
   });
   $('#bwMx').on('change', '.jsBwType', function(){
-    var k = $(this).closest('td').data('ctx'), cid = $(this).closest('tr').data('cid'), d = BW_DRAFT[k];
+    var k = $(this).closest('td').data('ctx'), cid = String($(this).closest('tr').data('cid')), d = BW_DRAFT[k];
     if(!d.lines[cid]) d.lines[cid] = {val:null, type:''};
     d.lines[cid].type = $(this).val();
     bwDirty(k); bwRender();

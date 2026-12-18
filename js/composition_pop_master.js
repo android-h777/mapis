@@ -39,7 +39,7 @@ function msCanSave(){ return msOpen() && !msApLocked(); }
 function msDirtyOpen(){ return MS.ap.status !== 'NONE' && MS.ap.dirty && !msApLocked(); }
 function msSave(){ if(MS.ap.status !== 'NONE' && !msApLocked()){ MS.ap.dirty = false; MS.ap.savedAt = bwNow(); } }
 function msTouch(){ MS.ap.dirty = true; bwRender(); }
-function msN(v){ return v == null || v === '' ? '' : itNum(v); }
+function msN(v){ return v == null || v === '' ? '' : String(itR(v)); }   // 비교는 저장 정밀도로 (표시 반올림으로 작은 변경을 놓치지 않게)
 function msPl(n, w){ return n + ' ' + w + (n === 1 ? '' : 's'); }
 function msName(s){ return (IT.meta[s] || {}).name || s; }
 function msShortId(k){ return itId(k).replace('ITEM-', ''); }
@@ -48,7 +48,7 @@ function msCur(){ return (IT.m.cur && IT.m.cur.rows) || {}; }
 function msCurDer(){ var c = IT.m.cur; return c ? {keys:c.keys || [], rows:c.der || c.rows, norm:c.norm || null} : {keys:[], rows:{}, norm:null}; }
 function msRec(){ return itMasterUpd(); }                                         // 지금 승인된 Plant Item 으로 다시 계산
 function msRecChanged(){ return !!IT.m.ver && itMasterSig(msCurDer()) !== itMasterSig(msRec()); }   // 도출이 달라졌나(= Plant 쪽 변경)
-function msCopy(rows, basis){ var o = {}; Object.keys(rows).forEach(function(s){ var r = rows[s]; o[s] = {lower:r.lower == null ? null : r.lower, upper:r.upper, conc:r.conc, from:r.from, basis:basis || r.basis || 'WORST_CASE', ref:basis ? '' : (r.ref || '')}; }); return o; }
+function msCopy(rows, basis){ var o = {}; Object.keys(rows).forEach(function(s){ var r = rows[s]; o[s] = {lower:r.lower == null ? null : r.lower, upper:r.upper, conc:r.conc, from:r.from, basis:basis || r.basis || 'WORST_CASE', ref:basis ? '' : (r.ref || '')}; if(!basis && r.refVer) o[s].refVer = $.extend({}, r.refVer); }); return o; }
 function msVerSet(keys){ var o = {}; keys.forEach(function(k){ o[k] = IT.ver[k] || 0; }); return o; }
 function msVerTxt(o){ return Object.keys(o || {}).map(function(k){ return msShortId(k)+' v'+o[k]; }).join(' · ') || '—'; }
 
@@ -57,7 +57,7 @@ function msDiff(){
   if(!MS.upd) return 0;
   var a = msCur(), b = MS.upd, all = {}, n = 0;
   Object.keys(a).concat(Object.keys(b)).forEach(function(s){ all[s] = 1; });
-  Object.keys(all).forEach(function(s){ if(!a[s] || !b[s] || msN(a[s].lower) !== msN(b[s].lower) || msN(a[s].upper) !== msN(b[s].upper) || msN(a[s].conc) !== msN(b[s].conc) || (a[s].basis || 'WORST_CASE') !== b[s].basis || (a[s].ref || '') !== (b[s].ref || '')) n++; });
+  Object.keys(all).forEach(function(s){ if(!a[s] || !b[s] || msN(a[s].lower) !== msN(b[s].lower) || msN(a[s].upper) !== msN(b[s].upper) || msN(a[s].conc) !== msN(b[s].conc) || (a[s].basis || 'WORST_CASE') !== b[s].basis || (a[s].ref || '') !== (b[s].ref || '') || ((a[s].refVer || {}).item || 0) !== ((b[s].refVer || {}).item || 0)) n++; });
   return n;
 }
 function msSum(rows, f){ return Object.keys(rows).reduce(function(t, s){ var v = rows[s][f]; return t + (v == null || v === '' ? 0 : +v); }, 0); }
@@ -65,13 +65,14 @@ function msCheck(){
   var is = [], d = MS.upd || {};
   Object.keys(d).forEach(function(s){
     var r = d[s];
-    if(r.upper == null || r.upper === '' || r.conc == null || r.conc === '') is.push('Final Upper and Final Conc required ('+msName(s)+')');
+    if(r.upper == null || r.upper === '' || r.conc == null || r.conc === '') is.push(r.basis === 'WORST_CASE' && (r.conc == null || r.conc === '') ? 'Worst-case Final Conc is not available, the derivation could not be normalized. Choose Tech Override or Plant ('+msName(s)+')'
+      : r.basis === 'PLANT' && !r.ref ? 'Pick the plant for Basis Plant ('+msName(s)+')' : 'Final Upper and Final Conc required ('+msName(s)+')');
     if(r.lower != null && r.lower !== '' && r.upper != null && r.upper !== '' && +r.lower > +r.upper) is.push('Final Lower must not exceed Final Upper ('+msName(s)+')');
     else if(r.conc != null && r.conc !== '' && ((r.upper != null && r.upper !== '' && +r.conc > +r.upper) || (r.lower != null && r.lower !== '' && +r.conc < +r.lower))) is.push('Final Conc must be within Final Lower and Final Upper ('+msName(s)+')');
     if(r.basis !== 'WORST_CASE' && !$.trim(r.ref || '')) is.push('Basis Reference required ('+msName(s)+')');
   });
   var t = msSum(d, 'conc');
-  if(Object.keys(d).length && Math.abs(t - 100) > 0.005) is.push('Final Conc total must be 100.00 — now '+t.toFixed(2)+' (use Normalize)');
+  if(Object.keys(d).length && Math.abs(t - 100) > 0.005) is.push(msOffMsg(t));
   if(nzStale(MS.nzRule, MS.nzSig, nzSig(d))) is.push(nzStaleIssue(MS.nzRule, MS.nzSig, nzSig(d)));
   return is;
 }
@@ -95,21 +96,29 @@ function msUseWorst(){
 }
 // ── Normalize — Standard Normalization (검증 → 결과 → Apply to Governed Final). Final Upper · Lower · Basis 는 그대로, Final Conc 만 바뀜 ──
 //   (한 성분을 Plant 로 바꾸고 맞추면 나머지 Conc 도 조금씩 바뀌는데, 그걸 Tech Override 로 보면 성분마다 사유를 써야 해서 Basis 는 안 건드림)
+//   Plant · Tech Override 행은 고정 (사용자가 정한 값, hoo 2026-12-18) — Upper = Lower = 그 Final Conc 로 넘기면 엔진이 고정 행(U = M)으로 다룸.
+//   나머지 Worst-case 행들로 100 - 고정 합계를 채움. 고정 합계가 이미 100 을 넘거나 Rule 한도로 못 채우면 엔진이 막고 아무 값도 안 바뀜
+// 그 보기의 Normalization Rule — Current = 승인 기록, Update = 이번 요청에 적용한 것(없으면 이어받는 기록)
+function msRuleOf(view){ var last = (MS.ver[MS.ver.length - 1] || {}).rule || ''; return (view === 'cur' ? last : (MS.nzRule || last)) || 'Not normalized'; }
+function msPinned(r){ return r.basis !== 'WORST_CASE'; }
 function msNormOpen(){
   if(!MS.upd) return;
-  nzOpen({target:'Master Item Composition · Governed Final '+msVer(), applyLbl:'Apply to Governed Final',
-    rows:Object.keys(MS.upd).map(function(s){ var r = MS.upd[s]; return {id:s, u:r.upper, l:r.lower}; }),
+  // 고정 행에 값이 없으면 시작 안 함 — Normalize 가 사용자 몫의 값을 채우지 않게
+  var empty = Object.keys(MS.upd).filter(function(s){ var r = MS.upd[s]; return msPinned(r) && (r.conc == null || r.conc === ''); });
+  if(empty.length){ tlToast({html:'Enter Final Conc for the Tech Override rows and pick the plant for the Plant rows before Normalize ('+empty.map(msName).join(', ')+')', type:'warn'}); return; }
+  var pins = Object.keys(MS.upd).filter(function(s){ return msPinned(MS.upd[s]); }).length;
+  nzOpen({target:'Master Item Composition, Governed Final '+msVer()+(pins ? ' ('+pins+' Plant / Tech Override row'+(pins > 1 ? 's' : '')+' held)' : ''), applyLbl:'Apply to Governed Final',
+    rows:Object.keys(MS.upd).map(function(s){ var r = MS.upd[s]; return msPinned(r) ? {id:s, u:r.conc, l:r.conc, pin:true} : {id:s, u:r.upper, l:r.lower}; }),
+    // 고정 행이 있을 때 막힌 사유를 그 뜻대로 (엔진 문구는 Upper 합계 기준이라 헷갈림)
+    msgOf:function(res){ return !pins ? '' : res.code === 'UNDER_100' ? 'Worst-case Upper total plus the held Plant / Tech Override values is below 100%. Raise a Final Upper or lower a held value'
+      : res.code === 'MIN_GT_100' ? 'The held Plant / Tech Override values plus the protected minimums of the other rows exceed 100%. Lower a held value' : ''; },
     now:function(s){ return (MS.upd[s] || {}).conc; },
-    apply:function(res){ res.rows.forEach(function(x){ var d = MS.upd[x.id]; if(d) d.conc = itR(x.n); }); MS.nzRule = res.rule; MS.nzSig = nzSig(MS.upd); msTouch(); }});
+    apply:function(res){ res.rows.forEach(function(x){ var d = MS.upd[x.id]; if(d && !msPinned(d)) d.conc = itR(x.n); }); MS.nzRule = res.rule; MS.nzSig = nzSig(MS.upd); msTouch(); }});
 }
-// 값을 직접 고치면 Basis 자동 — 도출값과 같으면 Worst-case, 고른 Plant 값과 같으면 Plant 그대로, 다르면 Tech Override (참조 itemEditFinal)
-function msSame(r, x){ return !!x && msN(r.lower) === msN(x.lower) && msN(r.upper) === msN(x.upper) && msN(r.conc) === msN(x.conc); }
-function msBasisAuto(s){
-  var r = MS.upd[s];
-  if(r.basis === 'PLANT' && msSame(r, msPlantVal(r.ref, s))) return;
-  if(msSame(r, msRec().rows[s])){ r.basis = 'WORST_CASE'; r.ref = ''; }
-  else if(r.basis !== 'TECHNOLOGY_OVERRIDE'){ r.basis = 'TECHNOLOGY_OVERRIDE'; r.ref = ''; }
-}
+// 합계가 100 이 아닐 때 안내 — Bar · 검사 같은 문구
+function msOffMsg(t){ return 'Final Conc total '+t.toFixed(2)+'%. Normalize to rebalance the Worst-case rows to 100%'; }
+function msOff(){ var d = MS.upd || {}; return Object.keys(d).length && Math.abs(msSum(d, 'conc') - 100) > 0.005 ? msSum(d, 'conc') : null; }
+// Basis 는 사용자가 고를 때만 바뀜 — 값을 고쳐도 자동 전환 없음 (설계자 최종 요청 10). Final Conc 는 Tech Override 일 때만 고침
 // Basis = Plant — 승인된 Plant Item 중 이 성분이 있는 것만, 플랜트 이름 · 코드 · Item 으로 찾음. 고르면 Final Lower · Upper · Conc 가 그 값
 function msPlantVal(k, s){ var v = k && (IT.cur[k] || {})[s]; return v && +v.conc > 0 ? {lower:v.lower == null || v.lower === '' ? null : +v.lower, upper:v.upper == null || v.upper === '' ? +v.conc : +v.upper, conc:+v.conc} : null; }
 function msPlantQs(s){
@@ -121,7 +130,10 @@ function msPlantQs(s){
     return l.length ? l : [{label:'', html:'No matching Plant'}];
   };
 }
-function msPlantPick(s, k){ var r = MS.upd[s]; $.extend(r, msPlantVal(k, s)); r.from = k; r.ref = k; msTouch(); }
+function msPlantPick(s, k){ var r = MS.upd[s]; $.extend(r, msPlantVal(k, s)); r.from = k; r.ref = k; r.refVer = {cb:bwCtx(k) ? bwCtx(k).ver : '', item:IT.ver[k] || 0}; msTouch(); }
+// Plant 참조 = 공장 + CBOM / Item 버전 (고른 때의 버전, 설계자 최종 요청 10)
+function msPlantRefTxt(r){ var v = r.refVer || {}; return msShortId(r.ref)+(v.item ? ', Item v'+v.item : ''); }
+function msPlantRefTip(r){ var c = itC(r.ref), v = r.refVer || {}; return itEsc(c.plant+' '+bwPlant(c.plant).name+', '+itId(r.ref)+(v.cb ? ', CBOM '+v.cb : '')+(v.item ? ', Item v'+v.item : '')); }
 
 // ── 결재에 담기는 변경 — Master → Properties → 함께 검토한 Plant 변경 ──
 function msApItems(){
@@ -137,7 +149,9 @@ function msApItems(){
 }
 function msCommit(){
   var d = MS.upd, rc = msRec(), nr = msNextN();
-  MS.ver.push({ver:nr, at:bwNow().slice(0, 10), from:msVerSet(rc.keys), prev:IT.m.ver, ur:'Master '+apRevLbl(nr)});
+  // 승인된 결과의 Normalization Rule (설계자 최종 요청 13) — 이 요청에서 Normalize · Use Worst-case 로 적용한 Rule, 안 했으면 이전 버전 값을 그대로 이어받은 것
+  var prevRule = (MS.ver[MS.ver.length - 1] || {}).rule || '';
+  MS.ver.push({ver:nr, at:bwNow().slice(0, 10), from:msVerSet(rc.keys), prev:IT.m.ver, ur:'Master '+apRevLbl(nr), rule:MS.nzRule || prevRule});
   IT.m = {cur:{rows:msCopy(d), der:msCopy(rc.rows, 'WORST_CASE'), keys:rc.keys, per:rc.per, perL:rc.perL, norm:rc.norm, upperTotal:itR(msSum(d, 'upper')), total:itR(msSum(d, 'conc'))}, ver:nr};
 }
 
@@ -235,12 +249,12 @@ function msRenderNtf(){
 // Version History — 승인된 Master 버전 + (수정 중이면) Update
 function msRenderVer(){
   var rows = MS.ver.map(function(h, i){ return $.extend({st:i === MS.ver.length - 1 ? 'CURRENT' : 'SUPERSEDED'}, h); });
-  if(msOpen()) rows.push({ver:msNextN(), st:'UPDATE / DRAFT', at:'Not effective', from:msVerSet(msRec().keys), prev:IT.m.ver, ur:'Master '+apRevLbl(msNextN())+' (open)'});
+  if(msOpen()) rows.push({ver:msNextN(), st:'UPDATE / DRAFT', at:'Not effective', from:msVerSet(msRec().keys), prev:IT.m.ver, ur:'Master '+apRevLbl(msNextN())+' (open)', rule:MS.nzRule || ((MS.ver[MS.ver.length - 1] || {}).rule || '')});
   var cls = {'CURRENT':'bdGreen', 'SUPERSEDED':'bdGray', 'UPDATE / DRAFT':'bdBlue'};
   $('#msVer').html(rows.length ? rows.slice().reverse().map(function(h){
     return '<tr'+(h.st === 'SUPERSEDED' ? ' class="refOld"' : '')+'><td class="al fontM">v'+h.ver+'</td><td class="ac"><span class="roundBox '+cls[h.st]+'">'+h.st+'</span></td><td class="ac nowrap">'+h.at+'</td>'
-         + '<td class="al">'+msVerTxt(h.from)+'</td><td class="ac">'+(h.prev ? 'v'+h.prev : '—')+'</td><td class="al nowrap">'+h.ur+'</td></tr>'; }).join('')
-    : '<tr><td colspan="6" class="ac grey-text">No Master version yet</td></tr>');
+         + '<td class="al">'+msVerTxt(h.from)+'</td><td class="ac">'+(h.prev ? 'v'+h.prev : '—')+'</td><td class="al nowrap">'+(h.rule ? itEsc(h.rule) : h.at && /^\d/.test(h.at) && h.at < CMP_NORM_VERS[0].eff ? '<span class="grey-text" data-tip="Approved before the Normalization Rule Master ('+CMP_NORM_VERS[0].id+' '+CMP_NORM_VERS[0].ver+', effective '+CMP_NORM_VERS[0].eff+')">—</span>' : '<span class="grey-text">Not normalized</span>')+'</td><td class="al nowrap">'+h.ur+'</td></tr>'; }).join('')
+    : '<tr><td colspan="7" class="ac grey-text">No Master version yet</td></tr>');
 }
 function msRenderBar(){
   var lock = msLocked(), opts = [];
@@ -251,12 +265,14 @@ function msRenderBar(){
   if(!lock && MS.view === 'upd'){
     h += itBtn('jsMsWorst', 'sync', 'Use Worst-case', 'Seed every Governed Final from the worst-case derivation — still reviewed and approved');
     h += nzStaleChip(MS.nzRule, MS.nzSig, nzSig(MS.upd));
-    h += itBtn('jsMsNorm', 'percent', 'Normalize', 'Standard Normalization — Final Conc to 100% within each substance\'s protected minimum');
+    var off = msOff();
+    if(off != null) h += '<span class="roundBox bdOrange ml5 nowrap" data-tip="'+msOffMsg(off)+'">Total '+off.toFixed(2)+'%</span>';
+    h += itBtn('jsMsNorm'+(off != null ? ' hViva' : ''), 'percent', 'Normalize', 'Standard Normalization of the Worst-case rows. Plant and Tech Override rows are held at their Final Conc');
   }
   h += itBtn('jsMsRule', 'rule', cmpNormLbl(), 'Normalization Rule Master — the active rule of Normalized Conc and Normalize');
   $('#msBar').html(h);
 }
-function msRefTxt(r){ return !r.ref ? '—' : r.basis === 'PLANT' ? '<span data-tip="'+itEsc(itC(r.ref).plant+' · '+bwPlant(itC(r.ref).plant).name+' · '+itId(r.ref))+'">'+msShortId(r.ref)+'</span>' : itEsc(r.ref); }
+function msRefTxt(r){ return !r.ref ? '—' : r.basis === 'PLANT' ? '<span data-tip="'+msPlantRefTip(r)+'">'+msPlantRefTxt(r)+'</span>' : itEsc(r.ref); }
 // Worst-case Derivation — Plant Item Upper 비교 → System Derivation → Governed Final (옛 모달 표 그대로 + Governed Final 수정)
 //   팝업 폭(1520)에 옆 스크롤 없이 — 머리글 두 줄, Worst-case Lower 는 플랜트 칸처럼 Upper 아래, Basis Reference 는 Basis 아래 (hoo 2026-12-17)
 function msRenderMx(){
@@ -282,16 +298,19 @@ function msRenderMx(){
       + (ks.length ? ks.map(function(k, i){ var u = (per[s] || {})[k], l = (perL[s] || {})[k]; return '<td class="ar nowrap'+(i ? '' : ' itGs')+(d && k === d.from ? ' itMdMax' : '')+'">'+(u == null ? '—' : itNum(u))+(l == null ? '' : '<div class="font13 grey-text">Lower '+itNum(l)+'</div>')+'</td>'; }).join('') : '<td class="itGs"></td>')
       + (d ? '<td class="ar nowrap itGs"><span class="fontM">'+itNum(d.upper)+'</span>'+(d.lower == null ? '' : '<div class="font13 grey-text">Lower '+itNum(d.lower)+'</div>')+'</td><td class="al nowrap">'+msShortId(d.from)+'</td><td class="ar fontM'+(d.conc == null ? ' grey-text' : '')+'">'+itNum(d.conc)+'</td>' : '<td class="ar itGs grey-text">—</td><td></td><td class="ar grey-text">—</td>');
     if(!r) return tr + '<td class="al itGs grey-text'+ec+'" colspan="5">—</td></tr>';
-    var wc = r.basis === 'WORST_CASE', st = wc ? '<span class="roundBox bdGray" data-tip="Default path — Final = worst-case derivation">DEFAULT</span>' : '<span class="roundBox bdOrange" data-tip="Set by the Master owner — '+apEsc(MS_BASIS[r.basis] || r.basis)+'">OVERRIDE</span>';
+    // Status — Worst-case DEFAULT · Plant PLANT · Tech Override OVERRIDE (설계자 최종 요청 10 예시)
+    var wc = r.basis === 'WORST_CASE', st = r.basis === 'PLANT' ? '<span class="roundBox bdBlue" data-tip="Final = the picked plant item value">PLANT</span>' : wc ? '<span class="roundBox bdGray" data-tip="Default path — Final = worst-case derivation">DEFAULT</span>' : '<span class="roundBox bdOrange" data-tip="Set by the Master owner — '+apEsc(MS_BASIS[r.basis] || r.basis)+'">OVERRIDE</span>';
     if(!edit) return tr + '<td class="al nowrap itGs'+ec+'">'+(MS_BASIS[r.basis] || r.basis)+'<div class="font13 grey-text">'+(wc ? (r.from ? msShortId(r.from) : '—') : msRefTxt(r))+'</div></td>'
       + '<td class="ar'+ec+bl(s, 'lower')+'">'+itNum(r.lower)+'</td><td class="ar'+ec+bl(s, 'upper')+'">'+itNum(r.upper)+'</td><td class="ar'+ec+bl(s, 'conc')+'">'+itNum(r.conc)+'</td><td class="ac'+ec+'">'+st+'</td></tr>';
     var sel = '<select class="browser-default ht25 jsMsBasis" data-k="'+itEsc(s)+'">'+Object.keys(MS_BASIS).map(function(b){ return '<option value="'+b+'"'+(b === r.basis ? ' selected' : '')+'>'+MS_BASIS[b]+'</option>'; }).join('')+'</select>';
     var ref = wc ? '<div class="font13 grey-text">'+(d ? msShortId(d.from) : '—')+'</div>'
-            : '<div class="aniInput"><input type="text" class="browser-default '+(r.basis === 'PLANT' ? 'jsMsPlant' : 'jsMsRef')+($.trim(r.ref || '') ? '' : ' inNeed')+'" data-k="'+itEsc(s)+'" value="'+(r.basis === 'PLANT' ? (r.ref ? msShortId(r.ref) : '') : itEsc(r.ref || ''))+'" placeholder="'+(r.basis === 'PLANT' ? 'Search plant" autocomplete="off' : 'Reason')+'"><span class="focus-border"></span></div>';
+            : '<div class="aniInput"><input type="text" class="browser-default '+(r.basis === 'PLANT' ? 'jsMsPlant' : 'jsMsRef')+($.trim(r.ref || '') ? '' : ' inNeed')+'" data-k="'+itEsc(s)+'" value="'+(r.basis === 'PLANT' ? (r.ref ? msShortId(r.ref) : '') : itEsc(r.ref || ''))+'" placeholder="'+(r.basis === 'PLANT' ? 'Search plant" autocomplete="off' : 'Reason')+'"><span class="focus-border"></span></div>'
+            + (r.basis === 'PLANT' && r.ref && r.refVer && r.refVer.item ? '<div class="font13 grey-text mt5" data-tip="'+msPlantRefTip(r)+'">Item v'+r.refVer.item+'</div>' : '');
     return tr + '<td class="al itGs'+ec+'">'+sel+ref+'</td>'
       + '<td class="ar'+ec+'">'+inp(s, 'lower', r.lower, bl(s, 'lower'))+'</td>'
       + '<td class="ar'+ec+'">'+inp(s, 'upper', r.upper, bl(s, 'upper')+(r.upper == null || r.upper === '' ? ' inNeed' : ''))+'</td>'
-      + '<td class="ar'+ec+'">'+inp(s, 'conc', r.conc, bl(s, 'conc')+(r.conc == null || r.conc === '' ? ' inNeed' : ''))+'</td>'
+      + '<td class="ar'+ec+'">'+(r.basis === 'TECHNOLOGY_OVERRIDE' ? inp(s, 'conc', r.conc, bl(s, 'conc')+(r.conc == null || r.conc === '' ? ' inNeed' : ''))
+          : '<div class="fLine vCenter hFlexEnd msLock" data-tip="Locked by Basis '+MS_BASIS[r.basis]+'. Choose Tech Override to enter a value"><i class="material-symbols-outlined tiny grey-text mr5">lock</i><span class="'+bl(s, 'conc')+'">'+(r.conc == null || r.conc === '' ? '—' : itNum(r.conc))+'</span></div>')+'</td>'
       + '<td class="ac nowrap'+ec+'"><div class="fLine vCenter hCenter">'+st+'<a href="javascript:;" class="jsMsDel ml5" data-tip="Remove from Update"><i class="material-symbols-outlined tiny">close</i></a></div></td></tr>';
   }).join('') + '<tr class="fontB"><td class="al fontB" colspan="'+(Math.max(ks.length, 1) + 1)+'">TOTAL</td><td class="ar fontB itGs">'+msSum(der.rows, 'upper').toFixed(2)+'</td><td></td>'
     + '<td class="ar fontB">'+(der.norm && !der.norm.ok ? '<span class="roundBox bdRed" data-tip="'+apEsc(der.norm.msg)+'">'+der.norm.code.replace(/_/g, ' ')+'</span>' : msSum(der.rows, 'conc').toFixed(2))+'</td>'
@@ -404,10 +423,15 @@ $(function(){
   $('#msBar').on('click', '.jsMsRule', function(){ nrOpen(); });
   $('#msView').on('change', '.jsMsView', function(){ MS.view = $(this).val(); cmpAnimTable('#msMx', msRender); });
   $('#msApBar').on('click', '.jsMsAct', function(){ msApAct($(this).data('act')); });
-  $('#msMx').on('change', '.jsMsNum', function(){ var s = String($(this).data('k')), raw = $(this).val().replace(/[^0-9.]/g, ''); MS.upd[s][$(this).data('f')] = raw === '' ? null : itR(parseFloat(raw)); msBasisAuto(s); msTouch(); });
+  // Final Lower · Upper 는 지금처럼 고침. Final Conc 는 Tech Override 일 때만 (입력칸이 없어도 여기서 한 번 더 막음)
+  $('#msMx').on('change', '.jsMsNum', function(){ var s = String($(this).data('k')), f = $(this).data('f'), raw = $(this).val().replace(/[^0-9.]/g, '');
+    if(f === 'conc' && MS.upd[s].basis !== 'TECHNOLOGY_OVERRIDE'){ msTouch(); return; }
+    MS.upd[s][f] = raw === '' ? null : itR(parseFloat(raw)); msTouch(); });
   $('#msMx').on('change', '.jsMsBasis', function(){
-    var s = String($(this).data('k')), r = MS.upd[s], d = msRec().rows[s]; r.basis = $(this).val(); r.ref = '';
-    if(r.basis === 'WORST_CASE' && d){ r.lower = d.lower; r.upper = d.upper; r.conc = d.conc; r.from = d.from; }
+    // Worst-case = 도출값으로 되돌리고 잠금 · Plant = 공장을 고를 때 그 값으로(고르기 전엔 Final Conc 비움) · Tech Override = 지금 값에서 시작해 직접 입력
+    var s = String($(this).data('k')), r = MS.upd[s], d = msRec().rows[s]; r.basis = $(this).val(); r.ref = ''; delete r.refVer;
+    if(r.basis === 'WORST_CASE'){ if(d){ r.lower = d.lower; r.upper = d.upper; r.conc = d.conc; r.from = d.from; } else { r.lower = null; r.upper = null; r.conc = null; r.from = ''; } }   // 도출에 없는 성분은 비워 검사에서 걸리게
+    if(r.basis === 'PLANT') r.conc = null;
     msTouch();
     var $i = $('#msMx').find('.jsMsPlant, .jsMsRef').filter(function(){ return String($(this).data('k')) === s; });
     if(r.basis === 'PLANT') cmpQsGo($i); else $i.focus();   // 고르자마자 플랜트 목록 · 사유 칸으로

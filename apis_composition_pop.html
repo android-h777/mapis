@@ -36,6 +36,8 @@
     <script type="text/javascript" charset="utf-8" src="js/composition_reach.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_reach_data.js"></script>
     <script type="text/javascript" charset="utf-8" src="js/composition_pop_reach.js"></script>
+    <script type="text/javascript" charset="utf-8" src="mapis_lib/js/lib/xlsx.full.min.js"></script>
+    <script type="text/javascript" charset="utf-8" src="js/composition_pop_xlsx.js"></script>
 
     <script>
         // ── Composition 상세 팝업 — 공통 껍데기(메뉴 · 스크롤 · 모달 · 토스트). 카드 로직은 js/composition_pop_*.js ──
@@ -84,7 +86,7 @@
           });
 
           // 모달 (npdi 패턴 — modalBlur 배경)
-          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #nzModal, #nrModal, #bwAskModal, #bwNewModal, #inSrcModal, #prSupModal, #prCopyModal, #rcJudgeModal').modal({
+          $('#inTplModal, #inRxModal, #bwIngModal, #refBomModal, #refMocModal, #refVhModal, #msVhModal, #nzModal, #nrModal, #bwAskModal, #bwNewModal, #inSrcModal, #prSupModal, #prCopyModal, #rcVhModal').modal({
             onOpenStart: function(){ $("header, aside, .contArea").addClass("modalBlur"); },
             onCloseStart: function(){ $("header, aside, .contArea").removeClass("modalBlur"); }
           });
@@ -344,13 +346,13 @@
 		<!-- Plant / Master 탭 — S-NPI 상세(npdiTabMenu) 양식. Master 는 Plant Item 승인 → 알림 → 검토·수정 → 따로 요청·버전 (hoo 2026-12-15) -->
 		<section class="npdiTabMenu">
 			<ul class="tabs" id="cmpTab">
-				<li class="tab"><a href="#cmpTabMaster">Master Composition<span class="cmpTabDot"></span></a></li>
 				<li class="tab"><a href="#cmpTabPlant" class="active">Plant Composition</a></li>
+				<li class="tab"><a href="#cmpTabMaster">Master Composition<span class="cmpTabDot"></span></a></li>
 				<li class="tab"><a href="#cmpTabReach">EU REACH Composition</a></li>
 			</ul>
 			<!-- Plant 탭 — 지금 Update Request 대상 CBOM 을 탭 줄 오른쪽에 고정으로 (카드마다 되풀이하지 않음, hoo 2026-12-15) -->
 			<div class="cmpReqBar" id="cmpReqBar"></div>
-			<!-- EU REACH 탭 — REACH 요청 한 줄 + 판단 표시 스위치 (js/composition_pop_reach.js, 2026-12-18) -->
+			<!-- EU REACH 탭 — REACH 요청 한 줄 (js/composition_pop_reach.js, 2026-12-18) -->
 			<div class="cmpReqBar" id="rcReqBar" style="display:none;"></div>
 		</section>
 	</header>
@@ -453,7 +455,7 @@
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Display Selection <i class="material-icons helpTooltip" data-tip="Choose which BOMs / plants are shown — it only changes visibility and never creates, revises or activates. An open Working Draft CBOM is always shown. Each column is a Plant + Material context. Primary Source = the plant’s Standard Manufacturing BOM. A plant can hold several Active CBOMs with different Applicability.">help</i></div>
-						<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall hBlue" id="bwNewBtn" data-tip="New CBOM identity — new ID + v1 Draft"><i class="material-symbols-outlined left">add</i><span class="label">New CBOM</span></a></div>
+						<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall hBlue" id="bwNewBtn" data-tip="New CBOM identity — new ID + v1 Draft"><i class="material-symbols-outlined left">add</i><span class="label">New CBOM</span></a><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="bwSel" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
@@ -466,6 +468,7 @@
 					<!-- CBOM Coverage (수정 요청 2장) — 제조 맥락마다 실제 적용 Active CBOM · 읽기 전용 Resolver 결과 (접기 · 펼치기 버튼은 뺌 — hoo 2026-12-14) -->
 					<div class="cardSubTitArea mt30">
 						<div class="cardSubTit">CBOM Coverage <i class="material-icons helpTooltip" data-tip="Which Active CBOM actually applies to each manufacturing context (Plant + MFG BOM Variant) — read-only resolver result. Priority: BOM Variant Override → Material Override → Plant Default.">help</i></div>
+						<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="bwCov" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 					</div>
 					<div id="bwCovWrap"><div class="fixedTable hBorderTable vMiddle mg10">
 						<table>
@@ -475,9 +478,12 @@
 						</table>
 					</div></div>
 
-				<div class="mt20 mr10" id="bwAddRow"><div class="fLine flexEnd">
-					<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="bwAddBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Ingredient</span></a>
-				</div></div>
+				<div class="mt20 ml10 mr10 fLine vCenter" id="bwMxBar">
+					<label class="bwDetChk"><input type="checkbox" class="filled-in" id="bwDetChk"><span>Ingredient Details</span></label>
+					<div class="fLine vCenter bwMxBtns">
+						<a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="bwAddBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Ingredient</span></a><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="bwMx" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a>
+					</div>
+				</div>
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
 					<table id="bwMx"><thead></thead><tbody></tbody></table>
 				</div>
@@ -512,7 +518,7 @@
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Input Composition <i class="material-icons helpTooltip" data-tip="Starting-material substances — pre-filled from the Composition BOM and each source material composition. Current = last approved · Simulation = what-if recalculation (not submitted) · Update = governed draft (submitted for approval). Behavior is initialized from the CBOM Ingredient Type: Blend → Remains 100%, Process Aid / Clean-up / Filter Aid → Excluded 0% (locked), Alt Ingredient / Recycle → not included. Reagent and Separates need Technology confirmation (the reaction role is only a suggestion).">help</i><span id="inHd"></span></div>
 					<!-- 버튼은 제목 줄 오른쪽 한 줄에 (hoo 2026-12-14 — 상태 체크가 없어져 줄을 따로 둘 필요 없음) -->
-					<div class="fLine vCenter mr10" id="inActBar"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="inExBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance Exception</span></a></div>
+					<div class="fLine vCenter mr10" id="inActBar"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="inExBtn"><i class="material-symbols-outlined left">add</i><span class="label">Add Substance Exception</span></a><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="inMx" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
 					<table id="inMx"><thead></thead><tbody></tbody></table>
@@ -523,6 +529,7 @@
 				<!-- ② Reagents (참조 v265) — 작업 맥락 Input 중 Behavior = Reacts, 읽기 전용 -->
 				<div class="cardSubTitArea mt20">
 					<div class="cardSubTit">Reagents <i class="material-icons helpTooltip" data-tip="Auto-derived from Input Composition (Behavior = Reacts) · read-only. Residual % = Input % × Residual / 100 (retained in the final product).">help</i></div>
+					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="inRg" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
@@ -554,7 +561,7 @@
 				<!-- ④ Reaction Products (참조 v265 RXNP) — Technology 작성 · Applied Reaction 은 제안만. Current / Update, 제안과 다르게 바꾸면 사유 필수(OVR) -->
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Reaction Products <i class="material-icons helpTooltip" data-tip="Technology-authored (stoichiometry &amp; mass balance). The Applied Reaction proposes values from the reacted mass × yield; Technology reviews and amends the Update. Conc is a batch-basis concentration (not the yield). Retained = Conc × Residual, the rest goes to Removed Components.">help</i></div>
-					<div class="fLine vCenter mr10" id="inRpBar"></div>
+					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="inRpBar"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="inRp" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
@@ -568,6 +575,7 @@
 				<!-- ⑤ Removed Components (참조 v265) — Behavior Removed / Excluded (+ 반응 생성물 잔류 손실은 Reaction Products 단계에서), 읽기 전용 -->
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Removed Components <i class="material-icons helpTooltip" data-tip="Auto-derived · read-only. Removed = Input % × (1 − Residual / 100). Excluded (process aid / clean-up / filter aid) is fully removed. Reaction Products with Residual below 100% add their lost portion.">help</i></div>
+					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="inRm" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
@@ -601,7 +609,7 @@
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Item Composition <i class="material-icons helpTooltip" data-tip="Final technical product composition of one context. Current = committed snapshot. Simulated = calculated live from this context’s Input &amp; Reaction Products (Remains + residual reactants + retained Reaction Products, Removed / Excluded taken out), identical substances combined and normalized to the retained final mass. Update = governed draft — it exists only after Start Update (from Current, Simulated, another context or Manual). Lower is set by the Technology owner in Current / Update (optional, 0 ≤ Lower ≤ Upper). Normalize = Standard Normalization of the Update Upper / Lower — Update Conc to 100% within each substance’s protected minimum; separate from the retained-mass Simulated. The Master is reviewed in the Master tab. CT / TS are shared by all plant items and the Master.">help</i><span id="itHd"></span></div>
 					<!-- 버튼은 제목 줄 오른쪽 한 줄에 · Master 체크는 Contexts 제목 옆으로 (hoo 2026-12-14) -->
-					<div class="fLine vCenter mr10" id="itBar"><div class="fLine vCenter" id="itTool"></div></div>
+					<div class="fLine vCenter mr10" id="itBar"><div class="fLine vCenter" id="itTool"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="itMx" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
 					<table id="itMx"><thead></thead><tbody></tbody></table>
@@ -661,15 +669,15 @@
 				</div>
 				<div class="fixedTable hBorderTable vMiddle mg10">
 					<table>
-						<colgroup><col style="width:9%;"><col style="width:16%;"><col style="width:13%;"><col style="width:auto;"><col style="width:11%;"><col style="width:14%;"></colgroup>
-						<thead><tr><th class="al">Version</th><th class="ac">Status</th><th class="ac">Effective Date</th><th class="al">Derived From Plant Item Versions</th><th class="ac">Previous</th><th class="al">Update Request</th></tr></thead>
+						<colgroup><col style="width:8%;"><col style="width:14%;"><col style="width:12%;"><col style="width:auto;"><col style="width:9%;"><col style="width:13%;"><col style="width:13%;"></colgroup>
+						<thead><tr><th class="al">Version</th><th class="ac">Status</th><th class="ac">Effective Date</th><th class="al">Derived From Plant Item Versions</th><th class="ac">Previous</th><th class="al" data-tip="Normalization Rule used for the Final Conc of this version">Normalization Rule</th><th class="al">Update Request</th></tr></thead>
 						<tbody id="msVer"></tbody>
 					</table>
 				</div>
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Worst-case Derivation <i class="material-icons helpTooltip" data-tip="Worst-case Upper = the largest Upper of each substance across the applied Active plant items — the total can exceed 100%. Worst-case Lower = the Lower of the same plant item. Normalized Conc = Standard Normalization: Conc is reduced to 100% while each substance keeps its protected minimum (hazard lock, max reduction, Lower, threshold). Default path: Final = the worst-case derivation. In an Update the Master owner reviews and sets the Governed Final — any other value needs a Basis and a Basis Reference. Master has no composition Source.">help</i></div>
-					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="msView"></div><div class="fLine vCenter" id="msBar"></div></div>
+					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="msView"></div><div class="fLine vCenter" id="msBar"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="msMx" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable vMiddle xScroll mg10">
 					<table id="msMx"><thead></thead><tbody></tbody></table>
@@ -694,7 +702,7 @@
 				</div>
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Physico-chemical Properties <i class="material-icons helpTooltip" data-tip="ITEM_PROPERTY — owned by the Compliance Item (not by each composition version; MERP is the system of record). Template-driven: the 10 standard types must be addressed with a value, N/A or Pending — no blanks. Extra properties are OTHER with a label. Key ★ = the applied value, auto-selected MEASURED &gt; CALCULATED &gt; ESTIMATED. A new measured value supersedes the current one and keeps it in the history.">help</i><span id="prCompl"></span></div>
-					<div class="fLine vCenter mr10" id="prBarA"></div>
+					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="prBarA"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="pr" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table>
@@ -705,7 +713,7 @@
 
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Product / Mixture Test Studies <i class="material-icons helpTooltip" data-tip="ITEM_STUDY_ENDPOINT — record-driven, add study endpoints as needed (toxicology / eco-toxicology).">help</i></div>
-					<div class="fLine vCenter mr10" id="prBarB"></div>
+					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="prBarB"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="prSt" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table>
@@ -745,10 +753,9 @@
 				<div class="cardTit2 type2">
 					<div><i class="material-symbols-outlined left">account_tree</i>Source CBOM</div>
 				</div>
-				<div class="inputArea mt10 cmpJudgeArea" id="rcCi"></div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">CBOM Revisions <i class="material-icons helpTooltip" data-tip="Every valid CBOM revision of this item, side by side by plant: Active and open Working Draft. Grey cells are not included in the REACH calculation (only Blend, Reagent and Separates lines count). Select one column with its radio button, then Simulate. Simulating never changes the Current or an Update.">help</i></div>
-					<div class="fLine vCenter mr10" id="rcSrcBar"></div>
+					<div class="cardSubTit">CBOM Revisions <i class="material-icons helpTooltip" data-tip="Pick the source CBOM with the radio in its column header: Precursor and EU REACH are calculated from it automatically and can be edited right away, as one Update for both. The CBOM itself is not changed. You can pick another CBOM while editing: a Kind you have not changed is recalculated, a changed Kind is kept. Current vN marks the CBOM the Current came from. Grey cells are not included in the REACH calculation (only Blend, Reagent and Separates count). An item without an Active CBOM shows its Working Draft CBOMs.">help</i></div>
+					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="rcSrcBar"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="rcSrc" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll xScroll vMiddle mg10">
 					<table id="rcSrcMx"><thead></thead><tbody></tbody></table>
@@ -760,13 +767,14 @@
 					<div><i class="material-symbols-outlined left">hub</i>REACH Compositions</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Simulation <i class="material-icons helpTooltip" data-tip="Each Kind is calculated on its own from the selected CBOM: CBOM % x ingredient substance % / 100, added up by Substance ID, never normalized. Precursor uses the ingredient's Precursor, or its EU REACH when there is none (Fallback). EU REACH uses only the ingredient's EU REACH. A missing source blocks only that Kind.">help</i></div>
-					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall" id="rcExport"><i class="material-symbols-outlined left">download</i><span class="label">Export CSV</span></a></div>
+					<div class="cardSubTit">REACH Update <i class="material-icons helpTooltip" data-tip="One Update for Precursor and EU REACH together, one version for both. It opens when a source CBOM is picked in Source CBOM. Each Kind is calculated on its own from the selected CBOM: CBOM % x ingredient substance % / 100, added up by Substance ID, never normalized. Precursor uses the ingredient's Precursor, or its EU REACH when there is none (Fallback). EU REACH uses only the ingredient's EU REACH. A missing source blocks only that Kind.">help</i> <span id="rcUpdSt"></span></div>
+					<div class="fLine vCenter mr10 rcBtns" id="rcUpdBar"></div>
 				</div>
 				<div class="inputArea mt10" id="rcSimLn"></div>
 				<div id="rcSum"></div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Current / Simulated / Update <i class="material-icons helpTooltip" data-tip="Current and Simulated are read only. Only the Update is edited. A Simulation or a new CBOM selection never overwrites an Update: copy it with Copy Simulated.">help</i></div>
+					<div class="cardSubTit">Current / Simulated / Update <i class="material-icons helpTooltip" data-tip="Current and Simulated are read only. Only the Update is edited. Selecting a CBOM fills the Update from its calculation; Copy Current or Copy Simulated refills one Kind.">help</i></div>
+					<div class="fLine vCenter mr10"><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="rcMx" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table id="rcMx"><thead></thead><tbody></tbody></table>
@@ -779,7 +787,7 @@
 				</div>
 				<div class="cardSubTitArea mt30">
 					<div class="cardSubTit">Ingredient Sources <i class="material-icons helpTooltip" data-tip="For each CBOM line: type, CBOM %, which ingredient composition and version was used, Fallback, and the contribution to each substance. A blocked Kind shows the missing ingredient and kind.">help</i></div>
-					<div class="fLine vCenter mr10" id="rcTrView"></div>
+					<div class="fLine vCenter mr10"><div class="fLine vCenter" id="rcTrView"></div><a href="javascript:;" class="waves-effect waves-light hBtn hSmall ml5 jsXlsx" data-x="rcTr" data-tip="Download this table as an Excel file (all rows, current view)"><i class="material-symbols-outlined left">download</i><span class="label">Export Excel</span></a></div>
 				</div>
 				<div id="rcTrace"></div>
 			</section>
@@ -789,7 +797,7 @@
 					<div><i class="material-symbols-outlined left">local_library</i>Approval</div>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One EU REACH request at a time. It opens with the first Precursor or EU REACH Update. On the last approval each Update becomes the Current of its Kind. Until then every Current stays unchanged.">help</i> <span id="rcApSt"></span></div>
+					<div class="cardSubTit">Approval Status <i class="material-icons helpTooltip" data-tip="One EU REACH request at a time, separate from the Plant and Master requests. It opens when a source CBOM (or Manual) is picked in Source CBOM. On the last approval Precursor and EU REACH become Current together as one new version; a Kind that was not changed keeps its values. Until then Current stays unchanged.">help</i> <span id="rcApSt"></span></div>
 					<div class="fLine vCenter mr10" id="rcApBar"></div>
 				</div>
 				<div class="font13 mt10 ml10" id="rcApNote"></div>
@@ -801,17 +809,7 @@
 					</table>
 				</div>
 				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Version History <i class="material-icons helpTooltip" data-tip="Precursor and EU REACH keep their own versions. A new version is created only by an approved REACH request.">help</i></div>
-				</div>
-				<div class="fixedTable hBorderTable vMiddle mg10">
-					<table>
-						<colgroup><col style="width:11%;"><col style="width:8%;"><col style="width:12%;"><col style="width:11%;"><col style="width:20%;"><col style="width:16%;"><col style="width:auto;"></colgroup>
-						<thead><tr><th class="al">Kind</th><th class="al">Version</th><th class="ac">Status</th><th class="ac">Effective</th><th class="al">Source</th><th class="al">Request</th><th class="al">Reason</th></tr></thead>
-						<tbody id="rcVh"></tbody>
-					</table>
-				</div>
-				<div class="cardSubTitArea mt30">
-					<div class="cardSubTit">Downstream Legal Compositions <i class="material-icons helpTooltip" data-tip="Country Legal / REACH compositions are generated and owned in MERP (Product Stewardship / HazCom). Shown here read only.">help</i> <i class="material-icons cmpJudge" id="rcJ5"></i></div>
+					<div class="cardSubTit">Downstream Legal Compositions <i class="material-icons helpTooltip" data-tip="Country Legal / REACH compositions are generated and owned in MERP (Product Stewardship / HazCom). Shown here read only.">help</i></div>
 				</div>
 				<div class="fixedTable hBorderTable hScroll vMiddle mg10">
 					<table>
@@ -1028,17 +1026,17 @@
 		</div>
 	</article>
 
-	<!-- EU REACH — 판단 목록 (회의용, js/composition_reach_data.js REACH_JUDGE) -->
-	<article id="rcJudgeModal" class="modal" style="width:1200px;max-width:96%;">
+	<!-- EU REACH — Version History 모달 (Plant · Master 와 같이 Approval 의 버튼으로, 2026-12-18) -->
+	<article id="rcVhModal" class="modal" style="width:1080px;max-width:96%;">
 		<div class="modal-header mochaBg">
-			<h5 class="fLine vCenter">확인할 판단 목록<i class="material-icons helpTooltip" data-tip="EU REACH 요청에서 분명하지 않아 화면 동작을 정한 곳입니다. 화면에는 빨간 느낌표로 표시됩니다.">help</i></h5>
+			<h5 class="fLine vCenter">Version History, EU REACH Composition<i class="material-icons helpTooltip" data-tip="One row per version. Precursor and EU REACH share the version: each approved REACH request makes one new version of both. Unchanged = the values of the previous version were kept. Hover a source for its reason.">help</i></h5>
 			<div class="closeBtns modal-close"><i class="material-symbols-outlined">close</i></div>
 		</div>
 		<div class="modal-content hScroll mFit">
 			<div class="fixedTable hBorderTable vMiddle">
-				<table><colgroup><col style="width:50px;"><col style="width:170px;"><col style="width:auto;"><col style="width:26%;"><col style="width:150px;"></colgroup>
-					<thead><tr><th class="al">번호</th><th class="al">주제</th><th class="al">현재 화면</th><th class="al">다른 안</th><th class="al">확인할 곳</th></tr></thead>
-					<tbody id="rcJudgeBody"></tbody>
+				<table><colgroup><col style="width:80px;"><col style="width:130px;"><col style="width:auto;"><col style="width:auto;"><col style="width:120px;"><col style="width:170px;"></colgroup>
+					<thead><tr><th class="al">Version</th><th class="ac">Status</th><th class="al">Precursor</th><th class="al">EU REACH</th><th class="ac">Effective</th><th class="al">Request</th></tr></thead>
+					<tbody id="rcVhBody"></tbody>
 				</table>
 			</div>
 		</div>

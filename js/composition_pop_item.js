@@ -138,7 +138,8 @@ function itSimInfo(k){
 function itSim(k){ return itSimInfo(k).map; }
 function itMapDiff(a, b){
   a = a || {}; b = b || {}; var n = 0, seen = {};
-  function sig(v){ return v ? [(v.src || []).join('+'), itNum(v.conc), itNum(v.lower), itNum(v.upper)].join('|') : ''; }
+  function n4(x){ return x == null || x === '' ? '' : String(itR(x)); }   // 저장 정밀도(4자리)로 비교 — 표시(2자리)로 비교하면 73.1234 → 73.1249 같은 변경을 놓침
+  function sig(v){ return v ? [(v.src || []).join('+'), n4(v.conc), n4(v.lower), n4(v.upper)].join('|') : ''; }
   Object.keys(b).forEach(function(k){ seen[k] = 1; var c = +b[k].conc || 0; if(c > 0 && sig(a[k]) !== sig(b[k])) n++; if(!(c > 0) && a[k]) n++; });
   Object.keys(a).forEach(function(k){ if(!seen[k]) n++; });
   return n;
@@ -242,8 +243,10 @@ function itCheck(k){
 function itDiff(k){ return itMapDiff(IT.cur[k], IT.upd[k]); }
 function itOpen(){ return itAnyDraft() || itAttrChanged() || Object.keys(IT.ta).some(itTaChanged); }
 // 승인 — Update 를 Current 로 (Conc 비었거나 0 인 줄은 뺌), Item 버전 +1
+function itRuleOf(k){ return (IT.nzRule || {})[k] || (IT.ruleCur || {})[k] || ''; }
 function itCommitCtx(k){
   var d = IT.upd[k]; if(!d) return;
+  (IT.ruleCur = IT.ruleCur || {})[k] = itRuleOf(k);   // 승인된 버전의 Normalization Rule
   var nc = {}; Object.keys(d).forEach(function(s){ var v = d[s], c = +v.conc || 0; if(c > 0) nc[s] = {src:(v.src || []).slice(), conc:itR(c), lower:v.lower == null || v.lower === '' ? null : itR(+v.lower), upper:itR(v.upper == null || v.upper === '' ? c : +v.upper)}; });
   var was = IT.ver[k] || 0;
   IT.cur[k] = nc; IT.ver[k] = cmpVerN(k);
@@ -259,7 +262,9 @@ function itApItems(){
   itKeys().forEach(function(k){
     if(IT.upd[k] && (!IT.ver[k] || itDiff(k))){   // 자동으로 열린 Update 는 고쳤을 때만
       var v = IT.ver[k] || 0, n = itDiff(k), cnt = Object.keys(IT.upd[k]).filter(function(s){ return +IT.upd[k][s].conc > 0; }).length;
-      out.push({key:k, card:card, cardLbl:lbl, target:itTgt(k), change:v ? 'v'+v+' → '+cmpVer(k)+' · '+(n ? itPl(n, 'substance')+' changed' : 'no changes yet') : 'New v1 · '+itPl(cnt, 'substance'),
+      // Rule 기록 (설계자 최종 요청 13) — 이 요청에서 적용한 Rule, 없으면 이전 승인 버전의 기록을 이어받음. 승인 묶음의 변경 글자로 Version History 에 남음
+      var rl = itRuleOf(k), rt = rl ? ', Normalized with '+rl : ', Not normalized';
+      out.push({key:k, card:card, cardLbl:lbl, target:itTgt(k), change:(v ? 'v'+v+' → '+cmpVer(k)+' · '+(n ? itPl(n, 'substance')+' changed' : 'no changes yet') : 'New v1 · '+itPl(cnt, 'substance'))+rt,
                 issues:itCheck(k), commit:function(){ itCommitCtx(k); }, done:itId(k)+' '+cmpVer(k)+' committed'});
     } else if(itNeed(k)){
       out.push({key:k, card:card, cardLbl:lbl, target:itTgt(k), change:'Item Composition v1 required',

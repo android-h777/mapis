@@ -47,7 +47,8 @@ function f4(n){ return (+n || 0).toFixed(4); }
 function frValid(n){ return n !== '' && n != null && isFinite(+n) && +n >= 0 && +n <= 100; }
 function frEsc(t){ return $('<div>').text(t == null ? '' : String(t)).html().replace(/"/g, '&quot;'); }
 function frLock(){ return !!FR.s.submitted; }
-function frTotal(){ return FR.s.rows.filter(function(r){ return !frExcl(r.type) && !frSkip(r.type); }).reduce(function(a, r){ return a + (+r.qty || 0); }, 0); }
+// CBOM 합계 = 값이 있는 모든 줄 (Process Aid 포함), 4자리 — 상세 화면 cmpTot / cmpTotOk 와 같은 규칙 (설계자 최종 요청 02)
+function frTotal(){ return cmpTot(FR.s.rows.map(function(r){ return {val:r.qty === '' || r.qty == null ? null : r.qty, type:r.type}; })).all; }
 function frSig(){ return JSON.stringify(FR.s.rows.map(function(r){ return [r.cid, r.qty, r.type]; })); }
 function frInCur(){ return !!FR.s.inSig && FR.s.inSig === frSig(); }
 
@@ -71,7 +72,7 @@ function frInputs(){
 function frBomErr(){
   var e = [], t = frTotal();
   if(!FR.s.rows.length) e.push('Add at least one ingredient');
-  else if(Math.abs(t - 100) > 1e-6) e.push('Composition-bearing CBOM total must be 100% (now '+f4(t)+')');
+  else if(!cmpTotOk(t)) e.push(cmpTotMsg(t));
   FR.s.rows.forEach(function(r){
     if(r.pending && !frDocs(r).length) e.push(r.name+' — attach the documentation for the new ingredient');
     if(!r.type) e.push(r.name+' — select the Ingredient Type');
@@ -200,7 +201,7 @@ function frBom(){
          + '<td class="ac">'+(lock ? '' : '<a href="javascript:;" class="jsFrDel" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a>')+'</td></tr>';
   }).join('');
   if(FR.pend.ing) rows += '<tr class="frPend"><td class="al grey-text">—</td><td class="al">'+cmpQsIn('frIngQs', 'Search material')+'</td><td class="bwEditCell"></td><td class="ac">'+cmpQsDel('jsFrPendDel')+'</td></tr>';
-  var foot = '<tr class="fontB"><td class="al fontB" colspan="2" data-tip="Process Aid / Clean-up / Filter Aid and Alt Ingredient / Recycle are not counted">TOTAL</td><td class="ar fontB bwEditCell'+(FR.s.rows.length && Math.abs(t - 100) > 1e-6 ? ' red-text' : '')+'">'+f4(t)+'</td><td></td></tr>';   // 비어 있어도 0.0000 (참조 v6)
+  var foot = '<tr class="fontB"><td class="al fontB" colspan="2" data-tip="'+(FR.s.rows.length && !cmpTotOk(t) ? frEsc(cmpTotMsg(t)) : 'CBOM total of every ingredient row, Process Aid included')+'">TOTAL</td><td class="ar fontB bwEditCell'+(FR.s.rows.length && !cmpTotOk(t) ? ' red-text' : '')+'">'+f4(t)+'</td><td></td></tr>';   // 비어 있어도 0.0000 (참조 v6)
   $('#fr_pjContCard_2').html(
       frSub('Display Selection', 'No manufacturing context is assigned to this Compliance Item yet — Manufacturing BOM and CBOM Coverage are not displayed. Display Selection only changes visibility.',
             frBtn('frNewBtn', 'add', 'New CBOM', 'hBlue', true))

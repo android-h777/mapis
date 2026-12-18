@@ -136,8 +136,10 @@
         wu('RTV133', ['WTFD'], 'Polydimethylsiloxane (PDMS)', '63148-62-9', '079974', {'Input':'55.00', 'Item':'55.00'});
         var WU_STAGE_KEY = {'Composition BOM':'BOM', 'Input':'Input', 'Item':'Item'};
 
-        var FL = {by:'product', kw:'', st:'All', plant:'All'};   // 적용된 검색 조건
-        function flActive(){ return !!($.trim(FL.kw) || FL.st !== 'All' || FL.plant !== 'All'); }
+        var FL = {by:'product', kw:'', st:'All', plant:'All', map:'All'};   // 적용된 검색 조건 (map = Material Mapping, 설계자 최종 요청 01)
+        function flActive(){ return !!($.trim(FL.kw) || FL.st !== 'All' || FL.plant !== 'All' || FL.map !== 'All'); }
+        // Material Mapping — Material 이 하나라도 연결되면 Mapped (NPI 처럼 아직 없으면 Not Mapped)
+        function flMapOk(c){ return FL.map === 'All' || (FL.map === 'Mapped') === (c.mats.length > 0); }
         // Where-used 결과 — 이 제품에서 키워드에 걸린 성분 줄들 (플랜트 조건 반영)
         function wuHits(c){
           var q = $.trim(FL.kw).toLowerCase(); if(!q) return [];
@@ -167,6 +169,7 @@
         function flMatch(c){
           var cs = ciStatus(c), m = CMETA[c.id] || {};
           if(FL.st !== 'All' && ciStLbl(cs) !== FL.st) return null;
+          if(!flMapOk(c)) return null;   // Product · Where-used 두 검색 모두에 적용
           if(FL.by === 'wu'){
             if(!$.trim(FL.kw)) return FL.plant === 'All' || c.sites.some(function(s){ return pcode(s.p) === FL.plant; }) ? {lines:''} : null;
             var h = wuHits(c); return h.length ? {lines:wuLines(c, h), hits:h} : null;
@@ -183,7 +186,7 @@
           var parts = [];
           if($.trim(FL.kw)) parts.push((FL.by === 'wu' ? 'Where-used · ' : '')+$('<div>').text(FL.kw).html());
           else if(FL.by === 'wu') parts.push('Where-used');
-          if(FL.st !== 'All') parts.push(FL.st); if(FL.plant !== 'All') parts.push(FL.plant);
+          if(FL.st !== 'All') parts.push(FL.st); if(FL.plant !== 'All') parts.push(FL.plant); if(FL.map !== 'All') parts.push(FL.map);
           var plants = {}; (hits || []).forEach(function(r){ plants[r.plant] = 1; });
           var cnt = FL.by === 'wu' && $.trim(FL.kw) ? n+' product'+(n === 1 ? '' : 's')+' · '+Object.keys(plants).length+' plant'+(Object.keys(plants).length === 1 ? '' : 's') : n+' item'+(n === 1 ? '' : 's');
           $('#srchChip').html('<span class="roundBox bdBlue cmpSrchChip">'+parts.join(' · ')+'<span class="ml10 fontM">'+cnt+'</span><i class="material-icons jsSrchClear" data-tip="Clear filters">close</i></span>');
@@ -244,9 +247,9 @@
           // 검색 조건 모달 (S-NPI pjSrchModal 양식) — Search By 를 바꾸면 Keyword 안내 문구도
           $('#cmpSrchModal').modal();
           $('#cmpSrchModal select').formSelect({ dropdownOptions: { container: document.body } });
-          function csCrit(){ return {by:$('#csBy').val(), kw:$('#csKw').val(), st:$('#csSt').val(), plant:$('#csPlant').val()}; }
+          function csCrit(){ return {by:$('#csBy').val(), kw:$('#csKw').val(), st:$('#csSt').val(), plant:$('#csPlant').val(), map:$('#csMap').val()}; }
           function csApply(c){
-            $('#csBy').val(c.by || 'product'); $('#csKw').val(c.kw || ''); $('#csSt').val(c.st || 'All'); $('#csPlant').val(c.plant || 'All');
+            $('#csBy').val(c.by || 'product'); $('#csKw').val(c.kw || ''); $('#csSt').val(c.st || 'All'); $('#csPlant').val(c.plant || 'All'); $('#csMap').val(c.map || 'All');   // 예전 저장 검색엔 map 이 없음 → All
             $('#cmpSrchModal select').formSelect({ dropdownOptions: { container: document.body } }); csHint();
           }
           function csHint(){ $('#csKw').attr('placeholder', $('#csBy').val() === 'wu' ? 'Substance, CAS or raw material code — e.g. D4, 556-67-2' : 'Product, Compliance Item or Material'); }
@@ -258,7 +261,7 @@
           });
           $('#csKw').on('keydown', function(e){ if(e.which === 13) $('#csSearch').click(); });
           $(document).on('click', '#csReset', function(){ csApply({}); });
-          $(document).on('click', '.jsSrchClear', function(){ FL = {by:'product', kw:'', st:'All', plant:'All'}; csApply({}); fnRenderList(); });
+          $(document).on('click', '.jsSrchClear', function(){ FL = {by:'product', kw:'', st:'All', plant:'All', map:'All'}; csApply({}); fnRenderList(); });
           initSavedSearch({ key:'savedSearch_composition', area:'#csSaveArea', collect:csCrit, apply:csApply });
 
           fnRenderList();
@@ -519,6 +522,15 @@
             <option>LV01</option><option>WTFD</option><option>TG01</option><option>BZ01</option><option>CH01</option>
           </select>
           <label>Plant</label>
+        </div>
+      </div>
+      <div class="row mb0">
+        <div class="input-field col s6">
+          <select id="csMap">
+            <option value="All" selected>All</option>
+            <option>Mapped</option><option>Not Mapped</option>
+          </select>
+          <label>Material Mapping</label>
         </div>
       </div>
       <div class="dashSaveArea" id="csSaveArea"></div>

@@ -106,10 +106,24 @@ var IN = {
   committed: {},                                   // Commit 된 Current 스냅샷 [key] = rows (이후 다시 계산하지 않음 — 가이드 19장)
   exPend: null,                                    // Add Substance Exception 으로 생긴 빈 줄 {code} — 화면 상태(저장 안 함)
   man: {},                                         // 성분 예외 [key] = [{code, sid, name, cas, ec, conc, beh, res, reason}]
-  ciReq: {}                                        // Request CI 를 누른 원료 [cid] = true
+  ciReq: {},                                       // Request CI 를 누른 원료 [cid] = true
+  uom: {}                                          // 성분별 표시 · 입력 단위 [key][행 key] = '%' | 'ppm' | 'ppb' (설계자 최종 요청 06)
 };
 function inKey(code, s){ return code + '|' + s.name; }
 function inNum(v){ return v == null || v === '' ? '' : (+(+v).toFixed(2)).toFixed(2); }
+// UoM (설계자 최종 요청 06) — 표시 · 입력 단위만 바꿈. 값은 늘 % w/w 로 저장 · 계산하고 합계도 % (150 ppm = 0.015%)
+//   계산으로 만든 행은 0.01% 까지라 ppm 은 100 단위로 보임. 손으로 넣는 성분 예외는 넣은 값 그대로 저장
+var IN_UOM = {'%':1, 'ppm':1e4, 'ppb':1e7};
+function inUom(key){ return (IN.uom[IN.wk] || {})[key] || '%'; }
+function inVal(v, u){
+  if(v == null || v === '') return '';
+  if(!u || u === '%'){ var t = +(+v).toFixed(7); return t === +t.toFixed(2) ? inNum(t) : t.toFixed(7).replace(/0+$/, ''); }   // 지수 표기(5e-7) 안 씀   // 2자리보다 정밀한 값(손으로 넣은 ppm 등)은 그 자리까지
+  return (+(+v * IN_UOM[u]).toFixed(3)).toLocaleString('en-US', {maximumFractionDigits:3});
+}
+function inUomCell(key, ed){
+  var u = inUom(key);
+  return ed ? '<select class="browser-default ht25 jsInUom">'+Object.keys(IN_UOM).map(function(x){ return '<option'+(x === u ? ' selected' : '')+'>'+x+'</option>'; }).join('')+'</select>' : u;
+}
 function inEsc(t){ return $('<div>').text(t == null ? '' : String(t)).html().replace(/"/g, '&quot;'); }
 // 화면에 나오는 맥락 — Active CBOM 이 있거나 새 CBOM 초안이 열려 있는 것
 function inCtxList(){ return BW_CTX.filter(function(c){ return !c.noActive || BW_DRAFT[c.key]; }); }
@@ -172,7 +186,7 @@ function inBuild(k, mode){
     });
   });
   if(mode === 'upd') (IN.man[k] || []).forEach(function(m, i){
-    rows.push({key:'MAN|'+i, code:m.code, mat:(bwIng(m.code) || {}).name || m.code, sub:m.name, cas:m.cas || '—', ec:m.ec || '—', svhc:false, itype:'', level:'MANUAL', manual:i,
+    rows.push({key:'MAN|'+m.code+'|'+(m.sid || m.name), code:m.code, mat:(bwIng(m.code) || {}).name || m.code, sub:m.name, cas:m.cas || '—', ec:m.ec || '—', svhc:false, itype:'', level:'MANUAL', manual:i,
                conc:m.conc, upper:m.conc, beh:m.beh, res:m.res, reason:m.reason, sid:m.sid, ct:'Constituent'});
   });
   return rows;
@@ -183,6 +197,8 @@ function inRows(k, mode){
   return inBuild(k, mode);
 }
 function inTotal(rows, f){ return rows.reduce(function(a, r){ return a + (r.beh === 'Excluded' || r[f] == null || r[f] === '' ? 0 : +r[f]); }, 0); }
+// Excluded 행만 (설계자 최종 요청 05) — 참고용 소계, Included TOTAL 에 안 더함
+function inExTotal(rows, f){ return rows.reduce(function(a, r){ return a + (r.beh !== 'Excluded' || r[f] == null || r[f] === '' ? 0 : +r[f]); }, 0); }
 
 // ── 초안 · Simulation 만들기 / 버리기 ──
 // 초안 종류 — new = 새 CBOM 과 같이 생긴 v1 · rev = 원본 CBOM 이 개정 중(그 버전을 따라감) · upd = 같은 원본에서 판단 값만
@@ -338,7 +354,9 @@ function inRenderMx(){
     upd:function(g){ return 'Update<span class="roundBox bdBlue ml10">'+IN.draft[g.k].ver+' DRAFT</span>'+cmpEditChip(lock); }
   };
   var stCls = {cur:'', sim:' inSimHead', upd:' inEditHead'}, tdCls = {cur:' inCur', sim:' inSimCell', upd:' inEditCell'};
-  var h1 = '<tr><th class="al nowrap" rowspan="3">Ingredient</th><th class="al nowrap" rowspan="3">Substance / CAS / EC</th><th class="al nowrap" rowspan="3">CT</th>'
+  var uEd = true;   // UoM 은 보기 단위일 뿐 (값은 늘 % 로 저장) — 보기 · 결재 중에도 바꿀 수 있고 초안 변경으로 치지 않음
+  var h1 = '<tr><th class="al nowrap" rowspan="3">Ingredient</th><th class="al nowrap" rowspan="3">Substance / CAS / EC</th>'
+         + '<th class="al nowrap" rowspan="3" data-tip="Unit for Input Value and Upper of this substance, shared by Current, What-If and Update. Res stays %, totals and calculations stay in % w/w">UoM</th><th class="al nowrap" rowspan="3">CT</th>'
          + groups.map(function(g){
              var bd = BW_DRAFT[g.k];
              return '<th class="ac nowrap inGs" colspan="'+(g.parts.length * 4)+'"><div class="fLine vCenter hCenter">'+g.c.plant+' · '+((g.c.noActive && bd && bd.code) || g.c.cbom)+bwScopeChip(g.c, 'ml10')+'</div></th>';
@@ -348,23 +366,23 @@ function inRenderMx(){
   var h3 = '<tr>' + groups.map(function(g){ return g.parts.map(function(p){
              var c = stCls[p.mode];
              return '<th class="al nowrap inGs'+c+'">Behavior</th><th class="ar nowrap'+c+'">Res</th>'
-                  + (p.mode === 'cur' ? '<th class="ar nowrap">Conc</th>' : '<th class="ar nowrap'+c+'" data-tip="Composition BOM amount × source material composition">Input %</th>')
+                  + (p.mode === 'cur' ? '<th class="ar nowrap">Conc</th>' : '<th class="ar nowrap'+c+'" data-tip="Composition BOM amount × source material composition, in the UoM of the row">Input Value</th>')
                   + '<th class="ar nowrap'+c+'">Upper</th>'; }).join(''); }).join('') + '</tr>';
   $t.find('thead').html(h1 + h2 + h3);
 
   function find(rows, key){ return rows.find(function(r){ return r.key === key; }); }
   function partCells(g, p, key){
-    var r = find(p.rows, key), cls = tdCls[p.mode];
+    var r = find(p.rows, key), cls = tdCls[p.mode], u = inUom(key);
     if(!r) return '<td class="al inGs'+cls+' grey-text" colspan="4">'+(p.mode === 'cur' ? '—' : '— not in source')+'</td>';
-    if(p.mode === 'cur') return '<td class="al nowrap inGs inCur">'+(r.beh || '—')+'</td><td class="ar inCur">'+inNum(r.res)+'</td><td class="ar inCur">'+inNum(r.conc)+'</td><td class="ar inCur">'+inNum(r.upper)+'</td>';
+    if(p.mode === 'cur') return '<td class="al nowrap inGs inCur">'+(r.beh || '—')+'</td><td class="ar inCur">'+inNum(r.res)+'</td><td class="ar inCur">'+inVal(r.conc, u)+'</td><td class="ar inCur">'+inVal(r.upper, u)+'</td>';
     r.chg = inChg(r, curMap[key]);
     function bl(f){ return r.chg[f] ? ' blue-text fontM' : ''; }
     if(p.mode === 'sim' || lock)
       return '<td class="al nowrap inGs'+cls+bl('beh')+'">'+(r.beh || '<span class="orange-text" data-tip="'+(r.typeChg ? 'Ingredient Type changed'+(r.prevBeh ? ' · previous: '+r.prevBeh : '') : 'Needs a Technology decision'+(r.sug ? ' · suggested: '+r.sug : ''))+'">Review</span>')+'</td>'
-           + '<td class="ar'+cls+bl('res')+'">'+inNum(r.res)+'</td><td class="ar'+cls+bl('conc')+'">'+inNum(r.conc)+'</td><td class="ar'+cls+bl('upper')+'">'+inNum(r.upper)+'</td>';
+           + '<td class="ar'+cls+bl('res')+'">'+inNum(r.res)+'</td><td class="ar'+cls+bl('conc')+'">'+inVal(r.conc, u)+'</td><td class="ar'+cls+bl('upper')+'">'+inVal(r.upper, u)+'</td>';
     return '<td class="al inGs inEditCell">'+inBehCell(r)+'</td><td class="ar nowrap inEditCell">'+inResCell(r)+'</td>'
-         + '<td class="ar inEditCell'+(r.level === 'MANUAL' ? '' : bl('conc'))+'">'+(r.level === 'MANUAL' ? '<div class="aniInput inNumIn"><input type="text" class="browser-default ar jsInConc blue-text'+(r.conc == null || r.conc === '' ? ' inNeed' : '')+'" value="'+inNum(r.conc)+'" placeholder="0.00"><span class="focus-border"></span></div>' : inNum(r.conc))+'</td>'
-         + '<td class="ar inEditCell'+bl('upper')+'">'+inNum(r.upper)+(r.level === 'MANUAL' ? '<a href="javascript:;" class="jsInManDel ml5" data-tip="Remove substance exception"><i class="material-symbols-outlined tiny">close</i></a>' : '')+'</td>';
+         + '<td class="ar inEditCell'+(r.level === 'MANUAL' ? '' : bl('conc'))+'">'+(r.level === 'MANUAL' ? '<div class="aniInput inNumIn"><input type="text" class="browser-default ar jsInConc blue-text'+(r.conc == null || r.conc === '' ? ' inNeed' : '')+'" value="'+inVal(r.conc, u)+'" placeholder="0.00"><span class="focus-border"></span></div>' : inVal(r.conc, u))+'</td>'
+         + '<td class="ar inEditCell'+bl('upper')+'">'+inVal(r.upper, u)+(r.level === 'MANUAL' ? '<a href="javascript:;" class="jsInManDel ml5" data-tip="Remove substance exception"><i class="material-symbols-outlined tiny">close</i></a>' : '')+'</td>';
   }
   function ingCell(code, n){
     var ing = bwIng(code) || {name:code};
@@ -374,7 +392,7 @@ function inRenderMx(){
   codes.forEach(function(code){
     // 같은 원료의 성분 행은 원료 칸을 합침(rowspan). 원료 이름 클릭 = Raw Material Hub 상세 팝업(.matLink)
     if(nr[code]){
-      body += '<tr class="inNr" data-code="'+inEsc(code)+'">'+ingCell(code, 1)+'<td class="al nowrap" colspan="2">'+inNrCell(nr[code])+'</td>'
+      body += '<tr class="inNr" data-code="'+inEsc(code)+'">'+ingCell(code, 1)+'<td class="al nowrap" colspan="3">'+inNrCell(nr[code])+'</td>'
             + groups.map(function(g){ return g.parts.map(function(p){ return '<td class="al inGs'+tdCls[p.mode]+' grey-text" colspan="4">—</td>'; }).join(''); }).join('') + '</tr>';
       return;
     }
@@ -382,19 +400,23 @@ function inRenderMx(){
       var m = meta[key];
       body += '<tr data-key="'+inEsc(key)+'">' + (i ? '' : ingCell(code, byCode[code].length))
             + '<td class="al inName">'+inSubLink(m.sub, m.code)+inExTag(m)+'<div class="font13 grey-text">'+m.cas+' · '+m.ec+'</div>'+inReasonCell(m, lock)+'</td>'
-            + '<td class="al nowrap">'+m.ct+'</td>'
+            + '<td class="al nowrap">'+inUomCell(key, uEd)+'</td><td class="al nowrap">'+m.ct+'</td>'
             + groups.map(function(g){ return g.parts.map(function(p){ return partCells(g, p, key); }).join(''); }).join('') + '</tr>';
     });
   });
   if(IN.exPend && !lock && IN.draft[wk]) body += inExPendRow(groups, tdCls);
-  // TOTAL (Excluded 는 빼고 — 참조 secaTotal). 못 푼 원료가 있으면 그 상태의 합계는 미완성
+  // 합계 두 줄 (설계자 최종 요청 05) — Excluded subtotal(참고) · Included TOTAL(Excluded 뺀 실제 합계, 참조 secaTotal). 못 푼 원료가 있으면 그 상태의 합계는 미완성
   var nNr = Object.keys(nr).length;
-  body += '<tr class="fontB inTot"><td class="al fontB" colspan="3" data-tip="Excluded substances are not counted">TOTAL</td>' + groups.map(function(g){ return g.parts.map(function(p){
-    var cls = p.mode === 'cur' ? '' : tdCls[p.mode];
-    if(p.mode !== 'cur' && g.k === wk && nNr)
-      return '<td class="inGs'+cls+'"></td><td class="'+cls+'"></td><td class="ar fontB orange-text'+cls+'" data-tip="Provisional — '+nNr+' ingredient'+(nNr > 1 ? 's' : '')+' could not be exploded to substance level">Incomplete</td><td class="ar fontB'+cls+'">—</td>';
-    return '<td class="inGs'+cls+'"></td><td class="'+cls+'"></td><td class="ar fontB'+cls+'">'+inTotal(p.rows, 'conc').toFixed(2)+'</td><td class="ar fontB'+cls+'">'+inTotal(p.rows, 'upper').toFixed(2)+'</td>';
-  }).join(''); }).join('') + '</tr>';
+  function totRow(cls0, lbl, tip, fn){
+    return '<tr class="fontB '+cls0+'"><td class="al fontB" colspan="4" data-tip="'+tip+'">'+lbl+'</td>' + groups.map(function(g){ return g.parts.map(function(p){
+      var cls = p.mode === 'cur' ? '' : tdCls[p.mode];
+      if(p.mode !== 'cur' && g.k === wk && nNr)
+        return '<td class="inGs'+cls+'"></td><td class="'+cls+'"></td><td class="ar fontB orange-text'+cls+'" data-tip="Provisional, '+nNr+' ingredient'+(nNr > 1 ? 's' : '')+' could not be exploded to substance level">Incomplete</td><td class="ar fontB'+cls+'">-</td>';
+      return '<td class="inGs'+cls+'"></td><td class="'+cls+'"></td><td class="ar fontB'+cls+'">'+fn(p.rows, 'conc').toFixed(2)+'</td><td class="ar fontB'+cls+'">'+fn(p.rows, 'upper').toFixed(2)+'</td>';
+    }).join(''); }).join('') + '</tr>';
+  }
+  body += totRow('inTotEx grey-text', 'Excluded subtotal (%)', 'Process Aid, Clean-up and Filter Aid rows. Shown for reference, not added to the total', inExTotal)
+        + totRow('inTot', 'Included TOTAL (%)', 'Every row except Excluded. This total flows on to Item Composition', inTotal);
   $t.find('tbody').html(body);
   inStick(); inExBind();
 }
@@ -427,19 +449,20 @@ function inResCell(u){
 
 // 앞 세 열 고정 (BOM Workspace 와 같은 방식) — 머리 세 줄
 function inStick(){
-  var $t = $('#inMx'), heads = $t.find('thead tr:first th').slice(0, 3), lefts = [0];
-  if(heads.length < 3) return;
+  // 고정 열 4개 = Ingredient · Substance · UoM · CT (UoM 은 설계자 최종 요청 06)
+  var $t = $('#inMx'), heads = $t.find('thead tr:first th').slice(0, 4), lefts = [0];
+  if(heads.length < 4) return;
   var top = 0;
   $t.find('thead tr').each(function(i){ if(i) $(this).children('th').css('top', top + 'px'); top += this.getBoundingClientRect().height; });
-  heads.each(function(i){ if(i < 2) lefts.push(lefts[i] + this.getBoundingClientRect().width); });
-  function stick($c){ $c.each(function(i){ $(this).addClass('inStick' + (i === 2 ? ' inStickEnd' : '')).css('left', lefts[i] + 'px'); }); }
+  heads.each(function(i){ if(i < 3) lefts.push(lefts[i] + this.getBoundingClientRect().width); });
+  function stick($c){ $c.each(function(i){ $(this).addClass('inStick' + (i === 3 ? ' inStickEnd' : '')).css('left', lefts[i] + 'px'); }); }
   stick(heads);
   $t.find('tbody tr').each(function(){
     var $td = $(this).children('td'), $f = $td.first();
-    if($f.attr('colspan') === '3'){ $f.addClass('inStick inStickEnd').css('left', '0px'); return; }
+    if($f.attr('colspan') === '4'){ $f.addClass('inStick inStickEnd').css('left', '0px'); return; }
     if($(this).hasClass('inNr')){ $f.addClass('inStick').css('left', '0px'); $td.eq(1).addClass('inStick inStickEnd').css('left', lefts[1] + 'px'); return; }
-    if($f.hasClass('inIng') || $(this).hasClass('inTot')) stick($td.slice(0, 3));
-    else $td.slice(0, 2).each(function(i){ $(this).addClass('inStick' + (i === 1 ? ' inStickEnd' : '')).css('left', lefts[i + 1] + 'px'); });
+    if($f.hasClass('inIng') || $(this).hasClass('inTot')) stick($td.slice(0, 4));
+    else $td.slice(0, 3).each(function(i){ $(this).addClass('inStick' + (i === 2 ? ' inStickEnd' : '')).css('left', lefts[i + 1] + 'px'); });
   });
 }
 
@@ -478,7 +501,7 @@ function inExPendRow(groups, tdCls){
   var p = IN.exPend, mats = inExMats(IN.wk);
   return '<tr class="inExPend"><td class="al inName inIng"><select class="browser-default ht25'+(p.code ? '' : ' inNeed')+'" id="inExMat">'+(p.code ? '' : '<option value="" selected>— Leaf Material —</option>')
        + mats.map(function(ing){ return '<option value="'+ing.cid+'"'+(ing.cid === p.code ? ' selected' : '')+'>'+ing.cid+' · '+ing.name+'</option>'; }).join('')+'</select></td>'
-       + '<td class="al inName">'+cmpQsIn('inExQs', p.code ? 'Search substance' : 'Select the Leaf Material first', !p.code)+'</td>'
+       + '<td class="al inName">'+cmpQsIn('inExQs', p.code ? 'Search substance' : 'Select the Leaf Material first', !p.code)+'</td><td></td>'
        + '<td class="ac">'+cmpQsDel('jsInExPendDel')+'</td>'
        + groups.map(function(g){ return g.parts.map(function(pt){ return '<td class="inGs'+tdCls[pt.mode]+'" colspan="4"></td>'; }).join(''); }).join('') + '</tr>';
 }
@@ -490,7 +513,7 @@ function inExBind(){
       var man = IN.man[k] = IN.man[k] || [];
       man.push({code:p.code, sid:s.id, name:s.name, cas:s.cas, ec:s.ec, conc:null, beh:'', res:null, reason:''});
       IN.exPend = null; inDirty(); inRender();
-      $('#inMx tr[data-key="MAN|'+(man.length - 1)+'"] .jsInBeh').focus();
+      $('#inMx tr[data-key="MAN|'+p.code+'|'+s.id+'"] .jsInBeh').focus();
     }});
 }
 // Request New Substance (수정 요청 13장) — 요청만 만들고, Canonical ID 는 Compliance / HazCom 검토 뒤에 생김
@@ -538,11 +561,16 @@ function inSubCell(r){ return '<div class="fontM nowrap">'+inSubLink(r.sub, r.co
 function inRenderDerived(){
   var rows = inRxRows();
   var rg = rows.filter(function(r){ return r.beh === 'Reacts'; });
+  // TOTAL 줄 (설계자 최종 요청 07) — 화면에 보이는 행 값(행마다 반올림한 값)을 더함
+  var rgIn = 0, rgRes = 0, rgMiss = 0;
   $('#inRgTbody').html(rg.length ? rg.map(function(r){
-    var res = r.res == null || r.res === '' ? null : +r.res;
+    var res = r.res == null || r.res === '' ? null : +r.res, rv = res == null ? null : +(r.conc * res / 100).toFixed(2);
+    rgIn += +(+r.conc || 0).toFixed(2); if(rv == null) rgMiss++; else rgRes += rv;
     return '<tr><td class="al">'+inSubCell(r)+'</td><td class="al">'+r.beh+'</td><td class="ar">'+inNum(r.conc)+'</td>'
-         + '<td class="ar">'+(res == null ? '<span class="orange-text" data-tip="Residual not entered yet">—</span>' : (r.conc * res / 100).toFixed(2))+'</td></tr>';
-  }).join('') : '<tr><td colspan="4" class="ac grey-text">No reacting substances</td></tr>');
+         + '<td class="ar">'+(rv == null ? '<span class="orange-text" data-tip="Residual not entered yet">—</span>' : rv.toFixed(2))+'</td></tr>';
+  }).join('') + '<tr class="fontB inTotRow"><td class="al fontB" colspan="2">TOTAL</td><td class="ar fontB">'+rgIn.toFixed(2)+'</td>'
+         + '<td class="ar fontB'+(rgMiss ? ' orange-text' : '')+'"'+(rgMiss ? ' data-tip="'+rgMiss+' residual'+(rgMiss > 1 ? 's' : '')+' not entered yet, not counted"' : '')+'>'+rgRes.toFixed(2)+'</td></tr>'
+    : '<tr><td colspan="4" class="ac grey-text">No reacting substances</td></tr>');
   var rm = rows.filter(function(r){ return r.beh === 'Removed' || r.beh === 'Excluded'; }).map(function(r){
     var ex = r.beh === 'Excluded', res = ex ? 0 : (r.res == null || r.res === '' ? 0 : +r.res);
     return {r:r, src:ex ? 'Excluded' : 'Removed',
@@ -550,9 +578,14 @@ function inRenderDerived(){
             val:r.conc * (1 - res / 100)};
   });
   (inRpData() || []).forEach(function(p){ var res = +p.resid; if(res < 100) rm.push({r:{sub:p.sub, cas:p.cas || '—'}, src:'Reaction Product (residual loss)', origin:p.origin, val:(+p.conc || 0) * (1 - res / 100)}); });
+  // TOTAL 줄 (설계자 최종 요청 07) — Excluded(공정 보조제) 와 실제 Removed, Reaction Product 잔류 손실을 나눠 보임
+  var rmBy = {Removed:0, Excluded:0, Loss:0};
+  rm.forEach(function(x){ var v = +x.val.toFixed(4); rmBy[x.src === 'Removed' || x.src === 'Excluded' ? x.src : 'Loss'] += v; });
+  var rmTot = '<tr class="fontB inTotRow"><td class="al fontB" colspan="2">TOTAL</td><td class="al font13">Removed '+rmBy.Removed.toFixed(4)+' / Excluded '+rmBy.Excluded.toFixed(4)+' / Residual loss '+rmBy.Loss.toFixed(4)+'</td>'
+            + '<td class="ar fontB">'+(rmBy.Removed + rmBy.Excluded + rmBy.Loss).toFixed(4)+'</td></tr>';
   $('#inRmTbody').html(rm.length ? rm.map(function(x){
     return '<tr><td class="al">'+inSubCell(x.r)+'</td><td class="al">'+x.src+'</td><td class="al">'+x.origin+'</td><td class="ar">'+x.val.toFixed(4)+'</td></tr>';
-  }).join('') : '<tr><td colspan="4" class="ac grey-text">Nothing removed</td></tr>');
+  }).join('') + rmTot : '<tr><td colspan="4" class="ac grey-text">Nothing removed</td></tr>');
 }
 
 // ── ③ Reaction Scheme ──
@@ -616,6 +649,11 @@ function inRenderRp(rows){
   function inp(i, f, v, cls){ return '<div class="aniInput '+(cls || '')+'"><input type="text" class="browser-default '+(f === 'sub' ? 'al' : 'ar')+' jsRpSet" data-i="'+i+'" data-f="'+f+'" value="'+(v == null ? '' : String(v).replace(/"/g, '&quot;'))+'"><span class="focus-border"></span></div>'; }
   if(!ed) IN_RP.pend = false;
   var pend = IN_RP.pend ? '<tr class="inRpPend"><td class="al">'+cmpQsIn('inRpQs', 'Search substance')+'</td><td colspan="7"></td><td class="ac">'+cmpQsDel('jsRpPendDel')+'</td></tr>' : '';
+  // TOTAL 줄 (설계자 최종 요청 07) — 보이는 행의 Current % · Conc % 합. Residual % 는 비율이라 안 더함
+  var rpCur = 0, rpConc = 0;
+  data.forEach(function(p){ var cc = curMap[p.sub]; if(cc) rpCur += +(+cc.conc || 0).toFixed(2); rpConc += +(+p.conc || 0).toFixed(2); });
+  var rpTot = data.length ? '<tr class="fontB inTotRow"><td class="al fontB" colspan="4">TOTAL</td><td class="ar grey-text" data-tip="Residual % is a rate per product, not summed">—</td>'
+            + '<td class="ar fontB">'+rpCur.toFixed(2)+'</td><td class="ar fontB">'+rpConc.toFixed(2)+'</td><td colspan="2"></td></tr>' : '';
   $('#inRpTbody').html(data.length || pend ? data.map(function(p, i){
     var e = eng[p.sub], div = e != null && Math.abs((+p.conc || 0) - e) > 0.009;
     var src = p.src + (div ? ' <span class="roundBox bdOrange ml5" data-tip="'+(p.divReason ? 'Override reason: '+String(p.divReason).replace(/"/g, '&quot;')+' · ' : '')+'Engine proposal '+e+'%">'+(p.divReason ? 'OVR' : 'Review')+'</span>' : '');
@@ -624,7 +662,7 @@ function inRenderRp(rows){
     return '<tr><td class="al"><span class="fontM">'+p.sub+'</span><div class="font13 grey-text">'+(p.cas || '—')+'</div></td><td class="al">'+sel(i, 'reach', IN_RP_REACH, p.reach)+'</td><td class="al">'+sel(i, 'origin', IN_RP_ORIGIN, p.origin)+'</td><td class="al">'+sel(i, 'ctype', IN_RP_CTYPE, p.ctype)+'</td>'
          + '<td class="ar">'+inp(i, 'resid', p.resid, 'inRpNum')+'</td>'+curCell+'<td class="ar">'+inp(i, 'conc', p.conc, 'inRpNum')+'</td><td class="al nowrap">'+src+'</td>'
          + '<td class="ac"><a href="javascript:;" class="jsRpDel" data-i="'+i+'" data-tip="Remove"><i class="material-symbols-outlined tiny">close</i></a></td></tr>';
-  }).join('') + pend : '<tr><td colspan="9" class="ac grey-text">No reaction products</td></tr>');
+  }).join('') + pend + rpTot : '<tr><td colspan="9" class="ac grey-text">No reaction products</td></tr>');
   if(pend) cmpQs('#inRpQs', {
     src:cmpSubQs(function(x){ return IN_RP.upd.some(function(p){ return p.cas && p.cas === x.cas; }); }),
     pick:function(x){
@@ -632,8 +670,7 @@ function inRenderRp(rows){
       IN_RP.pend = false; inRpTouch(); inRender();
       $('#inRpTbody .jsRpSet[data-i="'+(IN_RP.upd.length - 1)+'"][data-f="conc"]').focus().select();
     }});
-  var tot = data.reduce(function(a, p){ return a + (+p.conc || 0); }, 0);
-  $('#inRpNote').html('Generated Reaction Product total (Σ Conc): <span class="fontM">'+tot.toFixed(2)+'%</span> of batch'+(data.some(function(p){ return p.divReason; }) ? ' · contains governed overrides (reason logged)' : ''));
+  $('#inRpNote').html(data.some(function(p){ return p.divReason; }) ? 'Contains governed overrides (reason logged)' : '');   // 합계는 TOTAL 줄로 (설계자 최종 요청 07)
 }
 function inRpSet(i, f, v){
   var p = IN_RP.upd[i]; if(!p) return;
@@ -901,7 +938,11 @@ $(function(){
     else (IN.dec[IN.wk] = IN.dec[IN.wk] || {})[r.key] = {beh:r.beh, res:v};
     inDirty(); inRender();
   });
-  $('#inMx').on('change', '.jsInConc', function(){ var r = rowOf(this), v = parseFloat($(this).val()); if(!isNaN(v)){ IN.man[IN.wk][r.manual].conc = v; inDirty(); inRender(); } });
+  // 넣은 값은 그 행 UoM 기준 → % 로 바꿔 저장 (반올림 없음)
+  $('#inMx').on('change', '.jsInConc', function(){ var r = rowOf(this), v = parseFloat(String($(this).val()).replace(/,/g, '')); if(!isNaN(v) && v >= 0){ IN.man[IN.wk][r.manual].conc = v / IN_UOM[inUom(r.key)]; inDirty(); inRender(); }
+    else { tlToast({html:'Enter a value of 0 or more. Remove the row with x instead', type:'warn'}); inRenderMx(); } });   // 칸을 저장된 값으로 되돌림
+  // UoM 바꾸기 — 값의 뜻은 그대로(저장된 % 는 안 바뀜), 표만 다시 그림
+  $('#inMx').on('change', '.jsInUom', function(){ var key = $(this).closest('tr').data('key'); (IN.uom[IN.wk] = IN.uom[IN.wk] || {})[key] = $(this).val(); inRenderMx(); });
   $('#inMx').on('change', '.jsInReason', function(){ var r = rowOf(this); IN.man[IN.wk][r.manual].reason = $.trim($(this).val()); inDirty(); inRender(); });
   $('#inMx').on('click', '.jsInManDel', function(){ var r = rowOf(this); IN.man[IN.wk].splice(r.manual, 1); inDirty(); inRender(); });
   // Source Not Ready

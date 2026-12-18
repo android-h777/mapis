@@ -1,108 +1,141 @@
 // EU REACH Composition 탭 (EU REACH 가이드 Part 2, 2026-12-18) — 옛 Monomer Composition 카드를 대신함
-//   카드 넷: Source CBOM(고르기 · Simulate) → REACH Compositions(P / E 비교 · Update) → Calculation Trace → Approval(REACH 결재 · 이력 · Legal)
-//   계산 · 검사 = composition_reach.js, 예시 데이터 · 판단 문구 = composition_reach_data.js
-//   결재 = 이 탭 전용 REACH 요청(판단 5) — Plant(CBOM) · Master 결재와 따로, 서로 막지 않음. 결재 모양은 Master 탭과 같음
-//   저장 = Kind 별 Save Draft + 왼쪽 아래 공통 Save(열린 것 모두, 판단 9). 이 브라우저(localStorage)에 CI · Kind 별로
-//   판단 표시 = 빨간 느낌표 아이콘(.cmpJudge) + 점선 영역(.cmpJudgeArea). 탭 줄 오른쪽 스위치로 숨김, 목록으로 전체
+//   카드 넷: Source CBOM(CBOM Revisions 열 머리 라디오로 출처 고르기) → REACH Compositions(P / E 비교 · Update) → Calculation Trace → Approval(REACH 결재 · Legal, Version History 는 모달)
+//   계산 · 검사 = composition_reach.js, 예시 데이터 = composition_reach_data.js
+//   Update 하나 = Precursor + EU REACH 함께 (Plant 의 Input · Item 처럼 버전 하나, 2026-12-18 사용자 결정)
+//     CBOM 은 고치는 대상이 아니라 계산 입력 — 고르면 자동 계산되고 바로 편집(두 Kind Update 를 채워 엶). 편집 중에도 다른 CBOM 을 고를 수 있음:
+//     손대지 않은 Kind 만 새 계산값으로 다시 채우고 고친 Kind 는 그대로(판단 12). 버리기 = REACH Update 의 Cancel Update 하나 (2026-12-18 사용자 결정)
+//     CBOM 이 없는 품목(신규 CI · Direct Item)은 같은 표 자리의 'Manual, no CBOM' 라디오
+//     Active CBOM 이 없는 품목(NPI 등)은 Working Draft CBOM 도 계산할 수 있음(가이드 R07, 판단 11). 결재 = 이 탭 전용 REACH 요청(판단 5)
+//   저장 = Save Draft + 왼쪽 아래 공통 Save(판단 9). 이 브라우저(localStorage)에 CI · Kind 별로
 
 var RC = {
-  ci: 'E14P60K', ciLbl: '', sel: null, onlyRel: false, sim: null, view: 'LATEST', open: {P:true, E:true},
+  ci: 'E14P60K', ciLbl: '', onlyRel: false, sim: null, view: 'LATEST', open: {P:true, E:true},
   k: {P:{cur:null, d:null, hist:[]}, E:{cur:null, d:null, hist:[]}},
   ap: {status:'NONE', appr:null, last:[], submitComment:'', submittedAt:'', returnComment:''},
   n: 0,            // 승인된 REACH 요청 수 (Rev 번호)
   pend: null,      // Add Substance 빈 줄 — 'P' | 'E'
-  judge: true, ready: false
+  ready: false, later: false, md: false
 };
 var RC_KIND = {P:'Precursor', E:'EU REACH'};
-var RC_BASIS = {MANUAL:'Manual', CURRENT:'Copy Current', SIMULATED:'Copy Simulated'};
+var RC_BASIS = {MANUAL:'Manual', CURRENT:'Copy Current', SIMULATED:'Copy Simulated', CARRIED:'Unchanged'};
 
 // ── 작은 도구 ──
 function rcEsc(t){ return apEsc(t == null ? '' : t); }
 function rcSub(sid){ return CMP_SUBM.find(function(s){ return s.id === sid; }) || {id:sid, name:sid, cas:''}; }
-function rcJ(id){ return '<i class="material-icons cmpJudge" data-tip="'+rcEsc(rcJudgeTip(id))+'">priority_high</i>'; }
 function rcChip(cls, t, tip){ return '<span class="roundBox '+cls+'"'+(tip ? ' data-tip="'+rcEsc(tip)+'"' : '')+'>'+rcEsc(t)+'</span>'; }
 function rcBtn(cls, icon, label, extra, off, tip){ return '<a href="javascript:;" class="waves-effect waves-light hBtn hSmall '+cls+(off ? ' disabled' : '')+'"'+(extra || '')+(tip ? ' data-tip="'+rcEsc(tip)+'"' : '')+'><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+label+'</span></a>'; }
 function rcLocked(){ return RC.ap.status === 'IN_REVIEW'; }
 function rcFresh(){ return typeof FR !== 'undefined' && !!FR; }
 function rcDirect(){ return typeof IT !== 'undefined' && !!IT.direct; }
-function rcNext(k){ var c = RC.k[k].cur; return c ? c.rev + 1 : 1; }
+function rcOpen(){ return !!(RC.k.P.d || RC.k.E.d); }
+function rcCurV(){ return Math.max(RC.k.P.cur ? RC.k.P.cur.rev : 0, RC.k.E.cur ? RC.k.E.cur.rev : 0); }
+function rcNext(){ return rcCurV() + 1; }   // 두 Kind 가 버전 하나
 function rcTkOf(v){ return cmpRcNumOk(v) ? cmpRcTk(v) : null; }
 
-// ── Source CBOM 열 — Active CBOM 마다 하나 + 열린 Working Draft (fresh = 신규 CI 의 v1 초안 하나, Direct Item = 없음) ──
+// ── Source CBOM — Active CBOM. Active 가 하나도 없는 품목(NPI 등)만 Working Draft CBOM (판단 11). 신규 CI · Direct Item 은 CBOM 없음 ──
 function rcCols(){
-  if(rcFresh()){
-    return [{id:'FR', plant:'', lbl:FR.cb+' v1', wd:true, lines:FR.s.rows.map(function(r){ return {cid:r.cid, name:r.name, type:r.type, pct:r.qty === '' || r.qty == null ? null : Number(r.qty)}; })}];
-  }
-  if(rcDirect()) return [];
-  var a = [];
-  BW_CTX.forEach(function(c){
-    if(!c.noActive) a.push({id:c.key+'|A', key:c.key, plant:c.plant, lbl:c.cbom+' '+c.ver, wd:false, ctx:c,
-      lines:BW_ING.filter(function(g){ return g.cb[c.key] && g.cb[c.key].val != null; }).map(function(g){ return {cid:g.cid, name:g.name, type:g.cb[c.key].type, pct:g.cb[c.key].val}; })});
-    var d = BW_DRAFT[c.key];
-    if(d) a.push({id:c.key+'|D', key:c.key, plant:c.plant, lbl:bwDraftId(c.key), wd:true, ctx:c, same:!bwRev(c.key),
-      lines:BW_ING.filter(function(g){ return d.lines[g.cid] && d.lines[g.cid].val != null; }).map(function(g){ return {cid:g.cid, name:g.name, type:d.lines[g.cid].type, pct:d.lines[g.cid].val}; })});
+  if(rcFresh() || rcDirect()) return [];
+  var act = BW_CTX.filter(function(c){ return !c.noActive; });
+  if(act.length) return act.map(function(c){
+    return {id:c.key, plant:c.plant, lbl:c.cbom+' '+c.ver, ctx:c, wd:false,
+      lines:BW_ING.filter(function(g){ return g.cb[c.key] && g.cb[c.key].val != null; }).map(function(g){ return {cid:g.cid, name:g.name, type:g.cb[c.key].type, pct:g.cb[c.key].val}; })};
   });
-  return a;
+  return BW_CTX.filter(function(c){ return BW_DRAFT[c.key]; }).map(function(c){
+    var d = BW_DRAFT[c.key];
+    return {id:c.key, plant:c.plant, lbl:(d.code || c.cbom)+' '+d.ver, ctx:c, wd:true,
+      lines:BW_ING.filter(function(g){ return d.lines[g.cid] && d.lines[g.cid].val != null; }).map(function(g){ return {cid:g.cid, name:g.name, type:d.lines[g.cid].type, pct:d.lines[g.cid].val}; })};
+  });
 }
 function rcCol(id){ return rcCols().find(function(c){ return c.id === id; }) || null; }
-
-// ── Simulate — 고른 열 하나로 두 Kind 를 따로 계산. Current · Update 는 그대로 (가이드 ④) ──
-function rcSimulate(){
-  var col = rcCol(RC.sel); if(!col) return;
-  var lines = JSON.parse(JSON.stringify(col.lines));
-  RC.sim = {col:col.id, lbl:col.lbl, plant:col.plant, wd:col.wd, at:bwNow(), lines:lines, P:cmpReachCalc(lines, 'P', RC_ING), E:cmpReachCalc(lines, 'E', RC_ING)};
-  var bl = ['P', 'E'].filter(function(k){ return !RC.sim[k].ok; }).map(function(k){ return RC_KIND[k]; });
-  tlToast({html:'Simulated from '+rcEsc(col.lbl)+(bl.length ? ', '+bl.join(' and ')+' blocked' : ''), type:bl.length ? 'warn' : 'ok'});
-  rcRender();
-  $('html, body').animate({scrollTop:$('#pjContCard_reachWork').offset().top - parseFloat($('.contArea').css('margin-top'))}, {queue:false, duration:400});
+// CBOM 합계 (설계자 최종 요청 11) — TOTAL = 모든 줄, included = Blend · Reagent · Separates, excluded = 나머지. BOM Workspace 와 같은 판정(cmpTot)
+function rcColTot(c){ return cmpTot(c.lines.map(function(l){ return {val:l.pct, type:l.type}; }), CMP_RC_TYPES); }
+function rcColOk(c){ return cmpTotOk(rcColTot(c).all, c.wd && bwTolling()); }
+// 고른 출처가 지금 유효하지 않으면 그 사유 — 고를 때 · 새로고침 복원 · 상신 세 곳에서 같은 판정
+//   + 고른 뒤 그 CBOM 줄(값 · Type)이 바뀌었으면 계산이 낡은 것 → 같은 열을 다시 골라 재계산할 때까지 상신 막음
+function rcColSig(c){ return JSON.stringify(c.lines.map(function(l){ return [l.cid, l.type, l.pct]; })); }
+function rcSrcStale(){ var c = RC.sim ? rcCol(RC.sim.col) : null; return !!(c && RC.sim.sig && rcColSig(c) !== RC.sim.sig); }
+function rcSrcBad(){
+  var c = RC.sim ? rcCol(RC.sim.col) : null;
+  if(c && !rcColOk(c)) return 'Source CBOM '+RC.sim.lbl+': '+cmpTotMsg(rcColTot(c).all);
+  return rcSrcStale() ? 'Source CBOM '+RC.sim.lbl+' changed after it was selected. Select it again in CBOM Revisions to recalculate' : '';
 }
+function rcSimOf(col, at){ var lines = JSON.parse(JSON.stringify(col.lines)); return {col:col.id, lbl:col.lbl+(col.wd ? ' Working Draft' : ''), plant:col.plant, at:at, lines:lines, sig:rcColSig(col), P:cmpReachCalc(lines, 'P', RC_ING), E:cmpReachCalc(lines, 'E', RC_ING)}; }
 
-// ── Update (Kind 별 Draft) ──
-//   d = {basis, baseRev, rows:[{sid, conc(글자), ct}], base:[같은 모양 — 바뀜 판정 기준], src:{lbl, wd, at, lines, trace}|null, reason, dirty, savedAt, chk}
+
+// ── Update — 두 Kind 를 함께 열고 닫음 ──
+//   d = {basis, baseRev, rows:[{sid, conc(글자), ct}], base:[바뀜 판정 기준], src:{lbl, at, trace}|null(Simulated 를 복사했을 때), reason, dirty, savedAt, chk}
 function rcRowsOf(rows, k){ return rows.map(function(r){ return {sid:r.sid, conc:r.tk != null ? (r.tk / CMP_RC_TK).toFixed(4) : (r.conc == null ? '' : Number(r.conc).toFixed(4)), ct:k === 'P' ? (r.ct || '') : ''}; }); }
-function rcStart(k, basis){
+function rcFill(k, basis){
+  var K = RC.k[k], d = K.d, s = RC.sim;
+  d.basis = basis; d.rows = basis === 'SIMULATED' ? rcRowsOf(s[k].rows, k) : K.cur ? rcRowsOf(K.cur.rows, k) : [];
+  d.base = JSON.parse(JSON.stringify(d.rows)); d.src = basis === 'SIMULATED' ? {lbl:s.lbl, at:s.at, trace:s[k].trace} : null;
+  d.reason = ''; d.dirty = true; d.chk = null;
+}
+function rcNewD(k){ RC.k[k].d = {basis:'', baseRev:RC.k[k].cur ? RC.k[k].cur.rev : 0, rows:[], base:[], src:null, reason:'', dirty:true, savedAt:'', chk:null}; }
+// 출처 고르기 — 처음이면 Update 를 엶: 계산된 Kind 는 Simulated · BLOCK 된 Kind 는 Current 로 (판단 10)
+//   CBOM 이 없는 품목은 id 없이(Manual) — 두 Kind 모두 Current 값(없으면 빈 칸)에서
+//   열려 있으면 출처만 바꿈 — 손대지 않은 Kind(값 · 사유 그대로)는 새 계산으로 다시 채우고, 고친 Kind 는 그대로 둠 (판단 12)
+function rcSelect(id){
   if(rcLocked()) return;
-  var K = RC.k[k], rows = [], src = null;
-  if(basis === 'CURRENT') rows = rcRowsOf(K.cur.rows, k);
-  if(basis === 'SIMULATED'){ var s = RC.sim; rows = rcRowsOf(s[k].rows, k); src = {lbl:s.lbl, plant:s.plant, wd:s.wd, col:s.col, at:s.at, lines:s.lines, trace:s[k].trace}; }
-  K.d = {basis:basis, baseRev:K.cur ? K.cur.rev : 0, rows:rows, base:JSON.parse(JSON.stringify(rows)), src:src, reason:'', dirty:true, savedAt:'', chk:null};
-  rcApSync();
-  tlToast({html:RC_KIND[k]+' Update '+(basis === 'MANUAL' ? 'started (Manual)' : 'filled from '+(basis === 'CURRENT' ? 'Current v'+K.cur.rev : rcEsc(src.lbl)+' simulation')), type:'ok'});
+  var col = id ? rcCol(id) : null; if(id && !col) return;
+  if(col && !rcColOk(col)){ tlToast({html:rcEsc(cmpTotMsg(rcColTot(col).all)), type:'warn'}); rcRender(); return; }   // 100% 가 아닌 CBOM 은 계산에 안 씀
+  if(rcOpen() && (RC.sim ? RC.sim.col : null) === (col ? col.id : null) && !rcSrcStale()) return;   // 바뀐 출처는 같은 열을 다시 골라 재계산
+  var first = !rcOpen();
+  RC.sim = col ? rcSimOf(col, bwNow()) : null;
+  function base(k){ return RC.sim && RC.sim[k].ok ? 'SIMULATED' : (RC.k[k].cur ? 'CURRENT' : 'MANUAL'); }
+  var refill = [], kept = [];
+  ['P', 'E'].forEach(function(k){
+    if(first){ rcNewD(k); rcFill(k, base(k)); return; }
+    var d = RC.k[k].d;
+    if(!rcChanged(k) && !$.trim(d.reason)){ rcFill(k, base(k)); refill.push(RC_KIND[k]); } else kept.push(RC_KIND[k]);
+  });
+  var bl = RC.sim ? ['P', 'E'].filter(function(k){ return !RC.sim[k].ok; }).map(function(k){ return RC_KIND[k]; }) : [];
+  rcApSync(); rcStoreSt();
+  var msg = first ? (col ? rcEsc(RC.sim.lbl)+' selected, calculated and open for edit' : 'Manual selected, Precursor and EU REACH open for edit from Current')
+    : 'Source changed to '+rcEsc(RC.sim.lbl)+(refill.length ? '. Refilled: '+refill.join(', ') : '')+(kept.length ? '. Kept your changes: '+kept.join(', ')+', use Copy Simulated to take the new result' : '');
+  tlToast({html:msg+(bl.length ? '. '+bl.join(' and ')+' blocked' : ''), type:bl.length || kept.length ? 'warn' : 'ok'});
   rcRender();
 }
-function rcArm($b, txt){
+function rcArm($b, txt, icon){
   if(RC.later){ var sel = rcSelOf($b[0]); rcFlush(); $b = $(sel).first(); }   // 입력 끝난 값이 먼저 화면에 반영된 뒤 새 버튼에 표시
-  var cls = $b.attr('class'), lbl = $b.find('.label').text();
+  var cls = $b.attr('class'), lbl = $b.find('.label').text(), $i = $b.find('i'), ico = $i.text();
   $b.addClass('jsArmed hViva').removeClass('hGrey').find('.label').text(txt);
-  setTimeout(function(){ if($b.hasClass('jsArmed') && document.body.contains($b[0])) $b.attr('class', cls).find('.label').text(lbl); }, 3000);
+  if(icon) $i.text(icon);
+  setTimeout(function(){ if($b.hasClass('jsArmed') && document.body.contains($b[0])){ $b.attr('class', cls).find('.label').text(lbl); $i.text(ico); } }, 3000);
 }
-// 이미 값이 있으면 덮어쓸지 확인 (가이드: 기존 입력이 있으면 확인) — 두 번 누름(jsArmed)
+// Kind 하나를 Current / Simulated 로 다시 채움 — 고친 값이 있으면 두 번 누름(jsArmed)
 function rcCopy(k, basis, $b){
-  var d = RC.k[k].d;
-  if(d && (d.rows.length || $.trim(d.reason)) && !$b.hasClass('jsArmed')){
-    rcArm($b, 'Click again to replace'); return;
-  }
-  rcStart(k, basis);
+  var d = RC.k[k].d; if(!d || rcLocked()) return;
+  if((rcChanged(k) || $.trim(d.reason)) && !$b.hasClass('jsArmed')){ rcArm($b, 'Click again to replace'); return; }
+  rcFill(k, basis);
+  tlToast({html:RC_KIND[k]+' Update filled from '+(basis === 'CURRENT' ? 'Current v'+RC.k[k].cur.rev : rcEsc(RC.sim.lbl)+' simulation'), type:'ok'});
+  rcRender();
 }
-function rcCancel(k, $b){
-  if(!$b.hasClass('jsArmed')){
-    rcArm($b, 'Click again to discard'); return;
-  }
-  RC.k[k].d = null; rcStoreDel(k); rcApSync();
-  tlToast({html:RC_KIND[k]+' Update discarded, Current kept', type:'info'});
+// Cancel Update — Update 를 버리고 출처 선택도 풂. 고친 값 · 사유 · 저장본이 있을 때만 한 번 더 누름(Plant 와 같은 규칙)
+function rcCancel($b){
+  var kept = ['P', 'E'].some(function(k){ var d = RC.k[k].d; return d && (rcChanged(k) || !!$.trim(d.reason) || !!d.savedAt); });
+  if(kept && !$b.hasClass('jsArmed')){ rcArm($b, 'Discard All Changes', 'delete'); return; }
+  ['P', 'E'].forEach(function(k){ RC.k[k].d = null; rcStoreDel(k); });
+  RC.sim = null; RC.pend = null; rcApSync(); rcStoreSt();
+  tlToast({html:'EU REACH Update cancelled, Current kept', type:'info'});
   rcRender();
 }
 function rcSig(rows){ return rows.map(function(r){ var t = rcTkOf(r.conc); return r.sid+'='+(t == null ? String(r.conc) : t)+'/'+(r.ct || ''); }).sort().join('|'); }
 function rcChanged(k){ var d = RC.k[k].d; return !!d && rcSig(d.rows) !== rcSig(d.base); }
-function rcSameAsCur(k){ var d = RC.k[k].d, c = RC.k[k].cur; return !!d && !!c && rcSig(d.rows) === rcSig(rcRowsOf(c.rows, k)); }
+// 이 Kind 는 이번 Update 에서 그대로인가 — Current 와 같거나, Current 가 없고 비어 있음 → 새 버전에 그대로 넘어감 / Not Created 로 남음
+function rcIdle(k){ var K = RC.k[k], d = K.d; return !!d && (K.cur ? rcSig(d.rows) === rcSig(rcRowsOf(K.cur.rows, k)) : !d.rows.length); }
 function rcCheck(k){
   var d = RC.k[k].d;
+  if(rcIdle('P') && rcIdle('E')) return {ok:false, issues:[{code:'NO_CHANGE', msg:'Precursor and EU REACH are both the same as Current, nothing to approve.', sid:''}]};
+  if(rcIdle(k)) return {ok:true, issues:[], idle:true};
+  var sb = rcSrcBad(); if(sb) return {ok:false, issues:[{code:'SOURCE_CBOM', msg:sb, sid:''}]};
   return cmpReachCheck(d.rows, k, {known:function(sid){ return CMP_SUBM.some(function(s){ return s.id === sid; }); },
-    reasonNeed:d.basis === 'MANUAL' || rcChanged(k), reason:d.reason, same:rcSameAsCur(k)});
+    reasonNeed:d.basis === 'MANUAL' || rcChanged(k), reason:d.reason});
 }
-function rcValidate(k){
-  var d = RC.k[k].d; d.chk = rcCheck(k);
-  tlToast({html:RC_KIND[k]+(d.chk.ok ? ' Update validated' : ' Update: '+d.chk.issues.length+' check'+(d.chk.issues.length > 1 ? 's' : '')+' failed'), type:d.chk.ok ? 'ok' : 'warn'});
+function rcValidate(){
+  var bad = 0;
+  ['P', 'E'].forEach(function(k){ var d = RC.k[k].d; d.chk = rcCheck(k); bad += d.chk.ok ? 0 : d.chk.issues.length; });
+  tlToast({html:bad ? 'EU REACH Update: '+bad+' check'+(bad > 1 ? 's' : '')+' failed' : 'EU REACH Update validated', type:bad ? 'warn' : 'ok'});
   rcRender();
 }
 function rcTouch(k){ var d = RC.k[k].d; d.dirty = true; d.chk = null; rcLater(); }
@@ -121,7 +154,7 @@ function rcFlush(){
 }
 
 // ── 저장 — CI · Kind 별 키. 저장이 실제로 된 뒤에만 Saved 표시 ──
-function rcKey(k){ return 'cmpReach:v1:'+RC.ci+':'+k; }
+function rcKey(k){ return 'cmpReach:v2:'+RC.ci+':'+k; }
 function rcStore(k){
   var d = RC.k[k].d; if(!d) return true;
   var at = bwNow(), o = $.extend({}, d, {dirty:false, savedAt:at, chk:null});
@@ -129,27 +162,23 @@ function rcStore(k){
   d.dirty = false; d.savedAt = at; return true;
 }
 function rcStoreDel(k){ try { localStorage.removeItem(rcKey(k)); } catch(e){} }
-function rcSave(k){
-  if(rcLocked()) return;
-  var ok = rcStore(k), d = RC.k[k].d, c = ok ? rcCheck(k) : null;
-  tlToast(ok ? {html:RC_KIND[k]+' saved as '+(c.ok ? 'Validated' : 'Incomplete')+' Draft', type:'ok'} : {html:RC_KIND[k]+' could not be saved, browser storage unavailable', type:'warn'});
-  if(ok) d.chk = c;
-  rcRender();
-}
-// 공통 Save — 바뀐 REACH Draft 모두 (quiet = 다른 화면 저장과 같이 불릴 때 성공 토스트 생략)
+// Save Draft · 공통 Save — 두 Kind 를 함께 (quiet = 다른 화면 저장과 같이 불릴 때 성공 토스트 생략)
 function rcSaveAll(quiet){
-  if(rcLocked()) return true;
-  var ks = ['P', 'E'].filter(function(k){ return RC.k[k].d && RC.k[k].d.dirty; }); if(!ks.length) return true;
-  var bad = ks.filter(function(k){ var ok = rcStore(k); if(ok) RC.k[k].d.chk = rcCheck(k); return !ok; });
-  if(bad.length) tlToast({html:'EU REACH: '+bad.map(function(k){ return RC_KIND[k]; }).join(' and ')+' not saved, browser storage unavailable', type:'warn'});
-  else if(!quiet) tlToast({html:'EU REACH saved: '+ks.map(function(k){ return RC_KIND[k]; }).join(' and '), type:'ok'});
+  if(rcLocked() || !rcOpen()) return true;
+  if(!rcDirty()){ if(!quiet) tlToast({html:'EU REACH Update has no unsaved change', type:'info'}); return true; }
+  var bad = ['P', 'E'].filter(function(k){ var ok = rcStore(k); if(ok) RC.k[k].d.chk = rcCheck(k); return !ok; });
+  if(bad.length) tlToast({html:'EU REACH Update not saved, browser storage unavailable', type:'warn'});
+  else if(!quiet){
+    var ok = ['P', 'E'].every(function(k){ return RC.k[k].d.chk.ok; });
+    tlToast({html:'EU REACH saved as '+(ok ? 'Validated' : 'Incomplete')+' Draft', type:'ok'});
+  }
   rcRender();
   return !bad.length;
 }
 // 결재 상태 · Rev · Current · 이력 — 새로고침해도 결재 중 · 승인 결과가 남게 (Draft 와 같은 CI 키 아래)
-function rcStKey(){ return 'cmpReach:v1:'+RC.ci+':state'; }
+function rcStKey(){ return 'cmpReach:v2:'+RC.ci+':state'; }
 function rcStoreSt(){
-  var A = RC.ap, o = {n:RC.n, ap:{status:A.status, appr:A.appr, last:A.last, submitComment:A.submitComment, submittedAt:A.submittedAt, returnComment:A.returnComment},
+  var A = RC.ap, o = {n:RC.n, sim:RC.sim ? {col:RC.sim.col, at:RC.sim.at, sig:RC.sim.sig} : null, ap:{status:A.status, appr:A.appr, last:A.last, submitComment:A.submitComment, submittedAt:A.submittedAt, returnComment:A.returnComment},
     P:{cur:RC.k.P.cur, hist:RC.k.P.hist}, E:{cur:RC.k.E.cur, hist:RC.k.E.hist}};
   try { localStorage.setItem(rcStKey(), JSON.stringify(o)); } catch(e){}
 }
@@ -158,57 +187,45 @@ function rcStrs(o, ks){ return !!o && typeof o === 'object' && ks.every(function
 function rcRowsOk(a){ return Array.isArray(a) && a.every(function(r){ return rcStrs(r, ['sid', 'conc', 'ct']); }); }
 function rcDraftOk(o){
   return rcStrs(o, ['basis', 'reason', 'savedAt']) && !!RC_BASIS[o.basis] && typeof o.baseRev === 'number' && rcRowsOk(o.rows) && rcRowsOk(o.base)
-    && (o.src === null || rcStrs(o.src, ['lbl', 'at', 'col']) && Array.isArray(o.src.lines) && Array.isArray(o.src.trace)
-        && o.src.trace.every(function(t){ return rcStrs(t, ['cid', 'name', 'st']) && Array.isArray(t.terms); }));
+    && (o.src === null || rcStrs(o.src, ['lbl', 'at']) && Array.isArray(o.src.trace) && o.src.trace.every(function(t){ return rcStrs(t, ['cid', 'name', 'st']) && Array.isArray(t.terms); }));
 }
 function rcVerOk(v){ return v === null || !!v && typeof v === 'object' && typeof v.rev === 'number' && rcStrs(v, ['src', 'at']) && Array.isArray(v.rows); }
 function rcLoad(){
+  var t = null, sc = null;
   try {
-    var t = JSON.parse(localStorage.getItem(rcStKey()) || 'null');
+    t = JSON.parse(localStorage.getItem(rcStKey()) || 'null');
     if(t && typeof t.n === 'number' && t.ap && /^(NONE|DRAFT|IN_REVIEW|RETURNED)$/.test(t.ap.status) && (t.ap.appr === null || Array.isArray(t.ap.appr)) && Array.isArray(t.ap.last)
        && ['P', 'E'].every(function(k){ return t[k] && rcVerOk(t[k].cur) && Array.isArray(t[k].hist) && t[k].hist.every(rcVerOk); })){
       RC.n = t.n; $.extend(RC.ap, t.ap);
       ['P', 'E'].forEach(function(k){ RC.k[k].cur = t[k].cur; RC.k[k].hist = t[k].hist; });
     }
+    sc = t && rcStrs(t.sim, ['col', 'at']) ? rcCol(t.sim.col) : null;
   } catch(e){}
-  ['P', 'E'].forEach(function(k){
-    try {
-      var o = JSON.parse(localStorage.getItem(rcKey(k)) || 'null');
-      if(rcDraftOk(o)){ o.dirty = false; o.chk = null; RC.k[k].d = o; } else if(o) rcStoreDel(k);
-    } catch(e){ rcStoreDel(k); }
-  });
+  var ds = {};
+  ['P', 'E'].forEach(function(k){ try { var o = JSON.parse(localStorage.getItem(rcKey(k)) || 'null'); if(rcDraftOk(o)) ds[k] = o; } catch(e){} });
+  if(ds.P && ds.E){   // 두 Kind 가 함께 있어야 한 Update — 한쪽만 남았으면 버림
+    ['P', 'E'].forEach(function(k){ ds[k].dirty = false; ds[k].chk = null; delete ds[k].cb; RC.k[k].d = ds[k]; });
+    // 고른 출처를 그대로 살리고 고른 때의 줄 서명을 이어받음 — 그 사이 100% 가 아니게 됐거나 값이 바뀌었으면 rcSrcBad 가 상신을 막고 다시 고르게 함
+    if(sc){ RC.sim = rcSimOf(sc, t.sim.at); if(typeof t.sim.sig === 'string') RC.sim.sig = t.sim.sig; }
+  } else ['P', 'E'].forEach(rcStoreDel);
   rcApSync();
 }
 function rcDirty(){ return ['P', 'E'].some(function(k){ return RC.k[k].d && RC.k[k].d.dirty; }); }
 
-// ── REACH 결재 (판단 5) — Master 탭 결재와 같은 흐름. 열린 Draft 가 있으면 요청이 열림 ──
-function rcOpenKs(){ return ['P', 'E'].filter(function(k){ return !!RC.k[k].d; }); }
+// ── REACH 결재 (판단 5) — Master 탭 결재와 같은 흐름. Update 가 열려 있으면 요청이 열림 ──
 function rcApSync(){
-  var open = rcOpenKs().length > 0;
+  var open = rcOpen();
   if(open && RC.ap.status === 'NONE'){ RC.ap.status = 'DRAFT'; RC.ap.appr = apLine(); RC.ap.returnComment = ''; }
   if(!open && RC.ap.status !== 'NONE'){ RC.ap.status = 'NONE'; RC.ap.appr = null; if(RC.ready) rcStoreSt(); }
 }
-// Working Draft 에서 복사한 Update 를 막아야 하나 — 그 초안이 아직 열려 있거나, 닫혔는데 지금 Active 와 값이 다르면(취소됨) 막음
-function rcLineSig(lines){ return (lines || []).map(function(l){ return l.cid+'='+cmpRcPct(l.pct)+'/'+(l.type || ''); }).sort().join('|'); }
-function rcWdBlock(src){
-  if(!src || !src.wd) return false;
-  if(rcCol(src.col)) return true;
-  var act = src.col ? rcCol(src.col.replace(/\|D$/, '|A')) : null;
-  return !act || rcLineSig(act.lines) !== rcLineSig(src.lines);
-}
 function rcReqId(){ return 'EU REACH '+apRevLbl(RC.n + 1); }
 function rcApAct(act){
-  var A = RC.ap, today = bwNow().slice(0, 10), id = rcReqId(), ks = rcOpenKs();
+  var A = RC.ap, today = bwNow().slice(0, 10), id = rcReqId();
   function pending(){ return A.appr.find(function(r){ return r.st === 'pending'; }); }
   if(act === 'submit'){
     if(rcDirty() && !rcSaveAll(true)) return;
-    var bad = ks.filter(function(k){ RC.k[k].d.chk = rcCheck(k); return !RC.k[k].d.chk.ok; });
+    var bad = ['P', 'E'].filter(function(k){ RC.k[k].d.chk = rcCheck(k); return !RC.k[k].d.chk.ok; });
     if(bad.length){ tlToast({html:'Check failed: '+RC_KIND[bad[0]]+', '+rcEsc(RC.k[bad[0]].d.chk.issues[0].msg), type:'warn'}); rcRender(); return; }
-    var wd = ks.filter(function(k){ return rcWdBlock(RC.k[k].d.src); });
-    if(wd.length){
-      var gone = !rcCol(RC.k[wd[0]].d.src.col);
-      tlToast({html:RC_KIND[wd[0]]+' was simulated from Working Draft '+rcEsc(RC.k[wd[0]].d.src.lbl)+(gone ? ', which is no longer open and differs from the Active CBOM. Simulate the Active CBOM again.' : '. Submit it after that CBOM is approved, or copy a simulation of an Active CBOM.'), type:'warn'}); return;
-    }
     bwAsk('Submit for Approval: '+id, 'Change summary / approval comment', 'Submit', function(cm){
       A.status = 'IN_REVIEW'; A.submitComment = cm; A.submittedAt = bwNow(); A.returnComment = '';
       A.appr.forEach(function(r, i){ if(i){ r.st = ''; r.date = '-'; } }); A.appr[0].st = 'drafted'; A.appr[0].date = today; A.appr[1].st = 'pending';
@@ -222,16 +239,20 @@ function rcApAct(act){
     var next = A.appr.find(function(r){ return r.st === ''; });
     if(next){ next.st = 'pending'; tlToast({html:id+' step approved', type:'ok'}); }
     else {
-      var done = ks.map(function(k){
-        var K = RC.k[k], d = K.d, v = rcNext(k);
-        if(K.cur) K.hist.unshift($.extend({}, K.cur, {k:k}));
-        K.cur = {rev:v, src:d.src ? d.src.lbl : 'Manual', basis:d.basis, at:today, req:id, reason:d.reason,
-                 rows:d.rows.map(function(r){ return {sid:r.sid, conc:Number(r.conc), ct:r.ct}; })};
+      // 새 버전 하나 — 바뀐 Kind 는 Update 값, 그대로인 Kind 는 같은 값으로 넘어감, Current 가 없고 비운 Kind 는 Not Created 그대로
+      var v = rcNext(), chg = [];
+      ['P', 'E'].forEach(function(k){
+        var K = RC.k[k], d = K.d, idle = rcIdle(k);
+        if(idle && !K.cur){ K.d = null; rcStoreDel(k); return; }
+        if(K.cur) K.hist.unshift($.extend({}, K.cur));
+        K.cur = idle ? $.extend({}, K.cur, {rev:v, basis:'CARRIED', at:today, req:id, reason:''})
+          : {rev:v, src:d.src ? d.src.lbl : d.basis === 'CURRENT' && K.cur ? K.cur.src : 'Manual', basis:d.basis, at:today, req:id, reason:d.reason,
+             rows:d.rows.map(function(r){ return {sid:r.sid, conc:Number(r.conc), ct:r.ct}; })};
+        if(!idle) chg.push(RC_KIND[k]);
         K.d = null; rcStoreDel(k);
-        return RC_KIND[k]+' v'+v;
       });
-      RC.n++; A.last = A.appr; A.appr = null; A.status = 'NONE';
-      tlToast({html:id+' approved: '+done.join(' and ')+' now Current', type:'ok'});
+      RC.n++; RC.sim = null; A.last = A.appr; A.appr = null; A.status = 'NONE';
+      tlToast({html:id+' approved: v'+v+' now Current ('+chg.join(' and ')+' changed)', type:'ok'});
     }
   } else if(act === 'reject'){
     bwAsk('Reject: '+id, 'Reason', 'Reject', function(rc){
@@ -254,46 +275,55 @@ function rcRender(){
   rcApSync();
   rcRenderSrc(); rcRenderWork(); rcRenderTrace(); rcRenderAp(); rcRenderBar();
   rcHdrSync();
-  $('#rcJ5').text('priority_high').attr('data-tip', rcJudgeTip('8'));
-  $('body').toggleClass('rcJudgeOff', !RC.judge);
 }
 // 제목 옆 진행 상태 · 왼쪽 아래 Save — 다른 탭 상태와 합침
 function rcHdrSync(){
   if(rcFresh()) return;
   if(typeof apHdr === 'function') apHdr();   // 감싼 apHdr — Plant · Master · REACH 요청을 함께 봄
   if(typeof MS === 'undefined') return;
-  if(MS.tab === 'reach') $('#cmpSaveBtn').toggle(rcOpenKs().length > 0 && !rcLocked());
+  if(MS.tab === 'reach') $('#cmpSaveBtn').toggle(rcOpen() && !rcLocked());
   else $('#cmpSaveBtn').toggle((typeof cmpReq === 'function' && !!cmpReq() && !apLocked()) || (typeof msCanSave === 'function' && msCanSave()));
 }
 
-// 탭 줄 오른쪽 — REACH 요청 한 줄 + 판단 표시 스위치 · 목록
+// 탭 줄 오른쪽 — REACH 요청 한 줄
 function rcRenderBar(){
-  var A = RC.ap, ks = rcOpenKs(), h = '<span class="cmpReqLbl">Update Request</span>';
-  if(!ks.length) h += '<span class="cmpReqOff">None, Start Update in REACH Compositions</span>';
+  var A = RC.ap, h = '<span class="cmpReqLbl">Update Request</span>';
+  if(!rcOpen()) h += '<span class="cmpReqOff">None, Pick a source CBOM in Source CBOM</span>';
   else {
     var m = {DRAFT:['bdOrange', 'Draft'], RETURNED:['bdOrange', 'Returned'], IN_REVIEW:['bdBlue', 'In Approval']}[A.status];
-    h += '<span class="fontM">EU REACH</span>' + ks.map(function(k){ var c = RC.k[k].cur; return '<span class="cmpReqVer">'+k+' '+(c ? 'v'+c.rev+' → ' : 'New ')+'v'+rcNext(k)+'</span>'; }).join('')
+    h += '<span class="fontM">EU REACH</span><span class="cmpReqVer">'+(RC.sim ? rcEsc(RC.sim.lbl) : 'No CBOM')+'</span><span class="cmpReqVer">'+(rcCurV() ? 'v'+rcCurV()+' → ' : 'New ')+'v'+rcNext()+'</span>'
        + '<span class="cmpReqVer">'+apRevLbl(RC.n + 1)+'</span>'+rcChip(m[0], m[1]);
   }
-  h += '<span class="cmpReqVer rcJudgeSw"><label><input type="checkbox" class="filled-in jsRcJudge"'+(RC.judge ? ' checked' : '')+'><span>판단 표시</span></label>'
-     + '<a href="javascript:;" class="jsRcJudgeList ml10" data-tip="요청이 분명하지 않아 정한 곳 전체 목록" data-tip-pos="bottom">목록</a></span>';
   $('#rcReqBar').html(h);
 }
 
-// Source CBOM 카드
+// Current 가 계산된 CBOM 표시 — 코드가 같은 열: 같은 버전 = 'Current vN', 그 뒤 새 버전 = 'Current vN from vX' (Plant 에서 새 Revision 이 승인됨, 다시 계산할 때)
+function rcVerNo(t){ var m = /\bv(\d+)\b/.exec(t || ''); return m ? +m[1] : null; }
+function rcCurMark(c){
+  var code = (c.lbl || '').split(' ')[0], out = null;
+  ['P', 'E'].forEach(function(k){
+    var cu = RC.k[k].cur; if(!cu || (cu.src || '').split(' ')[0] !== code) return;
+    var sv = rcVerNo(cu.src), cv = rcVerNo(c.lbl);
+    out = {rev:Math.max(out ? out.rev : 0, cu.rev), old:sv != null && cv != null && cv > sv, from:sv};
+  });
+  return out;
+}
+function rcNewer(k){   // 이 Kind 의 Current 를 계산한 CBOM 에 새 버전이 있나
+  var cu = RC.k[k].cur; if(!cu) return null;
+  var code = (cu.src || '').split(' ')[0], sv = rcVerNo(cu.src);
+  var c = rcCols().find(function(x){ return x.lbl.split(' ')[0] === code; });
+  return c && sv != null && rcVerNo(c.lbl) > sv ? c.lbl : null;
+}
+// Source CBOM 카드 — CBOM Revisions 표 하나. 열 머리 라디오로 출처를 고름(고른 열 = #fdf7ef)
 function rcRenderSrc(){
-  var cols = rcCols();
-  var sites = rcFresh() ? 'No plant yet' : rcDirect() ? 'Direct Item' : BW_PLANTS.map(function(p){ return p.key; }).join(', ');
-  $('#rcCi').html('<div class="row"><div class="col s2 ar pl0">Compliance Item</div><div class="col s4 val">'+rcEsc(RC.ciLbl)+' '+rcJ('6')+rcJ('7')+'</div>'
-    + '<div class="col s2 ar pl0">Manufacturing Sites</div><div class="col s4 val">'+rcEsc(sites)+'</div></div>');
+  var cols = rcCols(), sel = RC.sim ? RC.sim.col : null, open = rcOpen(), lk = rcLocked();
+  function radio(id, on, txt, bad){ return '<label'+(bad ? ' data-tip="'+rcEsc(bad)+'"' : '')+'><input type="radio" name="rcSrc" class="jsRcSel" data-id="'+id+'"'+(on ? ' checked' : '')+(lk || bad ? ' disabled' : '')+'><span class="fontM">'+rcEsc(txt)+'</span></label>'; }
   var $t = $('#rcSrcMx');
-  if(!cols.length){
-    $t.find('thead').html('<tr><th class="al">Compliance ID</th><th class="al">Ingredient</th></tr>');
-    $t.find('tbody').html('<tr><td colspan="2" class="ac grey-text">No Composition BOM for this item. Use Start Update (Manual) in REACH Compositions.</td></tr>');
+  if(!cols.length){   // CBOM 이 없는 품목 — Manual 라디오 하나
+    $t.find('thead').html('<tr><th class="al">Source</th></tr>');
+    $t.find('tbody').html('<tr><td class="al'+(open ? ' rcSel' : '')+'">'+radio('', open, 'Manual, no CBOM')+'<span class="grey-text font13 ml10">No CBOM for this item. Precursor and EU REACH are entered by hand</span></td></tr>');
     $('#rcSrcBar').html(''); return;
   }
-  if(RC.sel && !rcCol(RC.sel)) RC.sel = null;   // 고른 초안이 사라짐(취소 · 승인)
-  // 행 = 모든 열의 원료 합집합 (BOM Workspace 원료 순서)
   var cids = [], name = {};
   cols.forEach(function(c){ c.lines.forEach(function(l){ if(cids.indexOf(l.cid) < 0){ cids.push(l.cid); name[l.cid] = l.name; } }); });
   function cell(c, cid){ return c.lines.find(function(l){ return l.cid === cid; }) || null; }
@@ -301,13 +331,16 @@ function rcRenderSrc(){
   if(RC.onlyRel) cids = cids.filter(function(cid){ return cols.some(function(c){ return inc(cell(c, cid)); }); });
   var groups = [];
   cols.forEach(function(c){ var g = groups[groups.length - 1]; if(g && g.plant === c.plant) g.n++; else groups.push({plant:c.plant, n:1}); c.gs = !g || g.plant !== c.plant; });
-  function cls(c){ return (c.gs ? ' rcGs' : '') + (c.id === RC.sel ? ' rcSel' : ''); }
+  function cls(c){ return (c.gs ? ' rcGs' : '') + (c.id === sel ? ' rcSel' : ''); }
   var h1 = '<tr><th class="al nowrap" rowspan="2">Compliance ID</th><th class="al nowrap" rowspan="2">Ingredient</th>'
-         + groups.map(function(g){ return '<th class="ac nowrap rcGs" colspan="'+g.n+'">'+(g.plant ? g.plant+' Mat '+bwPlant(g.plant).mat : 'NPI, no plant')+'</th>'; }).join('') + '</tr>';
+         + groups.map(function(g){ return '<th class="ac nowrap rcGs" colspan="'+g.n+'">'+rcEsc(g.plant)+' Mat '+rcEsc(bwPlant(g.plant).mat)+'</th>'; }).join('') + '</tr>';
   var h2 = '<tr>' + cols.map(function(c){
-    var chip = c.wd ? rcChip('bdBlue', 'Working Draft', c.same ? 'Same values as the Active CBOM so far' : '') : rcChip('bdGreen', 'Active');
-    return '<th class="ac nowrap'+cls(c)+'"><label><input type="radio" class="with-gap mocha25 jsRcSel" name="rcSel" value="'+c.id+'"'+(c.id === RC.sel ? ' checked' : '')+'><span class="fontM">'+rcEsc(c.lbl)+'</span></label>'
-         + '<div class="mt5 fLine vCenter hCenter">'+chip+(c.ctx && c.ctx.scope !== 'PLANT_DEFAULT' ? ' '+bwScopeChip(c.ctx, 'ml5') : '')+'</div></th>';
+    var cm = rcCurMark(c);
+    var chips = bwScopeChip(c.ctx) + (c.wd ? rcChip('bdBlue ml5', 'Working Draft') : '')
+      + (cm ? (cm.old ? rcChip('bdOrange ml5', 'Current v'+cm.rev+' from v'+cm.from, 'The Current REACH compositions were calculated from v'+cm.from+' of this CBOM. Select it to recalculate from '+c.lbl.split(' ')[1])
+                      : rcChip('bdGreen ml5', 'Current v'+cm.rev, 'The Current REACH compositions were calculated from this CBOM')) : '');
+    var bad = rcColOk(c) ? '' : 'Cannot be the source. '+cmpTotMsg(rcColTot(c).all);
+    return '<th class="al nowrap'+cls(c)+'">'+radio(c.id, c.id === sel, c.lbl, bad)+'<div class="mt5">'+chips+'</div></th>';
   }).join('') + '</tr>';
   $t.find('thead').html(h1 + h2);
   var body = cids.map(function(cid){
@@ -322,54 +355,59 @@ function rcRenderSrc(){
         }).join('') + '</tr>';
   }).join('');
   if(!cids.length) body = '<tr><td colspan="'+(2 + cols.length)+'" class="ac grey-text">No ingredient</td></tr>';
-  // 합계 두 줄 — 필터와 상관없이 전체 줄로 (가이드 R13)
-  function tot(c, f){ return c.lines.reduce(function(a, l){ return a + (l.pct != null && f(l) ? Number(l.pct) : 0); }, 0); }
-  body += '<tr class="fontB rcTot"><td class="al fontB" colspan="2">CBOM TOTAL</td>'+cols.map(function(c){ return '<td class="ar fontB'+cls(c)+'" data-tip="Composition total of the CBOM (BOM Workspace rule)">'+tot(c, function(l){ return BW_CONTRIB.indexOf(l.type) > -1; }).toFixed(4)+'</td>'; }).join('')+'</tr>'
-        + '<tr class="fontM rcInc"><td class="al" colspan="2">REACH included '+'</td>'+cols.map(function(c){ return '<td class="ar fontM'+cls(c)+'" data-tip="Blend, Reagent and Separates lines only">'+tot(c, inc).toFixed(4)+'</td>'; }).join('')+'</tr>';
+  // 합계 네 줄 (설계자 최종 요청 11) — 필터와 상관없이 전체 줄로 (가이드 R13). CBOM TOTAL = included + excluded, 100% 아니면 FAIL (자동 Normalize 없음)
+  function totRow(trCls, lbl, tip, f){ return '<tr class="'+trCls+'"><td class="al'+(trCls.indexOf('fontB') > -1 ? ' fontB' : '')+'" colspan="2">'+lbl+'</td>'+cols.map(function(c){ return f(c, rcColTot(c)); }).join('')+'</tr>'; }
+  body += totRow('fontB rcTot', 'CBOM TOTAL', '', function(c, t){ var ok = rcColOk(c); return '<td class="ar fontB'+cls(c)+(ok ? '' : ' red-text')+'" data-tip="'+(ok ? 'Every ingredient line of the CBOM, Process Aid included' : rcEsc(cmpTotMsg(t.all)))+'">'+t.all.toFixed(4)+'</td>'; })
+        + totRow('fontM rcInc', 'REACH included', '', function(c, t){ return '<td class="ar fontM'+cls(c)+'" data-tip="Blend, Reagent and Separates lines, used by the calculation">'+t.inc.toFixed(4)+'</td>'; })
+        + totRow('rcExc', 'REACH excluded', '', function(c, t){ return '<td class="ar grey-text'+cls(c)+'" data-tip="Process Aid and other excluded lines">'+t.exc.toFixed(4)+'</td>'; })
+        + totRow('rcVal', 'Validation', '', function(c, t){ return '<td class="ar'+cls(c)+'">'+(rcColOk(c) ? rcChip('bdGreen', 'PASS') : rcChip('bdRed', 'FAIL', cmpTotMsg(t.all)))+'</td>'; });
   $t.find('tbody').html(body);
-  $('#rcSrcBar').html('<div class="switch mr10"><label><span class="font13">Only REACH-relevant ingredients</span><input type="checkbox" class="jsRcRel"'+(RC.onlyRel ? ' checked' : '')+'><span class="lever"></span></label></div>'
-    + rcBtn('hBlue jsRcSim', 'calculate', 'Simulate', '', !RC.sel, RC.sel ? '' : 'Select one CBOM column first'));
+  $('#rcSrcBar').html('<div class="switch"><label><span class="font13">Only REACH-relevant ingredients</span><input type="checkbox" class="jsRcRel"'+(RC.onlyRel ? ' checked' : '')+'><span class="lever"></span></label></div>');
 }
 
-// REACH Compositions 카드 — P / E 요약 + 비교 표
+// REACH Compositions 카드 — Update(공통) + Kind 별 요약 + 비교 표
 function rcRenderWork(){
-  var lk = rcLocked(), s = RC.sim;
-  $('#rcSimLn').html('<div class="row">' + (s
-    ? '<div class="col s2 ar pl0">Source CBOM</div><div class="col s4 val"><span class="fontM">'+rcEsc(s.lbl)+'</span>'+(s.plant ? ' ('+rcEsc(s.plant)+')' : '')+(s.wd ? ' '+rcChip('bdBlue ml5', 'Working Draft') : '')+'</div>'
-      + '<div class="col s2 ar pl0">Simulated At</div><div class="col s4 val">'+rcEsc(s.at)+'</div>'
-    : '<div class="col s2 ar pl0">Source CBOM</div><div class="col s10 val grey-text">No simulation yet. Select a CBOM in Source CBOM and Simulate.</div>') + '</div>');
+  var lk = rcLocked(), open = rcOpen(), s = RC.sim, A = RC.ap, dirty = rcDirty();
+  var st = !open ? rcChip('bdGray', 'No Update') : A.status === 'IN_REVIEW' ? rcChip('bdBlue', 'In Approval') : A.status === 'RETURNED' ? rcChip('bdOrange', 'Returned')
+         : rcChip('bdBlue', 'Draft') + (dirty ? '<span class="red-text fontM ml10">● Unsaved</span>' : '<span class="grey-text font13 ml10">Saved '+rcEsc(RC.k.P.d.savedAt)+'</span>');
+  $('#rcUpdSt').html(st);
+  $('#rcUpdBar').html((open && !lk ? rcBtn('hGrey jsRcVal', 'rule', 'Validate') + rcBtn('hBlue jsRcSave', 'save', 'Save Draft') + rcBtn('hGrey jsRcCancel', 'close', 'Cancel Update', '', false, 'Discard the EU REACH Update and the source selection. Current stays') : '')
+    );   // Export CSV 는 표마다 Export Excel 로 바뀜 (설계자 최종 요청 12)
+  var src = s ? '<span class="fontM">'+rcEsc(s.lbl)+'</span> ('+rcEsc(s.plant)+')<span class="grey-text font13 ml10">simulated '+rcEsc(s.at)+'</span>'
+          : '<span class="grey-text">'+(!rcCols().length ? 'No CBOM for this item, enter the values by hand' : open ? '—' : 'No Update. Pick a source CBOM in Source CBOM')+'</span>';
+  $('#rcSimLn').html('<div class="row"><div class="col s2 ar pl0">Source CBOM</div><div class="col s4 val">'+src+'</div>'
+    + '<div class="col s2 ar pl0">Version</div><div class="col s4 val">'+(open ? (rcCurV() ? 'v'+rcCurV()+' → ' : 'New ')+'<span class="fontM">v'+rcNext()+'</span> <span class="grey-text font13">Precursor and EU REACH together</span>' : (rcCurV() ? '<span class="fontM">v'+rcCurV()+'</span> '+rcChip('bdGreen', 'Current') : rcChip('bdGray', 'Not Created')))+'</div></div>');
   $('#rcSum').html(rcKindSum('P', lk) + rcKindSum('E', lk));
   rcRenderMx(lk);
 }
 function rcStChip(k){
-  var d = RC.k[k].d, A = RC.ap;
-  if(!d) return rcChip('bdGray', 'No Update');
-  if(A.status === 'IN_REVIEW') return rcChip('bdBlue', 'In Approval');
-  if(A.status === 'RETURNED') return rcChip('bdOrange', 'Returned');
-  if(d.dirty) return rcChip('bdBlue', 'Draft') + '<span class="red-text fontM ml10">● Unsaved</span>';
+  var d = RC.k[k].d;
+  if(!d) return '';
+  if(rcIdle(k)) return rcChip('bdGray', 'No change', RC.k[k].cur ? 'Same as Current, carried into the new version unchanged' : 'Empty, stays Not Created');
   var c = rcCheck(k);
-  return (c.ok ? rcChip('bdBlue', 'Validated Draft') : rcChip('bdOrange', 'Incomplete Draft', c.issues.map(function(i){ return i.msg; }).join('\n'))) + '<span class="grey-text font13 ml10">Saved '+rcEsc(d.savedAt)+'</span>';
+  return c.ok ? rcChip('bdBlue', 'Validated') : rcChip('bdOrange', 'Incomplete', c.issues.map(function(i){ return i.msg; }).join('\n'));
 }
 function rcKindSum(k, lk){
   var K = RC.k[k], c = K.cur, d = K.d, s = RC.sim && RC.sim[k];
-  var cur = c ? '<span class="fontM">v'+c.rev+'</span> '+rcChip('bdGreen', 'Current')+' <span class="grey-text font13">'+rcEsc(c.src)+'</span>' : rcChip('bdGray', 'Not Created');
+  var nw = rcNewer(k);
+  var cur = c ? '<span class="fontM">v'+c.rev+'</span> '+rcChip('bdGreen', 'Current')+' <span class="grey-text font13">'+rcEsc(c.src)+'</span>'+(nw ? ' '+rcChip('bdOrange', 'Newer CBOM', rcEsc(nw)+' is approved since. Select it in Source CBOM to recalculate') : '') : rcChip('bdGray', 'Not Created');
   var sim = !s ? '<span class="grey-text">—</span>' : s.ok
-    ? '<span class="fontM">'+cmpRcFmt(s.total)+'%</span>'+(k === 'P' && s.total < 100 * CMP_RC_TK ? ' <span class="orange-text font13">Below the Precursor criterion</span>' : '') + ' ' + rcJ('1')
+    ? '<span class="fontM">'+cmpRcFmt(s.total)+'%</span>'+(k === 'P' && s.total < 100 * CMP_RC_TK ? ' <span class="orange-text font13">Below the Precursor criterion</span>' : '')
     : rcChip('bdRed', 'BLOCK', s.issues.join('\n')) + ' <span class="red-text font13">'+rcEsc(s.issues[0])+(s.issues.length > 1 ? ' (+'+(s.issues.length - 1)+')' : '')+'</span>';
   var upd = !d ? '<span class="grey-text">No Update</span>'
-    : '<span class="fontM">v'+rcNext(k)+'</span> <span class="grey-text font13">'+(c ? 'from v'+c.rev+', ' : 'new, ')+RC_BASIS[d.basis]+(d.src ? ' of '+rcEsc(d.src.lbl) : '')+'</span>';
+    : rcIdle(k) ? '<span class="grey-text">'+(c ? 'Unchanged, v'+rcNext()+' keeps the v'+c.rev+' values' : 'Empty, stays Not Created')+'</span>'
+    : '<span class="fontM">v'+rcNext()+'</span> <span class="grey-text font13">'+RC_BASIS[d.basis]+(d.src ? ' of '+rcEsc(d.src.lbl) : d.basis === 'CURRENT' || d.basis === 'MANUAL' ? (c ? ' from v'+c.rev : '') : '')+'</span>';
   var ed = d && !lk;
-  var reason = !d ? '' : '<div class="col s2 ar pl0">Reason / Evidence'+(ed ? rcJ('3') : '')+'</div><div class="col s4 val">'+(ed
-    ? '<div class="aniInput cmpJudgeArea"><input type="text" class="browser-default jsRcReason'+((d.basis === 'MANUAL' || rcChanged(k)) && !$.trim(d.reason) ? ' inNeed' : '')+'" data-k="'+k+'" value="'+rcEsc(d.reason)+'" placeholder="'+(d.basis === 'MANUAL' || rcChanged(k) ? 'Required: reason or source document' : 'Needed only when you change the copied values')+'"><span class="focus-border"></span></div>'
+  var reason = !d ? '' : '<div class="col s2 ar pl0">Reason / Evidence</div><div class="col s4 val">'+(ed
+    ? '<div class="aniInput"><input type="text" class="browser-default jsRcReason'+((d.basis === 'MANUAL' || rcChanged(k)) && !rcIdle(k) && !$.trim(d.reason) ? ' inNeed' : '')+'" data-k="'+k+'" value="'+rcEsc(d.reason)+'" placeholder="'+((d.basis === 'MANUAL' || rcChanged(k)) && !rcIdle(k) ? 'Required: reason or source document' : 'Needed only when you change the copied values')+'"><span class="focus-border"></span></div>'
     : rcEsc(d.reason || '—'))+'</div>';
   var simOk = !!(s && s.ok), b = '';
-  if(!lk){
-    if(!d) b += rcBtn('hGrey jsRcStart', 'edit_note', 'Start Update (Manual)', ' data-k="'+k+'"');
+  if(d && !lk){
     if(c) b += rcBtn('hGrey jsRcCopy', 'content_copy', 'Copy Current', ' data-k="'+k+'" data-b="CURRENT"');
-    b += rcBtn('hGrey jsRcCopy', 'content_copy', 'Copy Simulated', ' data-k="'+k+'" data-b="SIMULATED"', !simOk, simOk ? '' : (s ? RC_KIND[k]+' simulation is blocked' : 'Simulate a CBOM first'));
-    if(d) b += rcBtn('hGrey jsRcAdd', 'add', 'Add Substance', ' data-k="'+k+'"') + rcBtn('hGrey jsRcVal', 'rule', 'Validate', ' data-k="'+k+'"') + rcBtn('hBlue jsRcSave', 'save', 'Save Draft', ' data-k="'+k+'"') + rcJ('9') + rcBtn('hGrey jsRcCancel', 'close', 'Cancel Update', ' data-k="'+k+'"');
+    b += rcBtn('hGrey jsRcCopy', 'content_copy', 'Copy Simulated', ' data-k="'+k+'" data-b="SIMULATED"', !simOk, simOk ? 'Replace this Kind of the Update with the '+RC.sim.lbl+' result' : (s ? RC_KIND[k]+' simulation is blocked' : 'No CBOM simulation for this Update'));
+    b += rcBtn('hGrey jsRcAdd', 'add', 'Add Substance', ' data-k="'+k+'"');
   }
-  var iss = d && d.chk && !d.chk.ok ? '<div class="rcIssues">'+d.chk.issues.map(function(i, n){ return '<div class="rcIssue">'+rcEsc(i.msg)+'</div>'; }).join('')+'</div>' : '';
+  var iss = d && d.chk && !d.chk.ok ? '<div class="rcIssues">'+d.chk.issues.map(function(i){ return '<div class="rcIssue">'+rcEsc(i.msg)+'</div>'; }).join('')+'</div>' : '';
   return '<div class="cardSubTitArea mt30"><div class="cardSubTit">'+RC_KIND[k]+(k === 'P' ? ' <i class="material-icons helpTooltip" data-tip="REACH Composition Precursor: breakdown by the raw materials before reaction. Update total must be 100% or more. Component Type (Active, Biocide) applies to Precursor only.">help</i>' : ' <i class="material-icons helpTooltip" data-tip="EU REACH Composition: breakdown on the EU REACH registration basis. Any total of 0% or more is valid, never normalized to 100%.">help</i>')+' '+rcStChip(k)+'</div>'
     + (b ? '<div class="fLine vCenter mr10 rcBtns">'+b+'</div>' : '') + '</div>'
     + '<div class="inputArea mt10 rcSumArea">'
@@ -386,12 +424,12 @@ function rcRenderMx(lk){
   // Fallback 기여가 있는 성분 (P 시뮬레이션)
   var fb = {}; if(s && s.P.ok) s.P.trace.forEach(function(t){ if(t.st === 'Fallback') t.terms.forEach(function(x){ fb[x.sid] = 1; }); });
   var h = '<tr><th class="al nowrap" rowspan="2">Substance / Substance ID, CAS</th>'
-        + ['P', 'E'].map(function(k){ return '<th class="ac nowrap rcGs" colspan="'+(up[k] ? 3 : 2)+'">'+RC_KIND[k]+' (Conc %)'+(k === 'E' ? rcJ('4') : '')+'</th>'; }).join('') + '</tr><tr>'
-        + ['P', 'E'].map(function(k){ return '<th class="ar nowrap rcGs">Current</th><th class="ar nowrap rcSimCell">Simulated</th>'+(up[k] ? '<th class="ar nowrap rcEditHead">Update'+'</th>' : ''); }).join('') + '</tr>';
+        + ['P', 'E'].map(function(k){ return '<th class="ac nowrap rcGs" colspan="'+(up[k] ? 3 : 2)+'">'+RC_KIND[k]+' (Conc %)</th>'; }).join('') + '</tr><tr>'
+        + ['P', 'E'].map(function(k){ return '<th class="ar nowrap rcGs">Current</th><th class="ar nowrap rcSimCell">Simulated</th>'+(up[k] ? '<th class="ar nowrap rcEditHead">Update</th>' : ''); }).join('') + '</tr>';
   $('#rcMx thead').html(h);
   function curRow(k, sid){ var c = K[k].cur; return c ? c.rows.find(function(r){ return r.sid === sid; }) || null : null; }
   function simRow(k, sid){ return s && s[k].ok ? s[k].rows.find(function(r){ return r.sid === sid; }) || null : null; }
-  function typeLn(t, note){ return '<div class="font13 '+(t ? 'grey-text' : 'orange-text')+'">'+(t || note || 'No type')+'</div>'; }
+  function typeLn(t, note){ return '<div class="font13 '+(t ? 'grey-text' : 'orange-text')+'">'+rcEsc(t || note || 'No type')+'</div>'; }
   var body = sids.map(function(sid){
     var sub = rcSub(sid), tds = '';
     ['P', 'E'].forEach(function(k){
@@ -415,13 +453,13 @@ function rcRenderMx(lk){
     var pk = RC.pend;
     body += '<tr class="rcPend"><td class="al"><div class="fLine vCenter">'+cmpQsIn('rcQs', 'Search substance for '+RC_KIND[pk])+'<span class="ml5">'+cmpQsDel('jsRcPendDel')+'</span></div></td><td colspan="'+(n - 1)+'"></td></tr>';
   } else RC.pend = null;
-  if(!sids.length && !RC.pend){ $('#rcMx tbody').html('<tr><td colspan="'+n+'" class="ac grey-text">No REACH composition yet. Simulate a CBOM, or Start Update (Manual).</td></tr>'); return; }
+  if(!sids.length && !RC.pend){ $('#rcMx tbody').html('<tr><td colspan="'+n+'" class="ac grey-text">No REACH composition yet. Pick a source CBOM in Source CBOM.</td></tr>'); return; }
   function tot(rows, f){ return (rows || []).reduce(function(a, r){ var t = f(r); return a + (t == null ? 0 : t); }, 0); }
   var foot = '<tr class="fontB rcTot"><td class="al fontB">TOTAL</td>' + ['P', 'E'].map(function(k){
     var c = K[k].cur, m = s && s[k], d = K[k].d, ut = d ? tot(d.rows, function(r){ return rcTkOf(r.conc); }) : 0;
     return '<td class="ar fontB rcGs">'+(c ? cmpRcFmt(tot(c.rows, function(r){ return cmpRcTk(r.conc); })) : '—')+'</td>'
          + '<td class="ar fontB rcSimCell">'+(m && m.ok ? cmpRcFmt(m.total) : '—')+'</td>'
-         + (up[k] ? '<td class="ar fontB rcEditCell'+(k === 'P' && ut < 100 * CMP_RC_TK ? ' red-text' : '')+'" data-tip="'+(k === 'P' ? 'Precursor Update total must be 100% or more' : 'Any total of 0% or more is valid, never normalized')+'">'+cmpRcFmt(ut)+'</td>' : '');
+         + (up[k] ? '<td class="ar fontB rcEditCell'+(k === 'P' && d.rows.length && ut < 100 * CMP_RC_TK ? ' red-text' : '')+'" data-tip="'+(k === 'P' ? 'Precursor Update total must be 100% or more' : 'Any total of 0% or more is valid, never normalized')+'">'+cmpRcFmt(ut)+'</td>' : '');
   }).join('') + '</tr>';
   $('#rcMx tbody').html(body + foot);
   if(RC.pend) cmpQs('#rcQs', {src:cmpSubQs(function(x){ return K[RC.pend].d.rows.some(function(r){ return r.sid === x.id; }); }), pick:rcQsPick});
@@ -430,25 +468,28 @@ function rcQsPick(x){
   var k = RC.pend, d = RC.k[k].d; RC.pend = null;
   d.rows.push({sid:x.id, conc:'', ct:''});
   tlToast({html:rcEsc(x.name)+' added to the '+RC_KIND[k]+' Update', type:'ok'});
-  RC.k[k].d.dirty = true; RC.k[k].d.chk = null; rcRender();
+  d.dirty = true; d.chk = null; rcRender();
   $('#rcMx .jsRcNum[data-k="'+k+'"][data-i="'+(d.rows.length - 1)+'"]').focus();
 }
 
-// Calculation Trace 카드 — Kind 별 접기. 보기 = 최신 Simulation 또는 각 Update 가 복사한 원본 (판단 없이 가이드 Trace 항목 그대로)
+// Calculation Trace 카드 — Kind 별 접기. 보기 = 이번 Update 의 계산 또는 각 Kind 가 복사한 원본
 function rcRenderTrace(){
   var s = RC.sim;
-  $('#rcTrView').html('<select class="browser-default ht25 jsRcTrView"><option value="LATEST"'+(RC.view === 'LATEST' ? ' selected' : '')+'>Latest simulation</option><option value="UPDATE"'+(RC.view === 'UPDATE' ? ' selected' : '')+'>Source of each Update</option></select>');
+  $('#rcTrView').html('<select class="browser-default ht25 jsRcTrView"><option value="LATEST"'+(RC.view === 'LATEST' ? ' selected' : '')+'>Source CBOM of this Update</option><option value="UPDATE"'+(RC.view === 'UPDATE' ? ' selected' : '')+'>Copied into the Update</option></select>');
+  // Trace 내보내기는 소스가 있을 때만 (설계자 최종 요청 12 판정)
+  var has = RC.view === 'LATEST' ? !!s : ['P', 'E'].some(function(k){ var d = RC.k[k].d; return !!(d && d.src); });
+  $('.jsXlsx[data-x="rcTr"]').toggleClass('disabled', !has);
   $('#rcTrace').html(['P', 'E'].map(function(k){
     var d = RC.k[k].d, src = RC.view === 'LATEST' ? (s ? {lbl:s.lbl, at:s.at, trace:s[k].trace, res:s[k]} : null) : (d && d.src ? {lbl:d.src.lbl, at:d.src.at, trace:d.src.trace} : null);
     var o = RC.open[k];
     var head = '<div class="cardSubTitArea mt20 cPointer jsRcTrBar" data-k="'+k+'"><div class="cardSubTit">'+RC_KIND[k]+(src ? ' <span class="grey-text font13 ml5">'+rcEsc(src.lbl)+', '+rcEsc(src.at)+'</span>' : '')
       + (src && src.res && !src.res.ok ? ' '+rcChip('bdRed', 'BLOCK') : '')+'<i class="material-symbols-outlined tiny">'+(o ? 'expand_less' : 'expand_more')+'</i></div></div>';
     if(!o) return head;
-    if(!src) return head + '<div class="font13 grey-text mt10 ml10">'+(RC.view === 'LATEST' ? 'No simulation yet' : (d ? 'This Update was not copied from a simulation ('+RC_BASIS[d.basis]+')' : 'No Update'))+'</div>';
+    if(!src) return head + '<div class="font13 grey-text mt10 ml10">'+(RC.view === 'LATEST' ? 'No simulation. Pick a source CBOM in Source CBOM.' : (d ? 'This Kind was not copied from a simulation ('+RC_BASIS[d.basis]+')' : 'No Update'))+'</div>';
     var stc = {Direct:'bdGreen', Fallback:'bdOrange', Missing:'bdRed', Excluded:'bdGray', Invalid:'bdRed'};
     var rows = src.trace.map(function(t){
       return '<tr'+(t.st === 'Excluded' ? ' class="grey-text"' : '')+'><td class="al nowrap">'+rcEsc(t.name)+'<div class="font13 grey-text">'+rcEsc(t.cid)+'</div></td><td class="al">'+rcEsc(t.type || '—')+'</td><td class="ar">'+(t.pct == null ? '—' : Number(t.pct).toFixed(4))+'</td>'
-           + '<td class="al nowrap">'+rcEsc(t.src || '—')+'</td><td class="ac">'+rcChip(stc[t.st] || 'bdGray', t.st, t.why)+(t.st === 'Fallback' || t.st === 'Missing' ? ' '+rcJ('2') : '')+'</td>'
+           + '<td class="al nowrap">'+rcEsc(t.src || '—')+'</td><td class="ac">'+rcChip(stc[t.st] || 'bdGray', t.st, t.why)+'</td>'
            + '<td class="al">'+(t.terms.length ? t.terms.map(function(x){ return '<span class="nowrap">'+rcEsc(rcSub(x.sid).name)+' '+(Number(x.x) / 1e13).toFixed(8).replace(/0+$/, '').replace(/\.$/, '')+'</span>'; }).join('<br>') : (t.why ? '<span class="'+(t.st === 'Missing' ? 'red-text' : 'grey-text')+'">'+rcEsc(t.why)+'</span>' : '—'))+'</td></tr>';
     }).join('');
     return head + '<div class="fixedTable hBorderTable vMiddle mg10"><table><colgroup><col style="width:22%;"><col style="width:11%;"><col style="width:10%;"><col style="width:15%;"><col style="width:12%;"><col style="width:auto;"></colgroup>'
@@ -456,69 +497,88 @@ function rcRenderTrace(){
   }).join(''));
 }
 
-// Approval 카드 — 상태 · 버튼 · 결재선 + Version History + Downstream Legal
+// Approval 카드 — 상태 · 버튼 · 결재선 + Downstream Legal. Version History 는 Plant · Master 처럼 모달
 function rcRenderAp(){
   var A = RC.ap, open = A.status !== 'NONE', lk = rcLocked();
   var m = {NONE:['bdGreen', 'Active'], DRAFT:['bdOrange', 'Draft'], RETURNED:['bdOrange', 'Returned'], IN_REVIEW:['bdBlue', 'In Approval']}[A.status];
-  $('#rcApSt').html(rcChip(m[0]+' ml5', m[1]) + (open ? ' '+rcChip('bdGray ml5', rcReqId()) : '') + ' ' + rcJ('5'));
+  $('#rcApSt').html(rcChip(m[0]+' ml5', m[1]) + (open ? ' '+rcChip('bdGray ml5', rcReqId()) : ''));
   function b(act, cls, icon, label){ return '<a href="javascript:;" class="waves-effect waves-light hBtn '+cls+' hSmall jsRcAp ml10" data-act="'+act+'"><i class="material-symbols-outlined left">'+icon+'</i><span class="label">'+label+'</span></a>'; }
-  $('#rcApBar').html(!open ? '' : lk ? b('approve', 'hGreen', 'check', 'Approve') + b('reject', 'hGrey', 'close', 'Reject') + b('recall', 'hGrey', 'undo', 'Recall') : b('submit', 'hViva', 'send', 'Submit for Approval'));
+  $('#rcApBar').html('<a href="javascript:;" class="waves-effect waves-light hBtn hSmall jsVhOpen" data-vh="rcVhModal"><i class="material-symbols-outlined left">history</i><span class="label">Version History</span></a>'
+    + (!open ? '' : lk ? b('approve', 'hGreen', 'check', 'Approve') + b('reject', 'hGrey', 'close', 'Reject') + b('recall', 'hGrey', 'undo', 'Recall') : b('submit', 'hViva', 'send', 'Submit for Approval')));
   var note = A.status === 'RETURNED' && A.returnComment ? '<span class="orange-text">Returned: '+rcEsc(A.returnComment)+'</span>'
-           : A.status === 'IN_REVIEW' && A.submitComment ? '<span class="grey-text">Submitted '+A.submittedAt+', '+rcEsc(A.submitComment)+'</span>' : '';
+           : A.status === 'IN_REVIEW' && A.submitComment ? '<span class="grey-text">Submitted '+rcEsc(A.submittedAt)+', '+rcEsc(A.submitComment)+'</span>' : '';
   $('#rcApNote').toggle(!!note).html(note);
   $('#rcApLine').html(((A.appr || A.last) || []).length ? (A.appr || A.last).map(function(r){
-    return '<tr'+(r.st === 'pending' ? ' class="active"' : '')+'><td class="ac">'+r.type+'</td><td class="ac">'+r.name+'</td><td class="ac">'+r.date+'</td><td class="ac">'+apprRowBadge(r.st)+'</td></tr>';
+    return '<tr'+(r.st === 'pending' ? ' class="active"' : '')+'><td class="ac">'+rcEsc(r.type)+'</td><td class="ac">'+rcEsc(r.name)+'</td><td class="ac">'+rcEsc(r.date)+'</td><td class="ac">'+apprRowBadge(r.st)+'</td></tr>';
   }).join('') : '<tr><td colspan="4" class="ac grey-text">No REACH request yet</td></tr>');
-  // Version History — Kind 별: 열린 Update · Current · 지난 버전
-  var rows = [];
-  ['P', 'E'].forEach(function(k){
-    var K = RC.k[k];
-    if(K.d) rows.push({k:k, v:rcNext(k), st:{DRAFT:'Draft', RETURNED:'Returned', IN_REVIEW:'In Approval'}[A.status] || 'Draft', at:'—', src:K.d.src ? K.d.src.lbl : 'Manual', basis:K.d.basis, req:open ? rcReqId() : '', note:K.d.reason});
-    if(K.cur) rows.push({k:k, v:K.cur.rev, st:'Current', at:K.cur.at, src:K.cur.src, basis:K.cur.basis, req:K.cur.req || 'Monomer Composition v1', note:K.cur.reason});
-    K.hist.forEach(function(h){ rows.push({k:k, v:h.rev, st:'Superseded', at:h.at, src:h.src, basis:h.basis, req:h.req || 'Monomer Composition v1', note:h.reason}); });
-  });
-  var cls = {'Current':'bdGreen', 'Superseded':'bdGray', 'Draft':'bdBlue', 'Returned':'bdOrange', 'In Approval':'bdBlue'};
-  $('#rcVh').html(rows.length ? rows.map(function(r){
-    return '<tr'+(r.st === 'Superseded' ? ' class="refOld"' : '')+'><td class="al nowrap">'+RC_KIND[r.k]+'</td><td class="al fontM">v'+r.v+'</td><td class="ac">'+rcChip(cls[r.st], r.st)+'</td><td class="ac">'+rcEsc(r.at)+'</td>'
-         + '<td class="al nowrap">'+rcEsc(r.src)+(r.basis ? '<div class="font13 grey-text">'+RC_BASIS[r.basis]+'</div>' : '')+'</td><td class="al nowrap">'+rcEsc(r.req)+'</td><td class="al">'+rcEsc(r.note || '')+'</td></tr>';
-  }).join('') : '<tr><td colspan="7" class="ac grey-text">No REACH composition yet</td></tr>');
+  rcRenderVh();
   $('#rcLegal').html(RC_LEGAL.map(function(r){
     return '<tr><td class="al">'+r.jur+'</td><td class="al"><a href="javascript:;" class="link jsRcMerp" data-reg="'+r.reg+'" data-tip="Open in MERP" data-tip-pos="bottom">'+r.reg+'</a></td>'
          + '<td class="al">MERP, PS / HazCom</td><td class="ac">'+rcChip(RC_LEGAL_CLS[r.st], r.st)+'</td></tr>';
   }).join(''));
 }
-
-// 판단 목록 모달 — 회의용
-function rcJudgeList(){
-  $('#rcJudgeBody').html(Object.keys(REACH_JUDGE).map(function(id){
-    var j = REACH_JUDGE[id];
-    return '<tr><td class="al fontM nowrap">'+id+'</td><td class="al fontM">'+rcEsc(j.t)+'</td><td class="al">'+rcEsc(j.d)+'</td><td class="al grey-text">'+rcEsc(j.o)+'</td><td class="al nowrap">'+rcEsc(j.q)+'</td></tr>';
-  }).join(''));
-  $('#rcJudgeModal').modal('open');
+// Version History 모달 — 버전 한 줄 = Precursor · EU REACH 를 함께 (열린 Update · Current · 지난 버전)
+function rcRenderVh(){
+  var A = RC.ap, vs = {};
+  ['P', 'E'].forEach(function(k){
+    var K = RC.k[k];
+    [K.cur].concat(K.hist).forEach(function(h){ if(!h) return; (vs[h.rev] = vs[h.rev] || {v:h.rev, at:h.at, req:h.req || 'Monomer Composition v1'})[k] = h; });
+  });
+  var rows = Object.keys(vs).map(function(v){ return vs[v]; }).sort(function(a, b){ return b.v - a.v; });
+  rows.forEach(function(r, i){ r.st = i ? 'Superseded' : 'Current'; });
+  if(rcOpen()) rows.unshift({v:rcNext(), at:'—', req:A.status !== 'NONE' ? rcReqId() : '', st:{DRAFT:'Draft', RETURNED:'Returned', IN_REVIEW:'In Approval'}[A.status] || 'Draft', open:true});
+  function kc(r, k){
+    if(r.open){
+      var d = RC.k[k].d; if(!d) return '<span class="grey-text">—</span>';
+      if(rcIdle(k)) return '<span class="grey-text">'+(RC.k[k].cur ? 'Unchanged' : 'Not Created')+'</span>';
+      return rcEsc(RC_BASIS[d.basis]+(d.src ? ', '+d.src.lbl : ''));
+    }
+    var h = r[k]; if(!h) return '<span class="grey-text">Not Created</span>';
+    if(h.basis === 'CARRIED') return '<span class="grey-text">Unchanged</span>';
+    return '<span'+(h.reason ? ' data-tip="'+rcEsc(h.reason)+'"' : '')+'>'+rcEsc(h.basis ? RC_BASIS[h.basis]+', '+h.src : h.src)+'</span>';
+  }
+  var cls = {'Current':'bdGreen', 'Superseded':'bdGray', 'Draft':'bdBlue', 'Returned':'bdOrange', 'In Approval':'bdBlue'};
+  $('#rcVhBody').html(rows.length ? rows.map(function(r){
+    return '<tr'+(r.st === 'Superseded' ? ' class="refOld"' : '')+'><td class="al fontM">v'+r.v+'</td><td class="ac">'+rcChip(cls[r.st], r.st)+'</td><td class="al">'+kc(r, 'P')+'</td><td class="al">'+kc(r, 'E')+'</td>'
+         + '<td class="ac">'+rcEsc(r.at)+'</td><td class="al nowrap">'+rcEsc(r.req)+'</td></tr>';
+  }).join('') : '<tr><td colspan="6" class="ac grey-text">No REACH composition yet</td></tr>');
 }
 
 // CSV — Current / Simulated / Update 와 원본 · 버전 (Excel 이 한글 · 기호를 깨지 않게 BOM 붙임)
-function rcExport(){
-  function q(v){ v = v == null ? '' : String(v); if(/^[=+@\t\r]/.test(v) || /^-/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) v = "'"+v; return /[",\r\n]/.test(v) ? '"'+v.replace(/"/g, '""')+'"' : v; }
-  var out = [['Compliance Item', 'Kind', 'Substance ID', 'Substance', 'CAS', 'Current %', 'Current Type', 'Current Version', 'Simulated %', 'Simulated Type', 'Simulation Source', 'Update %', 'Update Type', 'Update Version', 'Update Basis', 'Update Source'].join(',')];
+// Excel Export 용 — 예전 CSV 와 같은 열 (화면에서 접힌 Kind 도 포함). 글자 · 숫자 그대로 넘기고 칸 서식은 composition_pop_xlsx.js 가 정함
+function rcExportRows(){
+  function q(v){ return v == null ? '' : String(v); }
+  var out = [['Compliance Item', 'Kind', 'Substance ID', 'Substance', 'CAS', 'Current %', 'Current Type', 'Current Version', 'Simulated %', 'Simulated Type', 'Simulation Source', 'Update %', 'Update Type', 'Update Version', 'Update Basis', 'Update Source']];
   ['P', 'E'].forEach(function(k){
     var K = RC.k[k], s = RC.sim && RC.sim[k], sids = [];
     [K.cur && K.cur.rows, s && s.ok && s.rows, K.d && K.d.rows].forEach(function(rs){ (rs || []).forEach(function(r){ if(sids.indexOf(r.sid) < 0) sids.push(r.sid); }); });
-    if(!sids.length) out.push([RC.ci, RC_KIND[k], '', '', '', K.cur ? '' : 'Not Created', '', '', s && !s.ok ? 'BLOCK' : '', '', RC.sim ? RC.sim.lbl : '', '', '', '', '', ''].map(q).join(','));
+    if(!sids.length) out.push([RC.ci, RC_KIND[k], '', '', '', K.cur ? '' : 'Not Created', '', '', s && !s.ok ? 'BLOCK' : '', '', RC.sim ? RC.sim.lbl : '', '', '', '', '', ''].map(q));
     sids.forEach(function(sid){
       var c = K.cur && K.cur.rows.find(function(r){ return r.sid === sid; }), m = s && s.ok && s.rows.find(function(r){ return r.sid === sid; }), u = K.d && K.d.rows.find(function(r){ return r.sid === sid; }), sub = rcSub(sid);
       out.push([RC.ci, RC_KIND[k], sid, sub.name, sub.cas, c ? Number(c.conc).toFixed(4) : (K.cur ? '' : 'Not Created'), c ? c.ct : '', K.cur ? 'v'+K.cur.rev : '',
         m ? cmpRcFmt(m.tk) : (s && !s.ok ? 'BLOCK' : ''), m ? (m.ct || m.ctNote) : '', RC.sim ? RC.sim.lbl : '',
-        u ? u.conc : '', u ? u.ct : '', K.d ? 'v'+rcNext(k)+' Draft' : '', K.d ? RC_BASIS[K.d.basis] : '', K.d && K.d.src ? K.d.src.lbl : ''].map(q).join(','));
+        u ? u.conc : '', u ? u.ct : '', K.d ? 'v'+rcNext()+' Draft' : '', K.d ? (rcIdle(k) ? 'Unchanged' : RC_BASIS[K.d.basis]) : '', K.d && K.d.src ? K.d.src.lbl : ''].map(q));
     });
   });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\r\n')], {type:'text/csv;charset=utf-8'}));
-  a.download = 'EU_REACH_'+RC.ci.replace(/[^\w-]/g, '_')+'.csv'; document.body.appendChild(a); a.click(); a.remove();
+  return out;
+}
+// Calculation Trace — Kind 마다 시트 하나, 화면에서 접혀 있어도 (보기 = 화면의 Source CBOM of this Update / Copied into the Update)
+function rcTraceSheets(){
+  var s = RC.sim;
+  return ['P', 'E'].map(function(k){
+    var d = RC.k[k].d, src = RC.view === 'LATEST' ? (s ? {lbl:s.lbl, at:s.at, trace:s[k].trace, res:s[k]} : null) : (d && d.src ? {lbl:d.src.lbl, at:d.src.at, trace:d.src.trace} : null);
+    var rows = [['Ingredient', 'Ingredient ID', 'CBOM Type', 'CBOM %', 'Source Kind / Version', 'Status', 'Status Reason', 'Contribution by Substance (%)']];
+    (src ? src.trace : []).forEach(function(t){
+      rows.push([t.name, t.cid, t.type || '', t.pct == null ? '' : Number(t.pct).toFixed(4), t.src || '', t.st, t.why || '',
+        t.terms.map(function(x){ return rcSub(x.sid).name+' '+(Number(x.x) / 1e13).toFixed(8).replace(/0+$/, '').replace(/\.$/, ''); }).join(' / ')]);
+    });
+    if(!src) rows.push([RC.view === 'LATEST' ? 'No simulation' : 'No Update copied from a simulation']);
+    return {name:'Trace '+RC_KIND[k], ctx:[['Kind', RC_KIND[k]], ['Source', src ? src.lbl+', '+src.at : '']].concat(src && src.res && !src.res.ok ? [['Result', 'BLOCK']] : []), rows:rows};
+  });
 }
 
 // ── 다른 모듈과 잇기 — 공통 함수를 감싸기만 함(다른 모듈 코드는 그대로) ──
-//   CBOM 이 바뀌면 Source CBOM 열도 다시 · 공통 Save 가 REACH Draft 도 저장(판단 9) · 제목 옆 상태에 REACH 요청 반영
+//   CBOM 이 바뀌면 Source CBOM 도 다시(REACH 탭일 때만, 아니면 탭에 들어올 때) · 공통 Save 가 REACH Draft 도 저장(판단 9) · 제목 옆 상태에 REACH 요청 반영
 (function(){
   var bwR = window.bwRender; if(bwR) window.bwRender = function(){ bwR.apply(this, arguments); if(typeof MS === 'undefined' || MS.tab === 'reach') rcRender(); };
   var apS = window.apSave; if(apS) window.apSave = function(){ apS.apply(this, arguments); rcSaveAll(true); };
@@ -536,33 +596,26 @@ $(function(){
   rcLoad();
   RC.ready = true;
   rcRender();
-  // 판단 표시 툴팁은 도움말 툴팁과 다르게 보이게 — 같은 글래스 툴팁에 클래스만 붙임
-  document.addEventListener('mouseover', function(e){ $('.tlFixedTip').toggleClass('rcJudgeTipOn', !!$(e.target).closest('.cmpJudge').length); }, true);
   document.addEventListener('mousedown', function(){ RC.md = true; }, true);
   document.addEventListener('mouseup', function(){ RC.md = false; if(RC.later) setTimeout(rcFlush, 0); }, true);
   window.addEventListener('beforeunload', function(e){ if(rcDirty() && !rcLocked()){ e.preventDefault(); e.returnValue = ''; } });
 
   var $s = $('#pjContCard_reachSrc'), $w = $('#pjContCard_reachWork'), $tr = $('#pjContCard_reachTrace'), $a = $('#pjContCard_reachAppr');
-  $s.on('change', '.jsRcSel', function(){ RC.sel = $(this).val(); rcRenderSrc(); });
   $s.on('change', '.jsRcRel', function(){ RC.onlyRel = this.checked; rcRenderSrc(); });
-  $s.on('click', '.jsRcSim:not(.disabled)', rcSimulate);
-  $w.on('click', '.jsRcStart', function(){ rcStart($(this).data('k'), 'MANUAL'); });
+  $s.on('change', '.jsRcSel', function(){ rcSelect(String($(this).data('id') || '') || null); });
+  $w.on('click', '.jsRcCancel', function(){ rcCancel($(this)); });
   $w.on('click', '.jsRcCopy:not(.disabled)', function(){ rcCopy($(this).data('k'), $(this).data('b'), $(this)); });
-  $w.on('click', '.jsRcCancel', function(){ rcCancel($(this).data('k'), $(this)); });
-  $w.on('click', '.jsRcVal', function(){ rcValidate($(this).data('k')); });
-  $w.on('click', '.jsRcSave', function(){ rcSave($(this).data('k')); });
+  $w.on('click', '.jsRcVal', rcValidate);
+  $w.on('click', '.jsRcSave', function(){ rcSaveAll(false); });
   $w.on('click', '.jsRcAdd', function(){ RC.pend = $(this).data('k'); rcRenderMx(rcLocked()); cmpQsGo('#rcQs'); });
   $w.on('click', '.jsRcPendDel', function(){ RC.pend = null; rcRenderMx(rcLocked()); });
-  $w.on('click', '#rcExport', rcExport);
   $w.on('change', '.jsRcReason', function(){ var k = $(this).data('k'); RC.k[k].d.reason = $.trim($(this).val()); rcTouch(k); });
   // 값은 친 글자 그대로 둠 — 빈 값 · 0 · 잘못된 값을 서로 다르게 (검사가 INVALID_CONC 로 알려 줌)
   $w.on('change', '.jsRcNum', function(){ var k = $(this).data('k'); RC.k[k].d.rows[+$(this).data('i')].conc = $.trim($(this).val()); rcTouch(k); });
   $w.on('change', '.jsRcCt', function(){ RC.k.P.d.rows[+$(this).data('i')].ct = $(this).val(); rcTouch('P'); });
   $w.on('click', '.jsRcDel', function(){ var k = $(this).data('k'); RC.k[k].d.rows.splice(+$(this).data('i'), 1); rcTouch(k); });
-  $tr.on('click', '.jsRcTrBar', function(e){ if($(e.target).closest('.cmpJudge, .helpTooltip').length) return; var k = $(this).data('k'); RC.open[k] = !RC.open[k]; rcRenderTrace(); });
+  $tr.on('click', '.jsRcTrBar', function(e){ if($(e.target).closest('.helpTooltip').length) return; var k = $(this).data('k'); RC.open[k] = !RC.open[k]; rcRenderTrace(); });
   $tr.on('change', '.jsRcTrView', function(){ RC.view = $(this).val(); rcRenderTrace(); });
   $a.on('click', '.jsRcAp', function(){ rcApAct($(this).data('act')); });
   $a.on('click', '.jsRcMerp', function(){ tlToast({html:$(this).data('reg')+' Legal Composition opens in MERP. Authoring, approval and release are owned by Product Stewardship / HazCom', type:'info'}); });
-  $('#rcReqBar').on('change', '.jsRcJudge', function(){ RC.judge = this.checked; $('body').toggleClass('rcJudgeOff', !RC.judge); });
-  $('#rcReqBar').on('click', '.jsRcJudgeList', rcJudgeList);
 });
